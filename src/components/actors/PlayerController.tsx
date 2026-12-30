@@ -85,7 +85,7 @@ export function PlayerController({ shadowsEnabled }: PlayerControllerProps) {
   useFrame((_, rawDelta) => {
     const dt = Math.min(rawDelta, 0.05);
     const body = bodyRef.current;
-    if (!body) return;
+    if (!body?.isValid()) return;
 
     simClockRef.current += dt;
 
@@ -807,7 +807,9 @@ export function PlayerController({ shadowsEnabled }: PlayerControllerProps) {
       friction={0.1}
       onCollisionEnter={(payload) => {
         // Ignore ground contact; log real Rapier contact events on obstacles, vehicles & NPCs
-        const otherPos = payload.other.rigidBody?.translation();
+        const other = payload.other.rigidBody;
+        if (other && !other.isValid()) return;
+        const otherPos = other?.translation();
         if (otherPos && otherPos.y < -0.25) return;
         liveWorld.contactStats.rapierEventsReceived += 1;
         liveWorld.collisionDiag.rapierEventCount += 1;

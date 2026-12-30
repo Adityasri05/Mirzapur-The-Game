@@ -65,7 +65,7 @@ function setRbCollidersEnabled(rb: RapierRigidBody, enabled: boolean) {
   const n = rb.numColliders();
   for (let i = 0; i < n; i++) {
     const collider = rb.collider(i);
-    if (collider.isEnabled() !== enabled) collider.setEnabled(enabled);
+    if (collider?.isValid() && collider.isEnabled() !== enabled) collider.setEnabled(enabled);
   }
 }
 
@@ -329,7 +329,7 @@ function ActiveVehicleRig({
   useFrame(({ clock }, rawDelta) => {
     const dt = Math.min(rawDelta, 0.05);
     const body = bodyRef.current;
-    if (!body) return;
+    if (!body?.isValid()) return;
     const now = clock.getElapsedTime();
 
     if (doorTimerRef.current > 0) {
@@ -886,7 +886,7 @@ function LabSimVehicleRig({ shadowsEnabled }: { shadowsEnabled: boolean }) {
     const sv = liveWorld.collisionLab.simVehicle;
     const rb = rbRef.current;
     const grp = groupRef.current;
-    if (rb) {
+    if (rb?.isValid()) {
       if (sv.active) {
         rb.setNextKinematicTranslation({ x: sv.x, y: 0, z: sv.z });
         _kinQuat.setFromAxisAngle(_upAxis, sv.yaw);

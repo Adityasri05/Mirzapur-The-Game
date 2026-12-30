@@ -185,13 +185,14 @@ export function NpcSystem({ shadowsEnabled }: { shadowsEnabled: boolean }) {
           rb.setNextKinematicTranslation({ x: rec.x, y: rec.y, z: rec.z });
           if (typeof rb.numColliders === 'function' && rb.numColliders() > 0) {
             const collider = rb.collider(0);
-            if (collider.isEnabled() !== colliderActive) collider.setEnabled(colliderActive);
+            if (collider?.isValid() && collider.isEnabled() !== colliderActive) collider.setEnabled(colliderActive);
           }
           if (colliderActive) activeColliders++;
         } else {
           rb.setNextKinematicTranslation({ x: 0, y: -80, z: 0 });
           if (typeof rb.numColliders === 'function' && rb.numColliders() > 0) {
-            rb.collider(0).setEnabled(false);
+            const collider = rb.collider(0);
+            if (collider?.isValid() && collider.isEnabled()) collider.setEnabled(false);
           }
         }
       }

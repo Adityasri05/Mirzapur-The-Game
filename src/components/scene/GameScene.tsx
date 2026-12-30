@@ -407,6 +407,48 @@ export function GameScene({
   const activeInteriorId = useGameStore((s) => s.activeInteriorId);
   const graphicsQuality = useGameStore((s) => s.settings.graphicsQuality);
   const phase = useGameStore((s) => s.phase);
+  const [stalled, setStalled] = useState(false);
+  // Check actual renderer progress independently of the WebGL animation loop.
+  // A thrown frame callback can leave the DOM and its timers running normally.
+  useEffect(() => {
+    if (contextLost || (phase !== 'playing' && phase !== 'dialogue')) {
+      setStalled(false);
+      return;
+    }
+    let lastFrame = -1;
+    let lastProgress = performance.now();
+    let reported = false;
+    const reset = () => {
+      lastProgress = performance.now();
+      lastFrame = -1;
+    };
+    const timer = window.setInterval(() => {
+      const renderer = rendererRef.current;
+      if (!renderer || document.hidden || renderer.getContext().isContextLost()) {
+        reset();
+        return;
+      }
+      const frame = renderer.info.render.frame;
+      const now = performance.now();
+      if (frame !== lastFrame) {
+        lastFrame = frame;
+        lastProgress = now;
+        if (reported) {
+          reported = false;
+          setStalled(false);
+        }
+      } else if (!reported && now - lastProgress >= 6000) {
+        reported = true;
+        console.error('[MIRZAPUR] Scene stopped rendering', { frame, phase, district: useGameStore.getState().chunkStats.districtId });
+        setStalled(true);
+      }
+    }, 1000);
+    document.addEventListener('visibilitychange', reset);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', reset);
+    };
+  }, [phase, contextLost]);
   const physicsDebug = useGameStore((s) => s.physicsDebug);
 
   const combinedProbeKey = probeKey + localProbeKey;
@@ -698,6 +740,17 @@ export function GameScene({
       </Canvas>
 
       {/* Non-destructive overlay shown only while WebGL context is recovering */}
+      {stalled && !contextLost && (
+        <div role="alertdialog" aria-labelledby="stall-title" className="fixed inset-0 z-[999] grid place-items-center bg-black/80 p-6"
+          onMouseDown={event => event.stopPropagation()}>
+          <div className="max-w-sm rounded border border-white/15 bg-[#1f1c1a] p-6 text-[#f2e8d5]">
+            <h2 id="stall-title" className="text-xl font-semibold">The game stopped responding</h2>
+            <p className="my-4 text-sm">You can wait for the scene to recover or reload and choose Continue. Unsaved progress may be lost.</p>
+            <button type="button" className="rounded bg-[#d9a441] px-4 py-2 font-semibold text-black"
+              onClick={() => window.location.reload()}>Reload game</button>
+          </div>
+        </div>
+      )}
       {contextLost && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#181615]/90 text-[#f2e8d5] p-6">
           <div className="max-w-md text-center space-y-4 border border-white/15 bg-[#1f1c1a] p-6 rounded">

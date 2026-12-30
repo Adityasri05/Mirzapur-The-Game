@@ -50,7 +50,7 @@ export function PolicePursuitSystem() {
       const u = policePursuitEngine.units[i];
       const grp = unitRefs.current[i];
       const rb = unitRbRefs.current[i];
-      if (rb) {
+      if (rb?.isValid()) {
         if (u.active) {
           rb.setNextKinematicTranslation({ x: u.x, y: 0, z: u.z });
           _kinQuat.setFromAxisAngle(_upAxis, u.yaw);
@@ -77,7 +77,7 @@ export function PolicePursuitSystem() {
       const rb = policePursuitEngine.roadblocks[i];
       const grp = rbRefs.current[i];
       const phys = rbBarRefs.current[i];
-      if (phys) {
+      if (phys?.isValid()) {
         if (rb.active) {
           phys.setNextKinematicTranslation({ x: rb.x, y: 0, z: rb.z });
           _kinQuat.setFromAxisAngle(_upAxis, rb.yaw);

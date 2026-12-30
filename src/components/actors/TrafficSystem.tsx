@@ -92,7 +92,7 @@ export function TrafficSystem({ timeOfDay }: { timeOfDay: TimeOfDay }) {
       const dist = a.active ? Math.hypot(a.x - px, a.z - pz) : Infinity;
       const farLod = a.active && dist > 38;
 
-      if (rb) {
+      if (rb?.isValid()) {
         if (a.active && dist < 88) {
           rb.setNextKinematicTranslation({ x: a.x, y: 0, z: a.z });
           _kinQuat.setFromAxisAngle(_upAxis, a.yaw);
