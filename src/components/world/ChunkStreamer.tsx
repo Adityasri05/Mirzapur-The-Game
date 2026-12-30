@@ -1,4 +1,6 @@
-import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Component, memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { batchScenery } from '../../engine/batchScenery';
+import { useLayoutEffect } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { CuboidCollider, RigidBody } from '@react-three/rapier';
 import * as THREE from 'three';
@@ -144,8 +146,8 @@ function RoadSignPost({
       <mesh
         geometry={assets.cylGeo}
         material={poleMat}
-        position={[0, 2.2, 0]}
-        scale={[0.09, 4.4, 0.09]}
+        position={[0, 1.7, 0.08]}
+        scale={[0.09, 3.4, 0.09]}
       />
       <mesh
         geometry={assets.boxGeo}
@@ -692,7 +694,7 @@ function LandmarkPropMesh({
   return null;
 }
 
-function StreamedChunkNode({
+const StreamedChunkNode = memo(function StreamedChunkNode({
   entry,
   assets,
   shadowsEnabled,
@@ -812,6 +814,11 @@ function StreamedChunkNode({
     }
   }, [data.trees, isFar]);
 
+  const scenery = useRef<THREE.Group>(null);
+  useLayoutEffect(() => {
+    if (scenery.current) return batchScenery(scenery.current, isDetail ? 30 : WORLD_CONFIG.chunkSize);
+  }, [data, lod, lightsOn, shadowsEnabled, assets]);
+
   if (data.isCoreChunk) {
     return null;
   }
@@ -832,7 +839,10 @@ function StreamedChunkNode({
       )}
 
       <group
-        ref={(el) => registerVisualRef(data.key, el)}
+        ref={(el) => {
+          scenery.current = el;
+          registerVisualRef(data.key, el);
+        }}
         name={`chunk_vis_${data.key}`}
       >
 
@@ -1062,7 +1072,14 @@ function StreamedChunkNode({
       </group>
     </group>
   );
-}
+}, (prev, next) =>
+  prev.entry.data === next.entry.data &&
+  prev.entry.lod === next.entry.lod &&
+  prev.assets === next.assets &&
+  prev.lightsOn === next.lightsOn &&
+  prev.shadowsEnabled === next.shadowsEnabled &&
+  prev.registerVisualRef === next.registerVisualRef,
+);
 
 /**
  * Drives real chunk loading/unloading and LOD switching around the player.

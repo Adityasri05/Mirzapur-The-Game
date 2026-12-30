@@ -208,7 +208,7 @@ export function applyRendererConfig(
   gl.toneMapping = config.toneMapping;
   gl.toneMappingExposure = config.toneMappingExposureBase;
   gl.shadowMap.enabled = config.shadowsEnabled;
-  gl.shadowMap.type = THREE.PCFSoftShadowMap;
+  gl.shadowMap.type = THREE.PCFShadowMap;
   gl.shadowMap.autoUpdate = shadowAutoUpdate;
   gl.shadowMap.needsUpdate = config.shadowsEnabled;
 }

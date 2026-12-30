@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
+import { batchScenery } from '../../engine/batchScenery';
+import { useLayoutEffect } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import {
@@ -1168,25 +1170,31 @@ function PoliceStation({
 
 export function BuildingModels({ shadowsEnabled, timeOfDay }: BuildingProps) {
   const lightsOn = timeOfDay === 'dusk' || timeOfDay === 'night';
+  const market = useRef<THREE.Group>(null);
+  useLayoutEffect(() => {
+    if (market.current) return batchScenery(market.current);
+  }, [lightsOn, shadowsEnabled]);
   return (
     <group>
-      {SHOP_SPECS.map((shop) => (
-        <MarketShop
-          key={shop.id}
-          spec={shop}
-          shadowsEnabled={shadowsEnabled}
-          lightsOn={lightsOn}
-        />
-      ))}
-      {RESIDENTIAL_SPECS.map((house) => (
-        <ResidentialHouse
-          key={house.id}
-          spec={house}
-          shadowsEnabled={shadowsEnabled}
-          lightsOn={lightsOn}
-        />
-      ))}
-      <RoadsideTeaStall shadowsEnabled={shadowsEnabled} lightsOn={lightsOn} />
+      <group ref={market}>
+        {SHOP_SPECS.map((shop) => (
+          <MarketShop
+            key={shop.id}
+            spec={shop}
+            shadowsEnabled={shadowsEnabled}
+            lightsOn={lightsOn}
+          />
+        ))}
+        {RESIDENTIAL_SPECS.map((house) => (
+          <ResidentialHouse
+            key={house.id}
+            spec={house}
+            shadowsEnabled={shadowsEnabled}
+            lightsOn={lightsOn}
+          />
+        ))}
+        <RoadsideTeaStall shadowsEnabled={shadowsEnabled} lightsOn={lightsOn} />
+      </group>
       <TripathiMansion shadowsEnabled={shadowsEnabled} lightsOn={lightsOn} />
       <PoliceStation shadowsEnabled={shadowsEnabled} lightsOn={lightsOn} />
     </group>

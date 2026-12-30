@@ -1,6 +1,6 @@
 import { Component, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { Physics } from '@react-three/rapier';
+import { Physics, useRapier } from '@react-three/rapier';
 import * as THREE from 'three';
 import { LightingRig, type ShadowQualityTier } from '../world/LightingRig';
 import { TownWorld } from '../world/TownWorld';
@@ -273,6 +273,15 @@ function CanvasResizeGuard() {
  */
 function PerfSampler({ tierConfig }: { tierConfig: RendererTierConfig }) {
   const { gl, setDpr } = useThree();
+  useEffect(() => {
+    const resetSample = () => {
+      lastNowRef.current = performance.now();
+      framesRef.current = 0;
+      accMsRef.current = 0;
+    };
+    document.addEventListener('visibilitychange', resetSample);
+    return () => document.removeEventListener('visibilitychange', resetSample);
+  }, []);
   const framesRef = useRef(0);
   const accMsRef = useRef(0);
   const lastNowRef = useRef(performance.now());
@@ -281,7 +290,7 @@ function PerfSampler({ tierConfig }: { tierConfig: RendererTierConfig }) {
     worldBudget.flushDisposalQueue(4);
 
     const now = performance.now();
-    const dtMs = Math.min(250, Math.max(0, now - lastNowRef.current));
+    const dtMs = Math.max(0, now - lastNowRef.current);
     lastNowRef.current = now;
     framesRef.current += 1;
     accMsRef.current += dtMs;
@@ -355,6 +364,17 @@ class SceneSectionBoundary extends Component<
 /**
  * Signals when Rapier physics WASM has mounted and is ready for gameplay.
  */
+// Keep slow frames in sync with the 50 ms movement and traffic simulation cap.
+// Rapier still integrates at 60 Hz, with at most three substeps per frame.
+function BoundedPhysicsStep() {
+  const { step } = useRapier();
+  useFrame((_, delta) => {
+    const phase = useGameStore.getState().phase;
+    if (phase !== 'paused' && phase !== 'title') step(Math.min(delta, 0.05));
+  }, -1);
+  return null;
+}
+
 function PhysicsReadySignal() {
   useEffect(() => {
     useGameStore.getState().setPhysicsReady(true);
@@ -638,9 +658,11 @@ export function GameScene({
             <Physics
               gravity={[0, -20, 0]}
               timeStep={1 / 60}
-              paused={phase === 'paused' || phase === 'title'}
+              paused={isLowEndGpu || phase === 'paused' || phase === 'title'}
+              interpolate={!isLowEndGpu}
               debug={devEnabled && physicsDebug}
             >
+              {isLowEndGpu && <BoundedPhysicsStep />}
               <PhysicsReadySignal />
               {activeInteriorId ? (
                 <InteriorRealm interiorId={activeInteriorId} />

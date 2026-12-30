@@ -71,7 +71,7 @@ export function TrafficSystem({ timeOfDay }: { timeOfDay: TimeOfDay }) {
     })),
   );
   const metaSigRef = useRef('');
-  const checkTimerRef = useRef(0);
+
 
   useFrame(({ clock }, rawDelta) => {
     const dt = Math.min(rawDelta, 0.05);
@@ -104,8 +104,9 @@ export function TrafficSystem({ timeOfDay }: { timeOfDay: TimeOfDay }) {
       }
 
       if (grp) {
-        grp.visible = a.active;
-        if (a.active) {
+        const inRange = a.active && dist < 88;
+        grp.visible = inRange;
+        if (inRange) {
           let dyaw = a.yaw - prevYawsRef.current[i];
           while (dyaw > Math.PI) dyaw -= Math.PI * 2;
           while (dyaw < -Math.PI) dyaw += Math.PI * 2;
@@ -125,20 +126,18 @@ export function TrafficSystem({ timeOfDay }: { timeOfDay: TimeOfDay }) {
           }
         }
       }
-      sig += a.active
+      sig += a.active && dist < 88
         ? `${a.category[0]}${a.color}${a.driver?.id ?? 'X'}${farLod ? 'L' : 'H'}`
         : '_';
     }
 
     liveWorld.contactStats.trafficCollidersActive = activeColliders;
 
-    checkTimerRef.current += dt;
-    if (checkTimerRef.current >= 0.3 && sig !== metaSigRef.current) {
-      checkTimerRef.current = 0;
+    if (sig !== metaSigRef.current) {
       metaSigRef.current = sig;
       setMetas(
         trafficEngine.pool.map((a) => ({
-          active: a.active,
+          active: a.active && Math.hypot(a.x - px, a.z - pz) < 88,
           category: a.category,
           color: a.color,
           variant: a.variant,
@@ -193,7 +192,7 @@ export function TrafficSystem({ timeOfDay }: { timeOfDay: TimeOfDay }) {
             }}
             visible={meta.active}
           >
-            <VehicleMesh
+            {meta.active && <VehicleMesh
               ref={(el) => {
                 rigRefs.current[idx] = el;
               }}
@@ -204,7 +203,7 @@ export function TrafficSystem({ timeOfDay }: { timeOfDay: TimeOfDay }) {
               lodTier={meta.farLod ? 'low' : 'high'}
               driver={meta.driver}
               driverLod={meta.farLod ? 'driver_low' : 'mid'}
-            />
+            />}
           </group>
         </RigidBody>
       ))}

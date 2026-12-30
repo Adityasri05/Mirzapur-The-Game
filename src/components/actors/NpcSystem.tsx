@@ -71,10 +71,11 @@ export function NpcSystem({ shadowsEnabled }: { shadowsEnabled: boolean }) {
       animStateRefs.current[OPEN_WORLD_NPCS[i].id] = { current: { mode: 'idle', lod: 'static' } };
     }
   }
+  const visibleRef = useRef<Record<string, boolean>>({});
   const zoneStateRef = useRef<Record<string, boolean>>({});
   const weaponStateRef = useRef<Record<string, string>>({});
   const ejectedSigRef = useRef('');
-  const syncTimerRef = useRef(0);
+
   const [, setRenderTick] = useState(0);
 
   useFrame(({ camera }, rawDelta) => {
@@ -171,6 +172,10 @@ export function NpcSystem({ shadowsEnabled }: { shadowsEnabled: boolean }) {
 
     for (let i = 0; i < npcSimEngine.records.length; i++) {
       const rec = npcSimEngine.records[i];
+      if (visibleRef.current[rec.def.id] !== rec.visible) {
+        visibleRef.current[rec.def.id] = rec.visible;
+        needsReactSync = true;
+      }
       const isShown = rec.visible && !rec.defeated;
       const colliderActive = isShown && rec.distSqToPlayer < 55 * 55 && rec.knockdownTimer <= 0.05;
 
@@ -179,7 +184,8 @@ export function NpcSystem({ shadowsEnabled }: { shadowsEnabled: boolean }) {
         if (isShown) {
           rb.setNextKinematicTranslation({ x: rec.x, y: rec.y, z: rec.z });
           if (typeof rb.numColliders === 'function' && rb.numColliders() > 0) {
-            rb.collider(0).setEnabled(colliderActive);
+            const collider = rb.collider(0);
+            if (collider.isEnabled() !== colliderActive) collider.setEnabled(colliderActive);
           }
           if (colliderActive) activeColliders++;
         } else {
@@ -299,9 +305,7 @@ export function NpcSystem({ shadowsEnabled }: { shadowsEnabled: boolean }) {
       needsReactSync = true;
     }
 
-    syncTimerRef.current += rawDelta;
-    if (needsReactSync && syncTimerRef.current >= 0.25) {
-      syncTimerRef.current = 0;
+    if (needsReactSync) {
       setRenderTick((v) => v + 1);
     }
   });
@@ -310,6 +314,7 @@ export function NpcSystem({ shadowsEnabled }: { shadowsEnabled: boolean }) {
     <group name="open_world_npc_system">
       {OPEN_WORLD_NPCS.map((npc, idx) => {
         const rec = npcSimEngine.byId.get(npc.id);
+        if (!visibleRef.current[npc.id]) return null;
         const animRef = animStateRefs.current[npc.id];
         const isActive = zoneStateRef.current[npc.id] ?? false;
         const weapon = rec?.hostile || rec?.faction === 'police' ? rec?.weaponId : 'fists';

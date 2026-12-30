@@ -87,9 +87,12 @@ function ParkedFleetLayer({
   const groupRefs = useRef<Record<string, THREE.Group | null>>({});
   const accRef = useRef(0);
   const [vehicleIds, setVehicleIds] = useState<string[]>(() =>
-    INITIAL_FLEET_VEHICLES.map((v) => v.id),
+    INITIAL_FLEET_VEHICLES.filter((v) =>
+      Math.hypot(v.position.x - liveWorld.playerPos.x, v.position.z - liveWorld.playerPos.z) <= PARKED_CULL_DIST,
+    ).map((v) => v.id),
   );
-  const knownSigRef = useRef('');
+  const nearbyIds = useRef<string[]>([]);
+  const knownSigRef = useRef<string | null>(null);
 
   useFrame((_, rawDelta) => {
     if (Object.keys(liveWorld.vehicles).length === 0) {
@@ -97,11 +100,6 @@ function ParkedFleetLayer({
     }
 
     const keys = Object.keys(liveWorld.vehicles);
-    const sig = keys.join(',');
-    if (sig !== knownSigRef.current) {
-      knownSigRef.current = sig;
-      setVehicleIds(keys);
-    }
 
     const dt = Math.min(rawDelta, 0.05);
     accRef.current += dt;
@@ -112,6 +110,8 @@ function ParkedFleetLayer({
     const pz = liveWorld.playerPos.z;
     let nearbyCount = 0;
     let parkedColliders = 0;
+    const visibleIds = nearbyIds.current;
+    visibleIds.length = 0;
 
     for (let i = 0; i < keys.length; i++) {
       const vid = keys[i];
@@ -125,6 +125,8 @@ function ParkedFleetLayer({
       const shouldShow = !isDriven && dist <= PARKED_CULL_DIST;
       const shouldCollide = !isDriven && dist <= PARKED_PHYS_DIST;
       lv.visible = !isDriven;
+      // Preload outside the existing draw radius so crossing it is seamless.
+      if (dist <= PARKED_CULL_DIST + 15) visibleIds.push(vid);
 
       const rb = rbRefs.current[vid];
       if (rb) {
@@ -146,6 +148,11 @@ function ParkedFleetLayer({
       }
     }
 
+    const sig = visibleIds.join(',');
+    if (sig !== knownSigRef.current) {
+      knownSigRef.current = sig;
+      setVehicleIds(visibleIds.slice());
+    }
     liveWorld.contactStats.parkedCollidersActive = parkedColliders;
 
     for (let i = 0; i < liveWorld.trafficPositions.length; i++) {
@@ -194,6 +201,7 @@ function ParkedFleetLayer({
               />
             ))}
             <group
+              visible={false}
               ref={(el) => {
                 groupRefs.current[vid] = el;
               }}
@@ -219,10 +227,12 @@ function ParkedFleetLayer({
  * vehicle the player currently drives (parked fleet, hijacked ambient traffic, or seized police jeep).
  */
 function ActiveVehicleRig({
+  headlight,
   vehicleMeta,
   shadowsEnabled,
   timeOfDay,
 }: {
+  headlight: React.RefObject<THREE.PointLight | null>;
   vehicleMeta: ActiveVehicleMeta;
   shadowsEnabled: boolean;
   timeOfDay: TimeOfDay;
@@ -742,7 +752,8 @@ function ActiveVehicleRig({
     );
 
     if (chassisRef.current) {
-      chassisRef.current.rotation.y = yawRef.current;
+      // Rotate the physical footprint with the vehicle, including long trucks.
+      body.setRotation(_kinQuat.setFromAxisAngle(_upAxis, yawRef.current), true);
       chassisRef.current.rotation.z = leanRef.current;
     }
 
@@ -757,6 +768,14 @@ function ActiveVehicleRig({
       lv.health = healthRef.current;
     }
 
+    const light = headlight.current;
+    if (light) {
+      const reach = spec.length * 0.55 + 0.5;
+      light.position.set(pos.x - Math.sin(yawRef.current) * reach,
+        groundY + Math.min(1.4, spec.height * 0.65), pos.z - Math.cos(yawRef.current) * reach);
+      light.intensity = lightsOn ? 24 : engineOnRef.current ? 4 : 0;
+      light.distance = lightsOn ? 22 : 10;
+    }
     liveWorld.bikePos.x = pos.x;
     liveWorld.bikePos.y = groundY;
     liveWorld.bikePos.z = pos.z;
@@ -794,6 +813,7 @@ function ActiveVehicleRig({
     <RigidBody
       ref={bodyRef}
       position={[startX, startY + halfY, startZ]}
+      rotation={[0, startYaw, 0]}
       colliders={false}
       collisionGroups={GROUPS_VEHICLE}
       ccd
@@ -824,15 +844,6 @@ function ActiveVehicleRig({
           />
         </group>
 
-        {(lightsOn || engineOnRef.current) && (
-          <pointLight
-            position={[0, Math.min(1.4, spec.height * 0.65), -spec.length * 0.55 - 0.5]}
-            color="#ffdfa0"
-            intensity={lightsOn ? 24 : 4}
-            distance={lightsOn ? 22 : 10}
-            decay={2}
-          />
-        )}
       </group>
     </RigidBody>
   );
@@ -929,6 +940,12 @@ export function VehicleFleetSystem({ shadowsEnabled, timeOfDay }: VehicleFleetSy
     }
   }, []);
 
+  // Keep the shader light count stable when mounting or dismounting.
+  const headlight = useRef<THREE.PointLight>(null);
+  useFrame(() => {
+    if (!inVehicle && headlight.current) headlight.current.intensity = 0;
+  });
+
   let activeMeta: ActiveVehicleMeta | null = null;
   if (inVehicle && activeVehicleId) {
     const lv = liveWorld.vehicles[activeVehicleId];
@@ -960,6 +977,7 @@ export function VehicleFleetSystem({ shadowsEnabled, timeOfDay }: VehicleFleetSy
 
   return (
     <group name="vehicle_fleet_system">
+      <pointLight ref={headlight} color="#ffdfa0" intensity={0} distance={10} decay={2} />
       <ParkedFleetLayer
         shadowsEnabled={shadowsEnabled}
         timeOfDay={timeOfDay}
@@ -970,6 +988,7 @@ export function VehicleFleetSystem({ shadowsEnabled, timeOfDay }: VehicleFleetSy
       {inVehicle && activeMeta && (
         <ActiveVehicleRig
           key={activeMeta.id}
+          headlight={headlight}
           vehicleMeta={activeMeta}
           shadowsEnabled={shadowsEnabled}
           timeOfDay={timeOfDay}
