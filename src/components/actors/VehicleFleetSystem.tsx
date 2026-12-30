@@ -268,7 +268,6 @@ function ActiveVehicleRig({
   const doorTimerRef = useRef(0.55); // Brief RHD driver door swing on mount
   const healthRef = useRef(liveInit ? liveInit.health : spec.maxHealth);
   const engineOnRef = useRef((liveInit ? liveInit.health : spec.maxHealth) > 0);
-  const lastDustTime = useRef(0);
   const lastCollisionTime = useRef(0);
   const lastNpcStrikeMap = useRef<Record<string, number>>({});
 
@@ -623,14 +622,6 @@ function ActiveVehicleRig({
         velZRef.current = desiredVz;
       }
       body.setLinvel({ x: velXRef.current, y: vel.y, z: velZRef.current }, true);
-
-      if ((throttle || handbrake) && Math.abs(speed) > 4.2 && now - lastDustTime.current > 0.14) {
-        lastDustTime.current = now;
-        liveWorld.dustOrigin.x = pos.x + Math.sin(yawRef.current) * (spec.length * 0.48);
-        liveWorld.dustOrigin.y = 0.14;
-        liveWorld.dustOrigin.z = pos.z + Math.cos(yawRef.current) * (spec.length * 0.48);
-        liveWorld.dustPulse += 1;
-      }
 
       soundEngine.updateEngine(
         engineOnRef.current,

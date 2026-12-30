@@ -1,6 +1,10 @@
+import { isPointOnRoad } from '../../world/roadNetwork';
+import { buildChunkData } from '../../world/chunkData';
+import { worldToChunk } from '../../world/worldConfig';
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import {
+  ROAD_SEGMENTS,
   ELECTRICITY_POLES,
   PARKED_PROP_BIKES,
   groundHeightAt,
@@ -294,7 +298,12 @@ export function AmbientProps({ shadowsEnabled }: AmbientPropsConfig) {
         tint: (rand() - 0.5) * 0.12,
       });
     }
-    return list;
+    return list.filter(({ x, z }) => {
+      const { cx, cz } = worldToChunk(x, z);
+      return !buildChunkData(cx, cz).structures.some(s => Math.abs(x - s.x) < s.width / 2 + 2 && Math.abs(z - s.z) < s.depth / 2 + 2) &&
+        !isPointOnRoad(x, z, 2.2) &&
+        !ROAD_SEGMENTS.some(r => Math.abs(x - r.x) <= r.width / 2 + 2.2 && Math.abs(z - r.z) <= r.depth / 2 + 2.2);
+    });
   }, []);
 
   // GPU-instanced grass tufts blanketing green park edges around town core
@@ -306,7 +315,7 @@ export function AmbientProps({ shadowsEnabled }: AmbientPropsConfig) {
       tries++;
       const x = (rand() - 0.5) * 220;
       const z = (rand() - 0.5) * 220;
-      if (Math.abs(z) < 10.2) continue;
+      if (Math.abs(z) < 10.2 || isPointOnRoad(x, z, 0.8)) continue;
       if (Math.abs(x - 18) < 9.2) continue;
       if (x > -34 && x < 60 && z > -38 && z < 32) continue;
       arr.push({

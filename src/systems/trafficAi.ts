@@ -141,20 +141,20 @@ function pickDistrictVehicle(district: DistrictId, seed: number): {
   const r = Math.abs(Math.sin(seed * 12.9898) * 43758.5453) % 1;
   let cat: VehicleCategory = 'sedan';
   if (district === 'highway_corridor') {
-    cat = r < 0.28 ? 'truck' : r < 0.5 ? 'suv' : r < 0.72 ? 'sedan' : r < 0.86 ? 'pickup' : 'auto';
+    cat = r < 0.28 ? 'truck' : r < 0.5 ? 'suv' : r < 0.72 ? 'sedan' : r < 0.82 ? 'pickup' : r < 0.88 ? 'auto' : 'motorcycle';
   } else if (district === 'industrial_yards') {
-    cat = r < 0.42 ? 'truck' : r < 0.72 ? 'pickup' : r < 0.88 ? 'auto' : 'motorcycle';
+    cat = r < 0.42 ? 'truck' : r < 0.61 ? 'pickup' : r < 0.74 ? 'auto' : 'motorcycle';
   } else if (district === 'admin_thana') {
-    cat = r < 0.34 ? 'jeep' : r < 0.62 ? 'sedan' : r < 0.82 ? 'suv' : 'motorcycle';
+    cat = r < 0.34 ? 'jeep' : r < 0.62 ? 'sedan' : r < 0.70 ? 'suv' : 'motorcycle';
   } else if (district === 'tripathi_estate') {
-    cat = r < 0.45 ? 'suv' : r < 0.78 ? 'sedan' : 'jeep';
+    cat = r < 0.45 ? 'suv' : r < 0.66 ? 'sedan' : r < 0.79 ? 'jeep' : 'motorcycle';
   } else if (district === 'rural_farmland' || district === 'riverfront_outskirts') {
-    cat = r < 0.38 ? 'pickup' : r < 0.65 ? 'motorcycle' : r < 0.84 ? 'jeep' : 'scooter';
+    cat = r < 0.26 ? 'pickup' : r < 0.70 ? 'motorcycle' : r < 0.84 ? 'jeep' : 'scooter';
   } else if (district === 'main_chowk') {
-    cat = r < 0.34 ? 'motorcycle' : r < 0.61 ? 'scooter' : r < 0.89 ? 'auto' : 'sedan';
+    cat = r < 0.48 ? 'motorcycle' : r < 0.69 ? 'scooter' : r < 0.89 ? 'auto' : 'sedan';
   } else {
     // Residential streets
-    cat = r < 0.28 ? 'auto' : r < 0.52 ? 'scooter' : r < 0.72 ? 'motorcycle' : r < 0.88 ? 'sedan' : 'suv';
+    cat = r < 0.20 ? 'auto' : r < 0.40 ? 'scooter' : r < 0.80 ? 'motorcycle' : r < 0.88 ? 'sedan' : 'suv';
   }
   const spec = VEHICLE_SPECS[cat];
   const color = spec.defaultColors[Math.floor(seed) % spec.defaultColors.length];

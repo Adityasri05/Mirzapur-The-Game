@@ -20,8 +20,6 @@ export interface RenderEffectSettings {
   motionBlurEnabled: boolean;
   /** Minimum dynamic render scale floor before reducing detail density */
   dynamicScaleFloor: DynamicScaleFloor;
-  /** Pooled tire-dust, exhaust puffs & ambient pollen/firefly particles */
-  dustParticlesEnabled: boolean;
 }
 
 const DEFAULT_SETTINGS: RenderEffectSettings = {
@@ -30,7 +28,6 @@ const DEFAULT_SETTINGS: RenderEffectSettings = {
   ssaoEnabled: false,
   motionBlurEnabled: false,
   dynamicScaleFloor: 0.75,
-  dustParticlesEnabled: true,
 };
 
 let currentSettings: RenderEffectSettings = { ...DEFAULT_SETTINGS };
@@ -56,7 +53,6 @@ export function applyRenderTierDefaults(tierConfig: RendererTierConfig, force = 
     ssaoEnabled: isHigh,
     motionBlurEnabled: isHigh,
     dynamicScaleFloor: isHigh ? 1.0 : isBalancedDedicated ? 0.85 : 0.75,
-    dustParticlesEnabled: !tierConfig.isSoftwareGl,
   };
 
   if (force) {

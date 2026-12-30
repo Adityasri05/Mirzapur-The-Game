@@ -1,0 +1,44 @@
+import assert from 'node:assert/strict';
+import { buildChunkData } from './src/world/chunkData';
+import { ROAD_LINES, isPointOnRoad, isPointInWater } from './src/world/roadNetwork';
+import { INITIAL_FLEET_VEHICLES } from './src/data/vehicles';
+import { BUILDING_COLLIDERS } from './src/data/worldLayout';
+
+const lanes = ROAD_LINES.filter(r => r.tier === 'lane');
+const chunks = Array.from({ length: 100 }, (_, n) => buildChunkData(n % 10 - 5, Math.floor(n / 10) - 5));
+const structures = chunks.flatMap(c => c.structures);
+const trees = chunks.flatMap(c => c.trees);
+const bikes = INITIAL_FLEET_VEHICLES.filter(v => v.id.startsWith('gali_bike_'));
+
+for (const r of lanes) {
+  for (const end of [r.from, r.to]) {
+    assert(ROAD_LINES.some(s => s.orientation !== r.orientation && s.coord === end &&
+      s.from <= r.coord && s.to >= r.coord), r.id + ' disconnected at ' + end);
+  }
+  const ew = r.orientation === 'ew';
+  for (let a = r.from + 0.5; a < r.to; a++) {
+    const [x, z] = ew ? [a, r.coord] : [r.coord, a];
+    assert(!isPointInWater(x, z, r.width / 2), r.id + ' crosses water');
+    assert(buildChunkData(Math.floor(x / 120), Math.floor(z / 120)).roads.some(strip =>
+      Math.abs(x - strip.x) <= strip.width / 2 + 0.01 && Math.abs(z - strip.z) <= strip.depth / 2 + 0.01),
+      r.id + ' missing at ' + a);
+  }
+  for (const s of [...structures, ...BUILDING_COLLIDERS]) {
+    const a = ew ? s.x : s.z, half = (ew ? s.width : s.depth) / 2;
+    assert(a + half <= r.from || a - half >= r.to ||
+      Math.abs((ew ? s.z : s.x) - r.coord) >= (r.width + (ew ? s.depth : s.width)) / 2,
+      r.id + ' blocked by ' + s.id);
+  }
+}
+for (const t of trees) assert(!isPointOnRoad(t.x, t.z, 2), 'Tree on road');
+for (const v of bikes) {
+  const { x, z } = v.position;
+  assert(!isPointOnRoad(x,z,0.4), v.id + ' on road');
+  assert(!trees.some(t => Math.hypot(x - t.x, z - t.z) < 1.5), v.id + ' in tree');
+  assert(!structures.some(s => Math.abs(x - s.x) < s.width/2 + 1 &&
+    Math.abs(z - s.z) < s.depth/2 + 1), v.id + ' in building');
+}
+const homes = structures.filter(s => s.kind === 'house' && s.id.startsWith('chk_'));
+for (const s of homes) assert(lanes.some(r => r.orientation === 'ew' &&
+  s.x >= r.from && s.x <= r.to && Math.abs(s.z + s.depth / 2 - r.coord) < 8), s.id + ' lacks frontage');
+console.log({lanes: lanes.length, homes: homes.length, structures: structures.length, trees: trees.length, bikes: bikes.length});

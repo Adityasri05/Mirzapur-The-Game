@@ -8,7 +8,6 @@ import { ChunkStreamer } from '../world/ChunkStreamer';
 import { SeatingProps } from '../world/SeatingProps';
 import { InteriorRealm } from '../world/InteriorRealm';
 import { WeatherEffects } from '../world/WeatherEffects';
-import { DustParticles } from '../world/DustParticles';
 import { PostProcessingRig } from './PostProcessingRig';
 import { PlayerController } from '../actors/PlayerController';
 import { VehicleFleetSystem } from '../actors/VehicleFleetSystem';
@@ -688,7 +687,6 @@ export function GameScene({
           <>
             <CombatEffects />
             <MissionMarker />
-            <DustParticles />
             <WeatherEffects weather={weather} tierConfig={tierConfig} />
             {enablePostFx && (
               <SceneSectionBoundary>

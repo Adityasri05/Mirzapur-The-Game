@@ -1,3 +1,4 @@
+import { getDistrictAt } from '../world/worldConfig';
 import type { FleetVehicleSpawnDef, VehicleCategory, VehicleSpec } from '../types/game';
 import { INITIAL_BIKE_SPAWN } from './worldLayout';
 
@@ -304,6 +305,18 @@ export const INITIAL_FLEET_VEHICLES: FleetVehicleSpawnDef[] = [
     yaw: INITIAL_BIKE_SPAWN.yaw,
     playerOwned: true,
   },
+  ...[
+    [-51.4,-14], [-51.4,-17], [75.6,-19], [75.6,-22], [29,-63.5],
+    [-106,59.4], [-135,59.4], [-204,97.5], [-285,169.5], [-338,-159.5],
+    [66,90.7], [129,90.7], [208,156.7], [254,285.7], [333,329.7],
+    [-152,334.5], [124,-104.3], [-198,-372.5], [314,-434.3], [85,458.7],
+  ].map(([x, z], i): FleetVehicleSpawnDef => ({
+    id: 'gali_bike_' + i, label: 'Street Cruiser', category: 'motorcycle',
+    districtId: getDistrictAt(x, z), position: { x, y: 0, z },
+    yaw: (i < 4 ? 0 : Math.PI / 2) + (i % 2 ? 0.12 : -0.14),
+    color: ['#842a23','#21455c','#303238','#485c43','#b76528'][i % 5],
+    accentColor: '#b7aca0',
+  })),
   {
     id: 'veh_chowk_scooter_1',
     label: 'Bazaar Scooter',

@@ -269,6 +269,11 @@ function DistrictStructureMesh({
 
   return (
     <group position={[s.x, 0, s.z]}>
+      {s.id.startsWith('chk_') && isDetail && (
+        <mesh geometry={assets.planeGeo} material={assets.sidewalkMat}
+          position={[0, 0.018, s.depth / 2 + 2.2]} rotation={[-Math.PI / 2, 0, 0]}
+          scale={[s.width + 0.4, 4.5, 1]} receiveShadow />
+      )}
       {/* Special Petrol Pump Canopy */}
       {s.kind === 'pump' ? (
         <>
@@ -819,9 +824,7 @@ const StreamedChunkNode = memo(function StreamedChunkNode({
     if (scenery.current) return batchScenery(scenery.current, isDetail ? 30 : WORLD_CONFIG.chunkSize);
   }, [data, lod, lightsOn, shadowsEnabled, assets]);
 
-  if (data.isCoreChunk) {
-    return null;
-  }
+
 
   return (
     <group name={`chunk_${data.key}_${lod}`}>
@@ -915,14 +918,14 @@ const StreamedChunkNode = memo(function StreamedChunkNode({
       {data.roads.map((r, i) => {
         const isNS = r.orientation === 'ns';
         const isMultiLane = r.tier === 'highway' || r.tier === 'arterial';
-        const mat = r.isBridge ? assets.bridgeDeckMat : isMultiLane ? assets.highwayMat : assets.roadMat;
+        const mat = r.tier === 'lane' ? assets.junctionMat : r.isBridge ? assets.bridgeDeckMat : isMultiLane ? assets.highwayMat : assets.roadMat;
         const len = isNS ? r.depth : r.width;
         const w = isNS ? r.width : r.depth;
         const swOffset = w * 0.5 + SIDEWALK_WIDTH * 0.5;
         return (
           <group key={i}>
             {/* Concrete sidewalks flanking both edges of every non-bridge road */}
-            {!r.isBridge && !isFar && (
+            {!r.isBridge && r.tier !== 'lane' && !isFar && (
               <>
                 <mesh
                   geometry={assets.planeGeo}
@@ -946,7 +949,7 @@ const StreamedChunkNode = memo(function StreamedChunkNode({
             {/* Asphalt roadway */}
             <mesh
               geometry={assets.planeGeo}
-              position={[r.x, r.isBridge ? 0.08 : 0.028, r.z]}
+              position={[r.x, r.isBridge ? 0.08 : r.tier === 'lane' ? (isNS ? 0.023 : 0.025) : 0.028, r.z]}
               rotation={[-Math.PI * 0.5, 0, isNS ? Math.PI * 0.5 : 0]}
               scale={[len, w, 1]}
               material={mat}

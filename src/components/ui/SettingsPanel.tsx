@@ -194,15 +194,6 @@ export function SettingsPanel() {
               />
               Speed Motion Blur
             </label>
-            <label className="col-span-2 flex items-center gap-2 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={renderFx.dustParticlesEnabled}
-                onChange={(e) => updateRenderSettings({ dustParticlesEnabled: e.target.checked })}
-                className="accent-[#d9a441]"
-              />
-              Tire Dust, Exhaust &amp; Ambient Motes
-            </label>
           </div>
           <div className="flex items-center justify-between gap-2 pt-1">
             <span className="text-[11px] font-mono text-[#b9ab94]">MIN RENDER SCALE</span>

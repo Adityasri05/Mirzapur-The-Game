@@ -53,6 +53,40 @@ export interface WaterBodyDef {
  * Connects all eight districts across chunk boundaries with physical drivable surfaces,
  * intersections, traffic signals, signage, and river bridges.
  */
+function neighborhoodStreets(): RoadLineDef[] {
+  const streets: RoadLineDef[] = [];
+  function add(label: string, orientation: 'ew' | 'ns', coord: number, from: number, to: number, width = 4.6) {
+    streets.push({ id: 'gali_' + orientation + '_' + coord + '_' + from, label, tier: 'lane', orientation, coord, from, to, width });
+  }
+  // Short blocks and staggered T-junctions in the old town. Leave the
+  // hand-built chowk, river channel, village pond and gated estate clear.
+  for (const z of [-435, -376, -268, -163, -93, -53, 56, 94, 166, 265, 331, 442]) {
+    const inner = Math.abs(z) < 80;
+    add('Mohalla Gali', 'ew', z, -558, inner ? -64 : 18, inner ? 3.8 : 4.8);
+  }
+  for (const [x, start, end] of [
+    [-414,-512,-300],[-272,-435,-163],[-398,-268,128],[-313,-163,210],
+    [-236,-93,166],[-120,-300,56],[-64,-163,128],[-88,94,331],
+    [-372,166,492],[-252,210,442],[-35,265,492],
+  ]) add('Neem Gali', 'ns', x, start, end, 4.1);
+  for (const z of [-438,-334,-180,-108,87,153,282,326,455]) {
+    add('Kacheri Lane', 'ew', z, 18, 554, 5.2);
+  }
+  for (const [x, start, end] of [
+    [98,-512,-180],[164,-334,87],[268,-180,210],[354,-438,-108],
+    [451,-300,153],[90,0,282],[140,153,390],[269,282,492],[412,87,455],
+  ]) add('Bazaar Link', 'ns', x, start, end);
+  add('Chai Gali','ew',-67,-64,554,4);
+  add('Mandir Gali','ns',-48,-67,0,4);
+  add('Katra Gali','ns',79,-108,0,4);
+  add('Weavers Lane','ns',-558,-467,442,3.9);
+  add('Factory Lane','ns',554,-467,455,4.4);
+  add('Ghat Gali','ew',-467,-558,554,4.2);
+  add('South Colony','ew',536,-558,554,4.6);
+  for (const x of [-558,-252,140,554]) add('South Link','ns',x,x < 0 ? 442 : 455,536,4);
+  return streets;
+}
+
 export const ROAD_LINES: RoadLineDef[] = [
   // Primary East-West Multi-Lane City Spine: Outer West <-> Mohalla <-> Main Chowk <-> Industrial <-> Outer East
   {
@@ -190,6 +224,7 @@ export const ROAD_LINES: RoadLineDef[] = [
     to: 18,
     width: 9.0,
   },
+  ...neighborhoodStreets(),
 ];
 
 export const WATER_BODIES: WaterBodyDef[] = [

@@ -361,9 +361,6 @@ export const liveWorld = {
   pendingPlayerTeleport: null as { pos: Vec3; yaw: number } | null,
   pendingBikeTeleport: null as { pos: Vec3; yaw: number } | null,
 
-  /** Dust burst trigger coordinates consumed by scene particle pool */
-  dustPulse: 0,
-  dustOrigin: { x: 0, y: 0, z: 0 } as Vec3,
 
   /** Combat visual effects (consumed by CombatEffects.tsx) */
   muzzleFlash: { active: false, x: 0, y: 0, z: 0, expiresAt: 0 },

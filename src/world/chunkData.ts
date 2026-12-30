@@ -15,6 +15,7 @@ import {
   isUnderLegacyGround,
 } from './worldConfig';
 import {
+  ROAD_LINES,
   ROAD_JUNCTIONS,
   ROAD_SIGNS,
   WATER_BODIES,
@@ -126,9 +127,7 @@ export function buildChunkData(cx: number, cz: number): WorldChunkData {
   const props: Array<{ id: string; kind: string; x: number; z: number; rotY?: number; color?: string }> = [];
 
   // Shared road strips clipped cleanly to this chunk (zero overlap with TownWorld core roads)
-  const roads: ChunkRoadStrip[] = isCore
-    ? []
-    : getRoadStripsForChunk(bounds.minX, bounds.maxX, bounds.minZ, bounds.maxZ).map((s) => ({
+  const roads: ChunkRoadStrip[] = getRoadStripsForChunk(bounds.minX, bounds.maxX, bounds.minZ, bounds.maxZ).map((s) => ({
         x: s.x,
         z: s.z,
         width: s.width,
@@ -281,9 +280,13 @@ export function buildChunkData(cx: number, cz: number): WorldChunkData {
     }
 
     // 2. Place contextual filler structures clear of landmarks, roads, water, fields & legacy town
+    const frontages = ROAD_LINES.filter(r => r.orientation === 'ew' && r.tier === 'lane' &&
+      r.coord > bounds.minZ + 13 && r.coord < bounds.maxZ + 2 &&
+      r.from < bounds.maxX - 12 && r.to > bounds.minX + 12);
     let attempts = 0;
-    const targetCount = Math.max(0, palette.maxStructures - landmarks.length);
-    while (structures.length < landmarks.length + targetCount && attempts < 28) {
+    const rowBonus = frontages.length && (palette.kind === "house" || palette.kind === "shop") ? 3 : 0;
+    const targetCount = Math.max(0, palette.maxStructures + rowBonus - landmarks.length);
+    while (structures.length < landmarks.length + targetCount && attempts < 68) {
       attempts++;
       const w =
         palette.kind === 'warehouse'
@@ -307,16 +310,24 @@ export function buildChunkData(cx: number, cz: number): WorldChunkData {
               : 3.6 + rand() * 2.2;
 
       const x = bounds.minX + 18 + rand() * (WORLD_CONFIG.chunkSize - 36);
-      const z = bounds.minZ + 18 + rand() * (WORLD_CONFIG.chunkSize - 36);
+      const lane = frontages.length ? frontages[attempts % frontages.length] : undefined;
+      const z = lane ? lane.coord - lane.width / 2 - d / 2 - 2.6 - rand() * 1.6
+        : bounds.minZ + 18 + rand() * (WORLD_CONFIG.chunkSize - 36);
+      if (lane && (x < lane.from || x > lane.to || z - d / 2 < bounds.minZ)) continue;
 
-      if (isNearLegacyTown(x, z)) continue;
-      if (isPointOnRoad(x, z, Math.max(w, d) * 0.65 + 10.5)) continue;
+      if (isNearLegacyTown(x, z) && z > -60) continue;
+      if (ROAD_LINES.some(r => {
+        const ew = r.orientation === 'ew';
+        const along = ew ? x : z, half = (ew ? w : d) / 2;
+        return along + half + 2 > r.from && along - half - 2 < r.to &&
+          Math.abs((ew ? z : x) - r.coord) < r.width / 2 + (ew ? d : w) / 2 + (r.tier === 'lane' ? 2.4 : 6);
+      })) continue;
       if (isPointInWater(x, z, Math.max(w, d) * 0.6 + 6)) continue;
       if (isOnField(x, z)) continue;
 
       const overlaps = structures.some(
         (s) =>
-          Math.abs(x - s.x) < (w + s.width) * 0.5 + 8 &&
+          Math.abs(x - s.x) < (w + s.width) * 0.5 + 2.2 &&
           Math.abs(z - s.z) < (d + s.depth) * 0.5 + 8,
       );
       if (overlaps) continue;

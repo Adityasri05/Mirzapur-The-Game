@@ -30,7 +30,7 @@ const singleAction = new Set<CharacterAnimMode>([
   'hit_react', 'knockdown', 'recover', 'mount', 'dismount',
 ]);
 
-function useCharacterRig(asset: GLTF, color: string, shadowsEnabled = false) {
+function useCharacterRig(asset: GLTF, color: string, shadowsEnabled = false, pants = "#354358") {
   const rig = useMemo(() => {
     const scene = clone(asset.scene);
     const materials: THREE.MeshStandardMaterial[] = [];
@@ -46,31 +46,34 @@ function useCharacterRig(asset: GLTF, color: string, shadowsEnabled = false) {
       const bounds = geometry.boundingBox!;
       const size = bounds.getSize(new THREE.Vector3());
       material.onBeforeCompile = (shader) => {
+        shader.uniforms.trouserColor = { value: new THREE.Color(pants) };
         shader.uniforms.fabricColor = { value: new THREE.Color(color) };
         shader.uniforms.bodyMin = { value: bounds.min };
         shader.uniforms.bodySize = { value: size };
         shader.vertexShader = `uniform vec3 bodyMin, bodySize;
-          varying float fabricMask;
+          varying float fabricMask, denimMask;
           ` + shader.vertexShader.replace('#include <begin_vertex>', `
           #include <begin_vertex>
           vec3 bindPos = (position - bodyMin) / bodySize;
+          denimMask = smoothstep(0.06, 0.12, bindPos.y) * (1.0 - smoothstep(0.43, 0.50, bindPos.y));
           fabricMask = smoothstep(0.49, 0.54, bindPos.y)
             * (1.0 - smoothstep(0.78, 0.83, bindPos.y))
             * (1.0 - smoothstep(0.28, 0.38, abs(bindPos.x - 0.5)));
         `);
-        shader.fragmentShader = `uniform vec3 fabricColor;
-          varying float fabricMask;
+        shader.fragmentShader = `uniform vec3 fabricColor, trouserColor;
+          varying float fabricMask, denimMask;
           ` + shader.fragmentShader.replace('#include <map_fragment>', `
           #include <map_fragment>
           float luminance = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
-          diffuseColor.rgb = mix(diffuseColor.rgb, fabricColor * (0.32 + luminance), fabricMask * 0.82);
+          diffuseColor.rgb = mix(diffuseColor.rgb, trouserColor * (0.16 + 1.6 * luminance), denimMask * 0.52);
+          diffuseColor.rgb = mix(diffuseColor.rgb, fabricColor * (0.10 + 1.7 * luminance), fabricMask * 0.68);
         `);
       };
       part.material = material;
       materials.push(material);
     });
     return { scene, meshes, materials };
-  }, [asset, color]);
+  }, [asset, color, pants]);
   useEffect(() => {
     for (const mesh of rig.meshes) mesh.castShadow = shadowsEnabled;
   }, [rig, shadowsEnabled]);
@@ -81,10 +84,10 @@ function useCharacterRig(asset: GLTF, color: string, shadowsEnabled = false) {
   return rig;
 }
 
-function AnimatedCharacter({ asset, mode = 'idle', shirtColor, appearance, animate = true, weaponId,
+function AnimatedCharacter({ asset, mode = 'idle', shirtColor, pantsColor, appearance, animate = true, weaponId,
   phaseOffset = 0, shadowsEnabled, showContactShadow = true, seatHeight = 0.44,
   animStateRef, lodTier = 'full' }: ModelProps & { asset: GLTF }) {
-  const rig = useCharacterRig(asset, shirtColor, shadowsEnabled);
+  const rig = useCharacterRig(asset, shirtColor, shadowsEnabled, pantsColor);
   const mixer = useMemo(() => new THREE.AnimationMixer(rig.scene), [rig]);
   const active = useRef<THREE.AnimationAction | null>(null);
   const walkingRate = useRef(1);
@@ -165,10 +168,6 @@ function AnimatedCharacter({ asset, mode = 'idle', shirtColor, appearance, anima
 }
 
 export const CharacterMesh = memo(function CharacterMesh(props: CharacterMeshProps & { playerCharacter?: boolean }) {
-  const tailored = !props.playerCharacter && (props.outfitStyle === 'sari' ||
-    props.outfitStyle === 'salwar_kurta' || props.outfitStyle === 'kurta' ||
-    props.outfitStyle === 'uniform' || props.appearance?.headgear === 'gamcha');
-  if (tailored) return <ProceduralCharacter {...props} />;
   return <ImportedCharacter {...props} />;
 });
 

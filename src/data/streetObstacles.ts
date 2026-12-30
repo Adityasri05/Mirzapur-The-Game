@@ -26,8 +26,6 @@ export const VENDOR_CART_SPECS: ReadonlyArray<{ id: string; x: number; z: number
 
 export const TREE_GUARD_SPOTS: ReadonlyArray<{ x: number; z: number }> = [
   { x: -16, z: 11.5 },
-  { x: 11, z: 15.5 },
-  { x: 24.5, z: -16.5 },
   { x: 10, z: -22 },
 ];
 
