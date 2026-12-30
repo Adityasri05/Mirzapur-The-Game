@@ -67,7 +67,13 @@ export function batchScenery(root: THREE.Group, cellSize = 30) {
     root.add(batch);
     batches.push(batch);
   }
+  // All descendants are rigid and already in world space. Avoid walking
+  // thousands of hidden originals in each camera, shadow and reflection pass.
+  for (const batch of batches) batch.updateMatrixWorld(true);
+  const update = root.updateMatrixWorld;
+  if (root.name.startsWith('chunk_vis_')) root.updateMatrixWorld = () => {};
   return () => {
+    root.updateMatrixWorld = update;
     for (const batch of batches) {
       batch.removeFromParent();
       batch.dispose();

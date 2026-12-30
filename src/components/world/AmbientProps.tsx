@@ -315,6 +315,8 @@ export function AmbientProps({ shadowsEnabled }: AmbientPropsConfig) {
       tries++;
       const x = (rand() - 0.5) * 220;
       const z = (rand() - 0.5) * 220;
+      const {cx,cz}=worldToChunk(x,z);
+      if (buildChunkData(cx,cz).structures.some(s=>Math.abs(x-s.x)<s.width/2+1 && Math.abs(z-s.z)<s.depth/2+3)) continue;
       if (Math.abs(z) < 10.2 || isPointOnRoad(x, z, 0.8)) continue;
       if (Math.abs(x - 18) < 9.2) continue;
       if (x > -34 && x < 60 && z > -38 && z < 32) continue;

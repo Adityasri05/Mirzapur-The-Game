@@ -297,7 +297,7 @@ export function WorldMapOverlay() {
       for (const lm of DISTRICT_LANDMARKS) {
         const s = lm.structure;
         const tl = toScreen(s.x - s.width * 0.5, s.z - s.depth * 0.5);
-        ctx.fillStyle = 'rgba(182, 152, 108, 0.45)';
+        ctx.fillStyle = s.id.startsWith('venue_') ? s.trimColor : 'rgba(182, 152, 108, 0.45)';
         ctx.fillRect(tl.x, tl.y, Math.max(2, s.width * scale), Math.max(2, s.depth * scale));
       }
 

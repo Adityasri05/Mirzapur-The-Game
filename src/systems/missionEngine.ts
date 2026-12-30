@@ -1,3 +1,4 @@
+import { venues } from '../world/venues';
 import type {
   ActivityId,
   CampaignEndingId,
@@ -222,4 +223,5 @@ export const DEFAULT_UNLOCKED_ACTIVITIES: ActivityId[] = [
   'garage_tune',
   'safehouse_rest',
   'tea_gossip',
+  ...venues.map(v=>v.activity.id),
 ];

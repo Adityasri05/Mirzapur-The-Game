@@ -1,3 +1,4 @@
+import { venues } from '../world/venues';
 import type {
   BuildingCollider,
   ChunkStructureDef,
@@ -56,6 +57,7 @@ export interface HandcraftedLandmark {
  * Each landmark lives in its exact chunk cell so it streams in/out cleanly with LOD.
  */
 export const DISTRICT_LANDMARKS: HandcraftedLandmark[] = [
+  ...venues.map(v=>v.landmark),
   // === DISTRICT 3: TRIPATHI ESTATE (x: 240, z: -240) ===
   {
     id: 'lm_estate_haveli',

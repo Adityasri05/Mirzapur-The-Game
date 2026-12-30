@@ -377,6 +377,7 @@ export type CampaignEndingId =
   | 'purvanchal_reckoning';
 
 export type ActivityId =
+  | `venue_${number}`
   | 'dhaba_meal'
   | 'garage_tune'
   | 'safehouse_rest'
@@ -397,7 +398,7 @@ export interface OpenWorldActivityDef {
   cost: number;
   rewardMoney: number;
   reputationDelta?: Partial<Record<GangFaction, number>>;
-  kind: 'heal' | 'repair' | 'rest' | 'intel' | 'courier' | 'skirmish' | 'law' | 'race';
+  kind: 'film' | 'heal' | 'repair' | 'rest' | 'intel' | 'courier' | 'skirmish' | 'law' | 'race';
   color: string;
   repeatable: boolean;
 }

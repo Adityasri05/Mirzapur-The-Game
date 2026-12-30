@@ -238,6 +238,11 @@ export const WATER_BODIES: WaterBodyDef[] = [
     kind: 'river',
   },
   {
+    id: 'western_channel',
+    label: 'Ganga West Branch',
+    x: -578, z: -430, width: 22, depth: 208, kind: 'river',
+  },
+  {
     id: 'rural_pond_west',
     label: 'Village Talab',
     x: -340,
@@ -493,4 +498,22 @@ export function getRoadStripsForChunk(
   }
 
   return strips;
+}
+
+/** Signed shore distance, including bridge decks, blended over the first two metres. */
+export function immersionAt(x:number,z:number) {
+  let water = 0;
+  for (const w of WATER_BODIES) {
+    let edge = Math.min(w.width/2-Math.abs(x-w.x), w.depth/2-Math.abs(z-w.z));
+    if(edge <= 0) continue;
+    for(const r of ROAD_LINES) {
+      if(r.orientation === 'ns' && z >= r.from && z <= r.to)
+        edge = Math.min(edge,Math.abs(x-r.coord)-r.width/2-.45);
+      if(r.orientation === 'ew' && x >= r.from && x <= r.to)
+        edge = Math.min(edge,Math.abs(z-r.coord)-r.width/2-.45);
+    }
+    const u=Math.min(1,Math.max(0,edge/2));
+    water = Math.max(water,u*u*(3-2*u));
+  }
+  return water;
 }

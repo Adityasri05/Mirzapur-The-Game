@@ -1,3 +1,4 @@
+import {Venue} from './Venue';
 import { shell, streetMap } from './streetArt';
 import { Component, memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ROAD_LINES } from '../../world/roadNetwork';
@@ -923,7 +924,7 @@ const StreamedChunkNode = memo(function StreamedChunkNode({
           <mesh
             key={w.id}
             geometry={assets.planeGeo}
-            position={[w.x, -0.004, w.z]}
+            position={[w.x, 0.014, w.z]}
             rotation={[-Math.PI * 0.5, 0, 0]}
             scale={[w.width, w.depth, 1]}
             material={assets.waterMat}
@@ -1055,7 +1056,7 @@ const StreamedChunkNode = memo(function StreamedChunkNode({
         ))}
 
       {/* District structures with composite LOD & shared North Indian facade kit */}
-      {data.structures.map((s) => (
+      {data.structures.map((s) => s.id.startsWith("venue_") ? <Venue key={s.id} s={s} detail={isDetail} shadow={isDetail && shadowsEnabled}/> : (
         <DistrictStructureMesh
           key={s.id}
           s={s}
@@ -1473,7 +1474,7 @@ export function ChunkStreamer({ shadowsEnabled }: { shadowsEnabled: boolean }) {
         fallback={
           <mesh
             geometry={assets.planeGeo}
-            position={[0, -0.004, -556]}
+            position={[0, 0.014, -556]}
             rotation={[-Math.PI * 0.5, 0, 0]}
             scale={[1200, 56, 1]}
             material={assets.waterMat}

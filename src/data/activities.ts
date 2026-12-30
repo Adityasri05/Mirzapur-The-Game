@@ -1,3 +1,4 @@
+import { venues } from '../world/venues';
 import type { ActivityId, OpenWorldActivityDef } from '../types/game';
 
 /**
@@ -5,6 +6,7 @@ import type { ActivityId, OpenWorldActivityDef } from '../types/game';
  * Always playable between missions without interrupting campaign pacing.
  */
 export const OPEN_WORLD_ACTIVITIES: OpenWorldActivityDef[] = [
+  ...venues.map(v=>v.activity),
   {
     id: 'dhaba_meal',
     name: 'Ramu Highway Dhaba',

@@ -1,3 +1,4 @@
+import { vehicleTemplate } from '../../engine/vehicleTemplate';
 import { forwardRef, memo, useEffect, useImperativeHandle, useMemo, useRef, type Ref } from 'react';
 import * as THREE from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
@@ -33,7 +34,7 @@ function ImportedVehicle({ asset, category, color, variant, rigRef, lightsOn = f
   const redBeacon = useRef<THREE.MeshStandardMaterial>(null);
   const blueBeacon = useRef<THREE.MeshStandardMaterial>(null);
   const rig = useMemo(() => {
-    const scene = asset.scene.clone(true);
+    const scene = vehicleTemplate(asset.scene).clone(true);
     const replacements = new Map<THREE.Material, THREE.Material>();
     const lamps = new Set<THREE.MeshStandardMaterial>();
     const brakeLamps = new Set<THREE.MeshStandardMaterial>();

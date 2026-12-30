@@ -50,7 +50,13 @@ export class ChunkManager {
   }
 
   update(playerX: number, playerZ: number): ChunkUpdateResult {
-    const { cx: playerCx, cz: playerCz } = worldToChunk(playerX, playerZ);
+    const actual = worldToChunk(playerX, playerZ);
+    // Many streets follow a tile boundary. Keep the existing rings while
+    // weaving across that line so the same blocks aren't rebuilt every 200ms.
+    const size = WORLD_CONFIG.chunkSize;
+    const within = (v:number,cell:number) => this.initialized && v >= cell*size-6 && v < (cell+1)*size+6;
+    const playerCx = within(playerX,this.currentCx) ? this.currentCx : actual.cx;
+    const playerCz = within(playerZ,this.currentCz) ? this.currentCz : actual.cz;
     const activeKey = chunkKey(playerCx, playerCz);
     const districtId = getDistrictAt(playerX, playerZ);
 

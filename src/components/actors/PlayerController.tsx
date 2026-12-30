@@ -1,3 +1,4 @@
+import { immersionAt } from '../../world/roadNetwork';
 import { useEffect, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { CapsuleCollider, RigidBody, type RapierRigidBody } from '@react-three/rapier';
@@ -53,6 +54,7 @@ interface PlayerControllerProps {
 export function PlayerController({ shadowsEnabled }: PlayerControllerProps) {
   const { camera } = useThree();
   const bodyRef = useRef<RapierRigidBody>(null);
+  const ripple = useRef<THREE.Mesh>(null);
   const visualRef = useRef<THREE.Group>(null);
   const animModeRef = useRef<CharacterAnimMode>('idle');
   const animStateRef = useRef<CharacterAnimState>({ mode: 'idle', lod: 'full', speed: 0 });
@@ -166,6 +168,8 @@ export function PlayerController({ shadowsEnabled }: PlayerControllerProps) {
     wasGrounded.current = isGrounded;
     liveWorld.playerGrounded = isGrounded;
 
+    const depth = storeSnap.activeInteriorId ? 0 : immersionAt(pos.x,pos.z);
+    const afloat = depth > .35 && pos.y < 1.15;
     let moveSpeed = 0;
 
     if (phase === 'playing' && !uiBlocked) {
@@ -238,7 +242,7 @@ export function PlayerController({ shadowsEnabled }: PlayerControllerProps) {
         setEquippedWeapon(combatSystem.equippedId);
       }
 
-      if (!preIncapacitated) {
+      if (!preIncapacitated && !afloat) {
         // Reload (R)
         if (inputManager.consumePress('KeyR')) {
           if (combatSystem.startReload()) {
@@ -358,13 +362,22 @@ export function PlayerController({ shadowsEnabled }: PlayerControllerProps) {
           dodgeDirX: dodgeDirRef.current.x,
           dodgeDirZ: dodgeDirRef.current.z,
           isGrounded,
-          jumpRequested: jumpBufferTimer.current > 0,
+          jumpRequested: !afloat && jumpBufferTimer.current > 0,
           inInterior: Boolean(storeSnap.activeInteriorId),
         },
         coyoteTimer.current > 0,
-        jumpBufferTimer.current > 0,
+        !afloat && jumpBufferTimer.current > 0,
       );
 
+      if (depth && !computed.inputLocked) {
+        const speed = Math.hypot(computed.vx,computed.vz);
+        const ratio = 1 - depth * (1 - Math.min(1,(sprinting ? 2.85 : 1.75)/Math.max(.01,speed)));
+        computed.vx *= ratio;
+        computed.vz *= ratio;
+        computed.targetSpeed *= ratio;
+        motionTrackerRef.current.preStepVx = computed.vx;
+        motionTrackerRef.current.preStepVz = computed.vz;
+      }
       if (computed.shouldJump) {
         jumpBufferTimer.current = 0;
         coyoteTimer.current = 0;
@@ -657,8 +670,19 @@ export function PlayerController({ shadowsEnabled }: PlayerControllerProps) {
     liveWorld.playerSpeed = moveSpeed;
 
     // Sync visual character mesh rotation
+    if (ripple.current) {
+      ripple.current.visible = afloat;
+      if (afloat) {
+        const phase = (simClockRef.current * (moveSpeed > .1 ? 1.4 : .7)) % 1;
+        ripple.current.position.y = .033 - pos.y;
+        ripple.current.scale.setScalar(.29+.66*phase);
+        (ripple.current.material as THREE.MeshBasicMaterial).opacity = .42*(1-phase);
+      }
+    }
     if (visualRef.current) {
       visualRef.current.rotation.y = liveWorld.playerYaw;
+      // Keep the physical capsule on the river bed and immerse the animated rig.
+      visualRef.current.position.y = -.8 - depth * (1.22 + .036 * Math.sin(simClockRef.current * 4));
     }
 
     // Track jump landing & incoming damage hit_react timers
@@ -684,8 +708,9 @@ export function PlayerController({ shadowsEnabled }: PlayerControllerProps) {
       landTimerRef.current,
       simClockRef.current,
     );
-    animModeRef.current = nextAnim;
-    animStateRef.current.mode = nextAnim;
+    const pose = afloat ? (moveSpeed > .14 ? 'swim' : 'tread') : nextAnim;
+    animModeRef.current = pose;
+    animStateRef.current.mode = pose;
     animStateRef.current.lod = 'full';
     animStateRef.current.speed = moveSpeed;
 
@@ -720,7 +745,7 @@ export function PlayerController({ shadowsEnabled }: PlayerControllerProps) {
           camera.lookAt(_lookAt);
         }
       } else if (cameraMode === 'first-person') {
-        const eyeY = pos.y + 0.72;
+        const eyeY = pos.y + 0.72 - depth * 1.16;
         const headBob = animModeRef.current === 'run' || animModeRef.current === 'walk'
           ? Math.sin(performance.now() * 0.011) * 0.03
           : 0;
@@ -822,6 +847,10 @@ export function PlayerController({ shadowsEnabled }: PlayerControllerProps) {
         liveWorld.collisionDiag.rapierEventCount += 1;
       }}
     >
+      <mesh ref={ripple} visible={false} rotation={[-Math.PI/2,0,0]}>
+        <ringGeometry args={[.94,1,36]}/>
+        <meshBasicMaterial color="#d4f7ed" transparent depthWrite={false}/>
+      </mesh>
       <CapsuleCollider args={[0.45, 0.35]} position={[0, 0, 0]} />
       <group
         ref={visualRef}

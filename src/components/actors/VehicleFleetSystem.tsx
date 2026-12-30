@@ -15,7 +15,7 @@ import {
 import {
   cameraObstacleDistance,
 } from '../../data/worldLayout';
-import { isPointInWater } from '../../world/roadNetwork';
+import { immersionAt } from '../../world/roadNetwork';
 import { useGameStore } from '../../store/useGameStore';
 import { MISSIONS } from '../../data/missions';
 import { evaluatePassiveStep } from '../../systems/missionEngine';
@@ -617,7 +617,7 @@ function ActiveVehicleRig({
         return;
       }
 
-      if (isPointInWater(nextX, nextZ, 0.25)) {
+      if (immersionAt(nextX, nextZ) > 0) {
         const backX = pos.x + Math.sin(yawRef.current) * 0.9;
         const backZ = pos.z + Math.cos(yawRef.current) * 0.9;
         body.setTranslation({ x: backX, y: pos.y, z: backZ }, true);

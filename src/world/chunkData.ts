@@ -1,3 +1,4 @@
+import { venueById } from './venues';
 import { INITIAL_FLEET_VEHICLES, VEHICLE_SPECS } from '../data/vehicles';
 import type {
   BuildingCollider,
@@ -210,10 +211,16 @@ export function buildChunkData(cx: number, cz: number): WorldChunkData {
         hasDoorBeacon: !!lm.doorLocalOffset,
         doorOffset: lm.doorLocalOffset,
       });
-      colliders.push({
-        ...lm.collider,
-        chunkKey: key,
-      });
+      const category = venueById.get(lm.id)?.category;
+      if (category === 'fuel' || category === 'park') {
+        for (const side of [-1,1]) {
+          const b = lm.collider;
+          if (category === 'fuel') colliders.push({...b,id:b.id+'_'+side,x:b.x+side*3,width:1.1,depth:.7,height:2,chunkKey:key});
+          for (const end of [-1,1]) colliders.push({...b,id:b.id+'_'+side+'_'+end,
+            x:b.x+side*(category==='park'?10:b.width*.36),z:b.z+end*(category==='park'?2:b.depth*.34),
+            width:category==='park'?.12:.45,depth:category==='park'?.12:.45,height:category==='park'?2.4:b.height,chunkKey:key});
+        }
+      } else colliders.push({...lm.collider, chunkKey:key});
       if (lm.extraProps) {
         for (const p of lm.extraProps) {
           props.push(p);

@@ -7,6 +7,7 @@ import type { VehicleCategory } from '../types/game';
  * negative knee/elbow X-rotation folds lower limb upward/forward.
  */
 export type CharacterAnimMode =
+  | 'swim' | 'tread'
   | 'idle'
   | 'walk'
   | 'run'

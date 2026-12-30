@@ -28,6 +28,10 @@ export function PlanarWater() {
   );
   const disableReflector = !tierConfig.enableReflector || !renderSettings.reflectionsEnabled;
 
+  const riverBounds = useMemo(() => new THREE.Box3(
+    new THREE.Vector3(-600,-0.05,-584), new THREE.Vector3(600,0.06,-528)), []);
+  const view = useMemo(() => new THREE.Frustum(), []);
+  const projection = useMemo(() => new THREE.Matrix4(), []);
   const holderRef = useRef<THREE.Group>(null);
   const waterNormal = useMemo(() => getWaterNormalMap(), []);
 
@@ -52,13 +56,34 @@ export function PlanarWater() {
         color: 0x6ea0b2,
       });
       refl.rotation.x = -Math.PI * 0.5;
-      refl.position.set(0, -0.008, -556);
+      refl.position.set(0, 0.005, -556);
       return refl;
     } catch {
       return null;
     }
   }, [disableReflector, tierConfig.tier, restoreTick]);
 
+  // A second, independently drifting set of short wind ripples breaks up the
+  // long, smooth reflection across the 1.2 km water surface.
+  const ripples = useMemo(() => {
+    const canvas=document.createElement('canvas');
+    canvas.width=canvas.height=512;
+    const ctx=canvas.getContext('2d')!;
+    let seed=732;
+    const next=()=> (seed=seed*16807%2147483647)/2147483647;
+    for(let i=0;i<2400;i++){
+      const x=next()*512, y=next()*512, length=3+next()*27;
+      ctx.strokeStyle=i%3?'rgba(215,249,249,.28)':'rgba(6,50,61,.26)';
+      ctx.lineWidth=.8+next()*1.6;
+      ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+length/2,y-2,x+length,y+next()*2);ctx.stroke();
+    }
+    const tex=new THREE.CanvasTexture(canvas);
+    tex.colorSpace=THREE.SRGBColorSpace;
+    tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
+    tex.repeat.set(65,5);tex.anisotropy=4;
+    return tex;
+  },[]);
+  useEffect(()=>()=>ripples.dispose(),[ripples]);
   const surfaceMat = useMemo(
     () =>
       tierConfig.clearcoatEnabled
@@ -71,7 +96,7 @@ export function PlanarWater() {
             clearcoat: 1.0,
             clearcoatRoughness: 0.1,
             transparent: true,
-            opacity: disableReflector ? 0.94 : 0.44,
+            opacity: disableReflector ? 0.94 : 0.65,
             envMapIntensity: 1.45,
             depthWrite: false,
           })
@@ -82,7 +107,7 @@ export function PlanarWater() {
             roughness: 0.16,
             metalness: 0.24,
             transparent: true,
-            opacity: disableReflector ? 0.94 : 0.44,
+            opacity: disableReflector ? 0.94 : 0.65,
             envMapIntensity: 1.35,
             depthWrite: false,
           }),
@@ -104,17 +129,26 @@ export function PlanarWater() {
     };
   }, [reflectorObj, surfaceMat]);
 
-  useFrame((_, rawDelta) => {
+  useFrame(({camera}, rawDelta) => {
+    camera.updateMatrixWorld();
+    view.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    if (holderRef.current) holderRef.current.visible = view.intersectsBox(riverBounds);
     const dt = Math.min(rawDelta, 0.05);
+    ripples.offset.x = (ripples.offset.x + dt*.026)%1;
+    ripples.offset.y = (ripples.offset.y - dt*.034)%1;
     waterNormal.offset.x = (waterNormal.offset.x + dt * 0.035) % 1;
     waterNormal.offset.y = (waterNormal.offset.y + dt * 0.016) % 1;
   });
 
   return (
     <group ref={holderRef} name="ganga_planar_water">
+      <mesh rotation={[-Math.PI/2,0,0]} position={[0,.018,-556]} renderOrder={1}>
+        <planeGeometry args={[1200,56]}/>
+        <meshBasicMaterial transparent depthWrite={false} map={ripples}/>
+      </mesh>
       {/* Animated PBR normal-mapped water ripple layer */}
       <mesh
-        position={[0, 0.003, -556]}
+        position={[0, 0.014, -556]}
         rotation={[-Math.PI * 0.5, 0, 0]}
         material={surfaceMat}
       >

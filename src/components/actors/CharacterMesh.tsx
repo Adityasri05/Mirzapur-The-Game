@@ -89,6 +89,23 @@ function useCharacterRig(asset: GLTF, color: string, shadowsEnabled = false, pan
   return rig;
 }
 
+function Headwear({scene,appearance}:{scene:THREE.Object3D;appearance:CharacterMeshProps['appearance']}) {
+  const type=appearance?.headgear;
+  const head=scene.getObjectByName('head');
+  if (!type || type==='none' || !head) return null;
+  const hard=type==='helmet', cap=type==='cap';
+  const cloth=getSharedStandardMaterial({color:hard?'#272f37':cap?'#344760':appearance?.scarfColor??'#b95224',roughness:hard?.28:.94});
+  return createPortal(<group position={[0,.165,0]}>
+    <mesh geometry={getSharedUnitGeo('sphere10')} material={cloth}
+      scale={hard?[.138,.137,.153]:[.132,cap?.078:.099,.146]}/>
+    {cap && <mesh geometry={getSharedUnitGeo('sphere10')} material={cloth} position={[0,-.03,.126]} scale={[.102,.014,.093]}/>}
+    {hard && <mesh geometry={getSharedUnitGeo('sphere10')} material={getSharedStandardMaterial({color:'#14232f',roughness:.15})}
+      position={[0,-.038,.072]} scale={[.13,.057,.109]}/>}
+    {!cap && !hard && <mesh geometry={getSharedUnitGeo('sphere10')} material={cloth}
+      position={[0,.025,-.013]} rotation={[0,0,.29]} scale={[.14,.073,.143]}/>}
+  </group>,head);
+}
+
 function AnimatedCharacter({ asset, mode = 'idle', shirtColor, pantsColor, appearance, animate = true, weaponId,
   phaseOffset = 0, shadowsEnabled, showContactShadow = true, seatHeight = 0.44,
   animStateRef, lodTier = 'full' }: ModelProps & { asset: GLTF }) {
@@ -127,7 +144,7 @@ function AnimatedCharacter({ asset, mode = 'idle', shirtColor, pantsColor, appea
           const oneShot = singleAction.has(targetMode);
           next.reset().setEffectiveWeight(1).setLoop(oneShot ? THREE.LoopOnce : THREE.LoopRepeat, oneShot ? 1 : Infinity).play();
           next.clampWhenFinished = oneShot;
-          if (native) next.time = phaseOffset % clip.duration;
+          if (!oneShot) next.time = phaseOffset % clip.duration;
           if (previous && previous !== next && animate) {
             const fade = oneShot ? 0.075 : 0.17;
             previous.fadeOut(fade);
@@ -153,6 +170,7 @@ function AnimatedCharacter({ asset, mode = 'idle', shirtColor, pantsColor, appea
       : 1;
     walkingRate.current = THREE.MathUtils.damp(walkingRate.current, targetRate, 9, dt);
     active.current.setEffectiveTimeScale(native === 'walk' ? walkingRate.current : 1);
+    if (targetMode === 'swim') active.current.setEffectiveTimeScale((state?.speed ?? 1.75) > 2 ? 1.33 : 1);
     if (targetMode === 'run' || targetMode === 'sprint' || targetMode === 'flee') {
       active.current.setEffectiveTimeScale(THREE.MathUtils.clamp((state?.speed || 6.5) / (targetMode === 'run' ? 6 : 7.5), 0.85, 1.14));
     }
@@ -165,6 +183,7 @@ function AnimatedCharacter({ asset, mode = 'idle', shirtColor, pantsColor, appea
       {showContactShadow && <mesh geometry={getSharedUnitGeo('plane')} material={shadow}
         position={[0, 0.022, 0]} rotation={[-Math.PI / 2, 0, 0]} scale={0.88} />}
       <primitive object={rig.scene} rotation={[0, Math.PI, 0]} />
+      <Headwear scene={rig.scene} appearance={appearance}/>
       {hand && weaponId && weaponId !== 'fists' && createPortal(
         <group position={[0, 0.075, 0]} rotation={[0, Math.PI, Math.PI]}>
           <HeldWeaponMesh id={weaponId} />
@@ -344,6 +363,21 @@ const actionPoses: Partial<Record<CharacterAnimMode | 'recoil' | 'aim', ActionPo
 const actionClips = new WeakMap<GLTF, Map<string, THREE.AnimationClip>>();
 
 function getActionFrames(mode: CharacterAnimMode, firearm: boolean, height: number): ActionPose[] | undefined {
+  if (mode === 'swim' || mode === 'tread') {
+    const swim = mode === 'swim';
+    return Array.from({length:17},(_,i):ActionPose=>{
+      const a = i*Math.PI/8;
+      const arm = (side:number):Point => {
+        const phase = a + (side < 0 ? Math.PI : 0);
+        return swim ? [side*(.29+.09*Math.sin(phase)),1.28+.36*Math.sin(phase),.26+.52*Math.cos(phase)]
+          : [side*(.43+.15*Math.cos(a)),1.21+.07*Math.sin(a),.24+.16*Math.sin(a)];
+      };
+      const leg = (side:number):Point => swim ? [side*.13,.66+side*.15*Math.sin(2*a),-.78]
+        : [side*.21,.24+.1*Math.cos(a),side*.23*Math.sin(a)];
+      return {time:i*(swim?1.24:2.1)/16,hips:.045*Math.cos(a*2),lean:swim?.82:.1,
+        twist:.21*Math.sin(a),left:arm(1),right:arm(-1),feet:[leg(1),leg(-1)]};
+    });
+  }
   const standing: ActionPose = { time: 0, hips: 0, lean: 0.025,
     left: [0.21, 0.96, 0.035], right: [-0.21, 0.96, 0.035] };
   if (mode === 'run' || mode === 'sprint' || mode === 'flee') {
@@ -415,6 +449,8 @@ function getActionClip(asset: GLTF, mode: CharacterAnimMode, firearm: boolean, s
   const height = Math.round(seatHeight * 100) / 100;
   const seated = mode === 'sit' || mode === 'sit_down' || mode === 'stand_up';
   const name = `${mode}:${firearm ? 'firearm' : 'standard'}${seated ? `:${height}` : ''}`;
+  const ready = actionClips.get(asset)?.get(name);
+  if (ready) return ready;
   const keys = getActionFrames(mode, firearm, height);
   if (!keys) return asset.animations.find((clip) => clip.name === 'idle');
   let clips = actionClips.get(asset);
@@ -422,8 +458,7 @@ function getActionClip(asset: GLTF, mode: CharacterAnimMode, firearm: boolean, s
     clips = new Map();
     actionClips.set(asset, clips);
   }
-  const cached = clips.get(name);
-  if (cached) return cached;
+
 
   const scene = clone(asset.scene);
   const pose = getBiped(scene);
@@ -535,8 +570,8 @@ function SeatedCharacter({ asset, shirtColor, shadowsEnabled, appearance, animat
   });
 
   const width = appearance?.widthScale ?? 1;
-  return <primitive object={rig.scene} rotation={[0, Math.PI, 0]}
-    scale={[width, appearance?.heightScale ?? 1, width]} />;
+  return <><Headwear scene={rig.scene} appearance={appearance}/><primitive object={rig.scene} rotation={[0, Math.PI, 0]}
+    scale={[width, appearance?.heightScale ?? 1, width]} /></>;
 }
 
 const forwardAxis = new THREE.Vector3(0, 0, 1);

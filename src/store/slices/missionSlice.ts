@@ -516,7 +516,11 @@ export const createMissionSlice: SliceCreator<MissionSlice> = (set, get) => ({
     let nextWanted = st.wantedLevel;
     let message = `${activity.name} complete.`;
 
-    if (activity.kind === 'heal') {
+    if (activity.kind === 'film') {
+      get().advanceGameClock(2);
+      nextHealth = Math.min(st.maxHealth, nextHealth + 30);
+      message = 'The credits roll. Two hours have passed.';
+    } else if (activity.kind === 'heal') {
       nextHealth = st.maxHealth;
       message = `${activity.name}: Full health restored.`;
     } else if (activity.kind === 'repair') {

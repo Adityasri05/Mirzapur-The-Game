@@ -36,7 +36,14 @@ indexFiles(root, '');
 files.set('/', files.get('/index.html'));
 
 const server = createServer((request, response) => {
-  const path = files.get(request.url.split('?')[0]);
+  const route = request.url.split('?')[0];
+  // Vite replaces hashed assets on rebuild. Refresh the allowlist with the HTML.
+  if ((route === '/' || route === '/index.html') && existsSync(join(root, 'index.html'))) {
+    files.clear();
+    indexFiles(root, '');
+    files.set('/', files.get('/index.html'));
+  }
+  const path = files.get(route);
   if (!path) {
     response.writeHead(404).end('File not found');
     return;
