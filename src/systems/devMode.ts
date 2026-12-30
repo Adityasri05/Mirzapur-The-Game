@@ -81,6 +81,9 @@ export const DEV_TELEPORT_SPOTS: DevTeleportSpot[] = [
     pos: { x: -17.5, y: 0, z: 16.5 },
     yaw: Math.PI * 0.5,
   },
+  { id: 'mandir_lane', label: 'Mandir Gali', pos: { x: -48, y: 0, z: -12 }, yaw: 0 },
+  { id: 'chai_lane', label: 'Chai Gali', pos: { x: -40, y: 0, z: -67 }, yaw: -Math.PI / 2 },
+  { id: 'mohalla_lane', label: 'Mohalla Gali', pos: { x: -113, y: 0, z: 56 }, yaw: Math.PI / 2 },
   {
     id: 'outskirts',
     label: 'West Edge',

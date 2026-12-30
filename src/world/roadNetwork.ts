@@ -357,7 +357,7 @@ export function isPointInsideDistrictBounds(districtId: DistrictId, pos: Vec3): 
 
 /**
  * Computes clipped road strip segments intersecting a chunk rectangle [minX..maxX, minZ..maxZ].
- * Adds a 0.14m seam overlap at chunk borders so zero hairline cracks show across transitions,
+ * Uses the shared tile edge as the exact end of each strip,
  * while skipping TownWorld's handcrafted central main/cross roads to prevent double surfaces.
  */
 export function getRoadStripsForChunk(
@@ -388,14 +388,13 @@ export function getRoadStripsForChunk(
     hasMedian: boolean;
   }> = [];
 
-  const seam = 0.14;
 
   for (let i = 0; i < ROAD_LINES.length; i++) {
     const r = ROAD_LINES[i];
     if (r.orientation === 'ew') {
-      if (r.coord + r.width * 0.5 < minZ || r.coord - r.width * 0.5 > maxZ) continue;
-      const sx0 = Math.max(minX - seam, r.from);
-      const sx1 = Math.min(maxX + seam, r.to);
+      if (r.coord < minZ || r.coord >= maxZ) continue;
+      const sx0 = Math.max(minX, r.from);
+      const sx1 = Math.min(maxX, r.to);
       if (sx1 - sx0 <= 0.5) continue;
 
       // Avoid double-rendering on top of TownWorld's central road (-73..+73 at z=0)
@@ -405,7 +404,7 @@ export function getRoadStripsForChunk(
             id: `${r.id}_${minX}_l`,
             x: (sx0 + -73) * 0.5,
             z: r.coord,
-            width: -73 - sx0 + seam,
+            width: -73 - sx0,
             depth: r.width,
             orientation: 'ew',
             tier: r.tier,
@@ -418,7 +417,7 @@ export function getRoadStripsForChunk(
             id: `${r.id}_${minX}_r`,
             x: (73 + sx1) * 0.5,
             z: r.coord,
-            width: sx1 - 73 + seam,
+            width: sx1 - 73,
             depth: r.width,
             orientation: 'ew',
             tier: r.tier,
@@ -441,9 +440,9 @@ export function getRoadStripsForChunk(
         hasMedian: !!r.hasMedian,
       });
     } else {
-      if (r.coord + r.width * 0.5 < minX || r.coord - r.width * 0.5 > maxX) continue;
-      const sz0 = Math.max(minZ - seam, r.from);
-      const sz1 = Math.min(maxZ + seam, r.to);
+      if (r.coord < minX || r.coord >= maxX) continue;
+      const sz0 = Math.max(minZ, r.from);
+      const sz1 = Math.min(maxZ, r.to);
       if (sz1 - sz0 <= 0.5) continue;
 
       // Avoid double-rendering on top of TownWorld's central cross road (-56..+52 at x=18)
@@ -454,7 +453,7 @@ export function getRoadStripsForChunk(
             x: r.coord,
             z: (sz0 + -56) * 0.5,
             width: r.width,
-            depth: -56 - sz0 + seam,
+            depth: -56 - sz0,
             orientation: 'ns',
             tier: r.tier,
             isBridge: false,
@@ -467,7 +466,7 @@ export function getRoadStripsForChunk(
             x: r.coord,
             z: (52 + sz1) * 0.5,
             width: r.width,
-            depth: sz1 - 52 + seam,
+            depth: sz1 - 52,
             orientation: 'ns',
             tier: r.tier,
             isBridge: false,

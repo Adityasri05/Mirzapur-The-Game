@@ -180,7 +180,7 @@ export function NpcSystem({ shadowsEnabled }: { shadowsEnabled: boolean }) {
       const colliderActive = isShown && rec.distSqToPlayer < 55 * 55 && rec.knockdownTimer <= 0.05;
 
       const rb = rbRefs.current[rec.def.id];
-      if (rb) {
+      if (rb?.isValid()) {
         if (isShown) {
           rb.setNextKinematicTranslation({ x: rec.x, y: rec.y, z: rec.z });
           if (typeof rb.numColliders === 'function' && rb.numColliders() > 0) {

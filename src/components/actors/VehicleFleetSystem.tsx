@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { CuboidCollider, RigidBody, type RapierRigidBody } from '@react-three/rapier';
+import { CoefficientCombineRule } from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
 import { VehicleMesh, type VehicleRigHandle } from './VehicleMesh';
 import { pickDriverAppearance, type VehicleDriverDescriptor } from '../../systems/vehicleOccupancy';
@@ -63,7 +64,8 @@ function setRbCollidersEnabled(rb: RapierRigidBody, enabled: boolean) {
   if (typeof rb.numColliders !== 'function') return;
   const n = rb.numColliders();
   for (let i = 0; i < n; i++) {
-    rb.collider(i).setEnabled(enabled);
+    const collider = rb.collider(i);
+    if (collider.isEnabled() !== enabled) collider.setEnabled(enabled);
   }
 }
 
@@ -91,6 +93,9 @@ function ParkedFleetLayer({
       Math.hypot(v.position.x - liveWorld.playerPos.x, v.position.z - liveWorld.playerPos.z) <= PARKED_CULL_DIST,
     ).map((v) => v.id),
   );
+  const parkedState = useRef(new WeakMap<RapierRigidBody, {
+    x: number; y: number; z: number; yaw: number; collide: boolean;
+  }>());
   const nearbyIds = useRef<string[]>([]);
   const knownSigRef = useRef<string | null>(null);
 
@@ -129,17 +134,25 @@ function ParkedFleetLayer({
       if (dist <= PARKED_CULL_DIST + 15) visibleIds.push(vid);
 
       const rb = rbRefs.current[vid];
-      if (rb) {
-        if (shouldShow) {
-          rb.setNextKinematicTranslation({ x: lv.x, y: lv.y, z: lv.z });
-          _kinQuat.setFromAxisAngle(_upAxis, lv.yaw);
-          rb.setNextKinematicRotation(_kinQuat);
+      // Rapier may release the handle before React clears the callback ref.
+      if (rb && !rb.isValid()) {
+        delete rbRefs.current[vid];
+        parkedState.current.delete(rb);
+      } else if (rb) {
+        const prev = parkedState.current.get(rb);
+        const y = shouldShow ? lv.y : -80;
+        const x = shouldShow ? lv.x : 0;
+        const z = shouldShow ? lv.z : 0;
+        const yaw = shouldShow ? lv.yaw : 0;
+        if (!prev || prev.x !== x || prev.y !== y || prev.z !== z || prev.yaw !== yaw ||
+            prev.collide !== shouldCollide) {
+          // A parked vehicle is stationary between mount and dismount events.
+          rb.setTranslation({ x, y, z }, true);
+          rb.setRotation(_kinQuat.setFromAxisAngle(_upAxis, yaw), true);
           setRbCollidersEnabled(rb, shouldCollide);
-          if (shouldCollide) parkedColliders++;
-        } else {
-          rb.setNextKinematicTranslation({ x: 0, y: -80, z: 0 });
-          setRbCollidersEnabled(rb, false);
+          parkedState.current.set(rb, { x, y, z, yaw, collide: shouldCollide });
         }
+        if (shouldCollide) parkedColliders++;
       }
 
       const grp = groupRefs.current[vid];
@@ -170,6 +183,7 @@ function ParkedFleetLayer({
   return (
     <group name="parked_vehicle_fleet">
       {vehicleIds.map((vid) => {
+        if (inVehicle && vid === activeVehicleId) return null;
         const lv = liveWorld.vehicles[vid];
         const def = INITIAL_FLEET_VEHICLES.find((f) => f.id === vid);
         const category = lv?.category ?? def?.category ?? 'sedan';
@@ -268,6 +282,7 @@ function ActiveVehicleRig({
   const doorTimerRef = useRef(0.55); // Brief RHD driver door swing on mount
   const healthRef = useRef(liveInit ? liveInit.health : spec.maxHealth);
   const engineOnRef = useRef((liveInit ? liveInit.health : spec.maxHealth) > 0);
+  const previousGroundSpeed = useRef(0);
   const lastCollisionTime = useRef(0);
   const lastNpcStrikeMap = useRef<Record<string, number>>({});
 
@@ -333,6 +348,7 @@ function ActiveVehicleRig({
       velZRef.current = 0;
       steerRef.current = 0;
       leanRef.current = 0;
+      previousGroundSpeed.current = 0;
       liveWorld.pendingBikeTeleport = null;
     }
 
@@ -484,8 +500,12 @@ function ActiveVehicleRig({
 
       // Wall/building/vehicle collision response via velocity delta
       const actualHoriz = Math.hypot(vel.x, vel.z);
-      if (Math.abs(speed) > 4.2 && actualHoriz < Math.abs(speed) * 0.42) {
-        const dmg = Math.max(4, Math.min(28, (Math.abs(speed) - actualHoriz) * 1.65));
+      // Compare measured motion on successive steps. Requested speed leads the
+      // chassis on acceleration and cannot establish that an impact occurred.
+      const lostSpeed = previousGroundSpeed.current - actualHoriz;
+      previousGroundSpeed.current = actualHoriz;
+      if (!brakingNow && lostSpeed > 4.2 && actualHoriz < Math.abs(speed) * 0.42) {
+        const dmg = Math.max(4, Math.min(28, lostSpeed * 1.65));
         applyDamage(dmg, pos.x, pos.z, now);
         speed *= 0.22;
       }
@@ -812,6 +832,7 @@ function ActiveVehicleRig({
       mass={phys.mass}
       linearDamping={0.25}
       friction={0.14}
+      frictionCombineRule={CoefficientCombineRule.Min}
     >
       {getVehicleCompoundColliders(spec.category).map((col, idx) => (
         <CuboidCollider

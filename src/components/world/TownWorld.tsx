@@ -1,4 +1,5 @@
-import { useEffect, useMemo } from 'react';
+import { batchScenery } from '../../engine/batchScenery';
+import { useEffect, useMemo, useRef, useLayoutEffect } from 'react';
 import { CuboidCollider, RigidBody } from '@react-three/rapier';
 import * as THREE from 'three';
 import {
@@ -380,6 +381,11 @@ export function TownWorld({ shadowsEnabled, timeOfDay }: TownWorldProps) {
     };
   }, [terrainGeo, unitPlaneGeo, mats]);
 
+  const street = useRef<THREE.Group>(null);
+  useLayoutEffect(() => {
+    if (street.current) return batchScenery(street.current, 48);
+  }, [mats]);
+
   return (
     <group>
       {/* Continuous physical ground slab at y=0 across the entire 1.2km playable world */}
@@ -460,11 +466,15 @@ export function TownWorld({ shadowsEnabled, timeOfDay }: TownWorldProps) {
         />
       ))}
 
+      <group ref={street}>
       {/* Concrete sidewalks flanking Main East-West Road */}
       {[
-        { x: -30.2, z: -7.0, w: 85.6, d: 2.0 },
+        { x: -69.525, z: -7, w: 6.95, d: 2 },
+        { x: -56, z: -7, w: 11.9, d: 2 },
+        { x: -16.7, z: -7, w: 58.6, d: 2 },
         { x: 48.2, z: -7.0, w: 49.6, d: 2.0 },
-        { x: -30.2, z: 7.0, w: 85.6, d: 2.0 },
+        { x: -69.525, z: 7, w: 6.95, d: 2 },
+        { x: -24.675, z: 7, w: 74.55, d: 2 },
         { x: 48.2, z: 7.0, w: 49.6, d: 2.0 },
       ].map((sw, idx) => (
         <mesh
@@ -517,7 +527,7 @@ export function TownWorld({ shadowsEnabled, timeOfDay }: TownWorldProps) {
       />
 
       {/* Rain-gated wet-road puddle sheen (strictly hidden on dry streets) */}
-      <WetRoadPuddles />
+
 
       {/* Clean Central Chowk Junction Apron & Crosswalk Stripes */}
       <mesh
@@ -594,9 +604,12 @@ export function TownWorld({ shadowsEnabled, timeOfDay }: TownWorldProps) {
 
       {/* Raised Indian concrete kerb segments flanking Main East-West Road (skipping Chowk & driveways) */}
       {[
-        { x: -30.2, z: -6.05, len: 83.6, axis: 'x' as const },
+        { x: -69, z: -6.05, len: 5.9, axis: 'x' as const },
+        { x: -56, z: -6.05, len: 11.9, axis: 'x' as const },
+        { x: -17.2, z: -6.05, len: 57.6, axis: 'x' as const },
         { x: 52.8, z: -6.05, len: 14.0, axis: 'x' as const },
-        { x: -30.2, z: 6.05, len: 83.6, axis: 'x' as const },
+        { x: -69, z: 6.05, len: 5.9, axis: 'x' as const },
+        { x: -25.175, z: 6.05, len: 73.55, axis: 'x' as const },
         { x: 52.8, z: 6.05, len: 14.0, axis: 'x' as const },
         { x: 12.55, z: -31.0, len: 48.0, axis: 'z' as const },
         { x: 23.45, z: -31.0, len: 48.0, axis: 'z' as const },
@@ -725,6 +738,8 @@ export function TownWorld({ shadowsEnabled, timeOfDay }: TownWorldProps) {
         />
       ))}
 
+      </group>
+      <WetRoadPuddles />
       {/* Signature Mirzapur Ghanta Ghar (Clock Tower) Chauraha plaza landmark */}
       <GhantaGharMonument
         shadowsEnabled={shadowsEnabled}

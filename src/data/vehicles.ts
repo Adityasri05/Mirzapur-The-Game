@@ -667,6 +667,19 @@ export function createInitialFleetMap(
       visible: true,
     };
   }
+  // Claimed traffic and police vehicles have no initial parking definition.
+  for (const [id, saved] of Object.entries(savedOverrides ?? {})) {
+    const category = saved.category;
+    if (id in map || !category || !Object.hasOwn(VEHICLE_SPECS, category) ||
+        ![saved.pos?.x, saved.pos?.y, saved.pos?.z, saved.yaw, saved.health, saved.fuel].every(Number.isFinite)) continue;
+    const spec = VEHICLE_SPECS[category];
+    map[id] = {
+      id, category, label: saved.label ?? spec.displayName, color: saved.color ?? '#454a54',
+      ...saved.pos, yaw: saved.yaw, speed: 0, visible: true,
+      health: Math.max(0, Math.min(spec.maxHealth, saved.health)),
+      fuel: Math.max(0, Math.min(100, saved.fuel)),
+    };
+  }
   return map;
 }
 

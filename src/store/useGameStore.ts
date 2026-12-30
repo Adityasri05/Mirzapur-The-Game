@@ -162,7 +162,8 @@ export const useGameStore = create<GameStore>((set, get, api) => {
       crimeSystem.loadSaveState(save.crime, save.wantedLevel);
       policePursuitEngine.reset();
 
-      const chunkRes = chunkManager.update(save.playerPos.x, save.playerPos.z);
+      const origin = inVehicle ? focusVeh : save.playerPos;
+      const chunkRes = chunkManager.update(origin.x, origin.z);
       const activeSettings = readSettingsFromStorage() ?? save.settings;
       soundEngine.setSettings(activeSettings.muted, activeSettings.volume);
 
@@ -173,7 +174,7 @@ export const useGameStore = create<GameStore>((set, get, api) => {
       set({
         phase: 'playing',
         inVehicle,
-        activeVehicleId: save.activeVehicleId,
+        activeVehicleId: inVehicle ? focusVehId : null,
         health: save.health,
         money: save.money,
         wantedLevel: save.wantedLevel,

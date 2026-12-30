@@ -1,4 +1,5 @@
 import { Component, memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { ROAD_LINES } from '../../world/roadNetwork';
 import { batchScenery } from '../../engine/batchScenery';
 import { useLayoutEffect } from 'react';
 import { useFrame } from '@react-three/fiber';
@@ -104,6 +105,7 @@ interface SharedAssets {
   roadMat: THREE.MeshStandardMaterial;
   highwayMat: THREE.MeshStandardMaterial;
   sidewalkMat: THREE.MeshStandardMaterial;
+  laneMat: THREE.MeshStandardMaterial;
   junctionMat: THREE.MeshStandardMaterial;
   crosswalkMat: THREE.MeshStandardMaterial;
   medianMat: THREE.MeshStandardMaterial;
@@ -821,7 +823,7 @@ const StreamedChunkNode = memo(function StreamedChunkNode({
 
   const scenery = useRef<THREE.Group>(null);
   useLayoutEffect(() => {
-    if (scenery.current) return batchScenery(scenery.current, isDetail ? 30 : WORLD_CONFIG.chunkSize);
+    if (scenery.current) return batchScenery(scenery.current, isDetail ? 48 : WORLD_CONFIG.chunkSize);
   }, [data, lod, lightsOn, shadowsEnabled, assets]);
 
 
@@ -918,9 +920,26 @@ const StreamedChunkNode = memo(function StreamedChunkNode({
       {data.roads.map((r, i) => {
         const isNS = r.orientation === 'ns';
         const isMultiLane = r.tier === 'highway' || r.tier === 'arterial';
-        const mat = r.tier === 'lane' ? assets.junctionMat : r.isBridge ? assets.bridgeDeckMat : isMultiLane ? assets.highwayMat : assets.roadMat;
+        const mat = r.tier === 'lane' ? assets.laneMat : r.isBridge ? assets.bridgeDeckMat : isMultiLane ? assets.highwayMat : assets.roadMat;
         const len = isNS ? r.depth : r.width;
         const w = isNS ? r.width : r.depth;
+        // Leave gaps where crossing roads and neighborhood lanes enter the divider.
+        const axis = isNS ? r.z : r.x;
+        const cross = isNS ? r.x : r.z;
+        const dividers: { center: number; length: number }[] = [];
+        if (r.hasMedian && !isFar && !r.isBridge) {
+          let start = axis - len / 2;
+          const end = axis + len / 2;
+          for (const road of ROAD_LINES.filter(line => line.orientation !== r.orientation &&
+              line.from <= cross && line.to >= cross).sort((a, b) => a.coord - b.coord)) {
+            const margin = road.width / 2 + 2;
+            if (road.coord + margin <= start || road.coord - margin >= end) continue;
+            const stop = road.coord - margin;
+            if (stop > start) dividers.push({ center: (stop + start) / 2, length: stop - start });
+            start = Math.max(start, road.coord + margin);
+          }
+          if (end > start) dividers.push({ center: (start + end) / 2, length: end - start });
+        }
         const swOffset = w * 0.5 + SIDEWALK_WIDTH * 0.5;
         return (
           <group key={i}>
@@ -957,14 +976,12 @@ const StreamedChunkNode = memo(function StreamedChunkNode({
             />
 
             {/* Properly oriented median divider (clipped clear of chunk junctions) */}
-            {r.hasMedian && !r.isBridge && !isFar && (
-              <mesh
-                geometry={assets.boxGeo}
-                position={[r.x, 0.14, r.z]}
-                scale={isNS ? [0.46, 0.2, Math.max(0.5, r.depth - 14)] : [Math.max(0.5, r.width - 14), 0.2, 0.46]}
-                material={assets.medianMat}
-              />
-            )}
+            {dividers.map(({ center, length }) => (
+              <mesh key={center} geometry={assets.boxGeo}
+                position={isNS ? [cross, 0.14, center] : [center, 0.14, cross]}
+                scale={isNS ? [0.46, 0.2, length] : [length, 0.2, 0.46]}
+                material={assets.medianMat} />
+            ))}
 
             {/* River bridge steel guardrails */}
             {r.isBridge && !isFar && (
@@ -1254,6 +1271,17 @@ export function ChunkStreamer({ shadowsEnabled }: { shadowsEnabled: boolean }) {
         polygonOffset: true,
         polygonOffsetFactor: -1,
       }),
+      laneMat: (() => {
+        // Long thin strips need more repeats along the travel axis than aprons.
+        const maps = getAsphaltPbrMaps(18, 1);
+        const m = new THREE.MeshStandardMaterial({
+          polygonOffset: true, polygonOffsetFactor: -1.5,
+          color: '#41403e', normalMap: maps.normalMap, normalScale: SHARED_NORMAL_SCALES.s060,
+          roughnessMap: maps.roughnessMap, aoMap: maps.aoMap, aoMapIntensity: 0.85, roughness: 1,
+        });
+        applyRoadWetnessShader(m);
+        return m;
+      })(),
       junctionMat: (() => {
         const m = new THREE.MeshStandardMaterial({
           color: '#2f3439',
@@ -1348,6 +1376,7 @@ export function ChunkStreamer({ shadowsEnabled }: { shadowsEnabled: boolean }) {
       assets.roadMat.dispose();
       assets.highwayMat.dispose();
       assets.sidewalkMat.dispose();
+      assets.laneMat.dispose();
       assets.junctionMat.dispose();
       assets.crosswalkMat.dispose();
       assets.medianMat.dispose();

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { buildChunkData } from './src/world/chunkData';
 import { ROAD_LINES, isPointOnRoad, isPointInWater } from './src/world/roadNetwork';
-import { INITIAL_FLEET_VEHICLES } from './src/data/vehicles';
+import { createInitialFleetMap, INITIAL_FLEET_VEHICLES } from './src/data/vehicles';
 import { BUILDING_COLLIDERS } from './src/data/worldLayout';
 
 const lanes = ROAD_LINES.filter(r => r.tier === 'lane');
@@ -42,3 +42,10 @@ const homes = structures.filter(s => s.kind === 'house' && s.id.startsWith('chk_
 for (const s of homes) assert(lanes.some(r => r.orientation === 'ew' &&
   s.x >= r.from && s.x <= r.to && Math.abs(s.z + s.depth / 2 - r.coord) < 8), s.id + ' lacks frontage');
 console.log({lanes: lanes.length, homes: homes.length, structures: structures.length, trees: trees.length, bikes: bikes.length});
+
+const claimed = createInitialFleetMap({
+  traffic_7: { pos: { x: -48, y: 0, z: -20 }, yaw: 1, health: 60, fuel: 42, category: 'motorcycle' },
+});
+assert.equal(claimed.traffic_7.z, -20);
+assert.equal(claimed.traffic_7.fuel, 42);
+assert.equal(claimed.traffic_7.category, 'motorcycle');
