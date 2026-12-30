@@ -1,0 +1,6 @@
+{
+  "name": "Mirzapur – Interactive Season 1",
+  "description": "A 3D open-world action-adventure prototype set in a fictionalized Mirzapur town neighborhood with third-person and first-person exploration, a drivable motorcycle, interactive NPCs, branching story mission, and LocalStorage saves.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

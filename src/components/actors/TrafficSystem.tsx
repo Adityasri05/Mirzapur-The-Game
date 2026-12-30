@@ -1,0 +1,268 @@
+import { useRef, useState } from 'react';
+import { useFrame } from '@react-three/fiber';
+import { CuboidCollider, RigidBody, type RapierRigidBody } from '@react-three/rapier';
+import * as THREE from 'three';
+import { VehicleMesh, type VehicleRigHandle } from './VehicleMesh';
+import { GROUPS_VEHICLE, getVehicleCompoundColliders } from '../../engine/physicsGroups';
+import { ROAD_JUNCTIONS } from '../../world/roadNetwork';
+import {
+  TRAFFIC_POOL_SIZE,
+  getTrafficSignalPhase,
+  trafficEngine,
+} from '../../systems/trafficAi';
+import type { VehicleDriverDescriptor } from '../../systems/vehicleOccupancy';
+import { liveWorld } from '../../systems/liveWorld';
+import { useGameStore } from '../../store/useGameStore';
+import type { TimeOfDay, VehicleCategory } from '../../types/game';
+
+const _upAxis = new THREE.Vector3(0, 1, 0);
+const _kinQuat = new THREE.Quaternion();
+
+interface PoolVisualMeta {
+  active: boolean;
+  category: VehicleCategory;
+  color: string;
+  variant: 'standard' | 'police' | 'cargo' | 'taxi';
+  driver: VehicleDriverDescriptor | null;
+  farLod: boolean;
+}
+
+const SIGNAL_JUNCTIONS = ROAD_JUNCTIONS.filter((j) => j.hasSignal);
+
+const poleMat = new THREE.MeshStandardMaterial({ color: '#2b2d30', metalness: 0.7, roughness: 0.45 });
+const headMat = new THREE.MeshStandardMaterial({ color: '#17191c', roughness: 0.6 });
+const redOnMat = new THREE.MeshStandardMaterial({ color: '#ef4444', emissive: '#ff2b2b', emissiveIntensity: 2.8 });
+const yellowOnMat = new THREE.MeshStandardMaterial({ color: '#f59e0b', emissive: '#ffbe33', emissiveIntensity: 2.4 });
+const greenOnMat = new THREE.MeshStandardMaterial({ color: '#22c55e', emissive: '#22e564', emissiveIntensity: 2.6 });
+const lampOffMat = new THREE.MeshStandardMaterial({ color: '#2c2f33', roughness: 0.8 });
+
+const poleGeo = new THREE.CylinderGeometry(0.11, 0.14, 5.2, 6);
+const headGeo = new THREE.BoxGeometry(0.46, 1.25, 0.36);
+const bulbGeo = new THREE.SphereGeometry(0.12, 8, 8);
+
+/**
+ * Pooled moving traffic renderer + visual junction signal lights.
+ * Every active moving vehicle mounts its allocated driver inside VehicleMesh
+ * (using lightweight driver_low LOD silhouette beyond 36m for Intel iGPU efficiency).
+ */
+export function TrafficSystem({ timeOfDay }: { timeOfDay: TimeOfDay }) {
+  const phase = useGameStore((s) => s.phase);
+  const lightsOn = timeOfDay === 'dusk' || timeOfDay === 'night';
+
+  const rbRefs = useRef<Array<RapierRigidBody | null>>(new Array(TRAFFIC_POOL_SIZE).fill(null));
+  const slotRefs = useRef<Array<THREE.Group | null>>(new Array(TRAFFIC_POOL_SIZE).fill(null));
+  const rigRefs = useRef<Array<VehicleRigHandle | null>>(new Array(TRAFFIC_POOL_SIZE).fill(null));
+  const prevYawsRef = useRef<Float32Array>(new Float32Array(TRAFFIC_POOL_SIZE));
+  const ewBulbRefs = useRef<Array<THREE.Mesh | null>>([]);
+  const nsBulbRefs = useRef<Array<THREE.Mesh | null>>([]);
+  const ewYellowRefs = useRef<Array<THREE.Mesh | null>>([]);
+  const nsYellowRefs = useRef<Array<THREE.Mesh | null>>([]);
+  const ewGreenRefs = useRef<Array<THREE.Mesh | null>>([]);
+  const nsGreenRefs = useRef<Array<THREE.Mesh | null>>([]);
+
+  const [metas, setMetas] = useState<PoolVisualMeta[]>(() =>
+    trafficEngine.pool.map((a) => ({
+      active: a.active,
+      category: a.category,
+      color: a.color,
+      variant: a.variant,
+      driver: a.driver,
+      farLod: false,
+    })),
+  );
+  const metaSigRef = useRef('');
+  const checkTimerRef = useRef(0);
+
+  useFrame(({ clock }, rawDelta) => {
+    const dt = Math.min(rawDelta, 0.05);
+    if (phase === 'playing' || phase === 'dialogue' || phase === 'briefing') {
+      trafficEngine.step(dt, liveWorld.playerPos.x, liveWorld.playerPos.z);
+    }
+
+    const px = liveWorld.playerPos.x;
+    const pz = liveWorld.playerPos.z;
+    const t = clock.getElapsedTime();
+    let sig = '';
+    let activeColliders = 0;
+
+    for (let i = 0; i < TRAFFIC_POOL_SIZE; i++) {
+      const a = trafficEngine.pool[i];
+      const grp = slotRefs.current[i];
+      const rb = rbRefs.current[i];
+      const dist = a.active ? Math.hypot(a.x - px, a.z - pz) : Infinity;
+      const farLod = a.active && dist > 38;
+
+      if (rb) {
+        if (a.active && dist < 88) {
+          rb.setNextKinematicTranslation({ x: a.x, y: 0, z: a.z });
+          _kinQuat.setFromAxisAngle(_upAxis, a.yaw);
+          rb.setNextKinematicRotation(_kinQuat);
+          activeColliders++;
+        } else {
+          rb.setNextKinematicTranslation({ x: 0, y: -80, z: 0 });
+        }
+      }
+
+      if (grp) {
+        grp.visible = a.active;
+        if (a.active) {
+          let dyaw = a.yaw - prevYawsRef.current[i];
+          while (dyaw > Math.PI) dyaw -= Math.PI * 2;
+          while (dyaw < -Math.PI) dyaw += Math.PI * 2;
+          prevYawsRef.current[i] = a.yaw;
+          const steerEst = THREE.MathUtils.clamp(dyaw / Math.max(0.01, dt) * 0.25, -0.35, 0.35);
+
+          const rig = rigRefs.current[i];
+          if (rig) {
+            rig.setState(
+              a.speed,
+              a.wheelSpin,
+              steerEst,
+              a.stoppedReason !== 'none' || a.speed < 0.8 || a.pullOverTimer > 0,
+              lightsOn,
+              t,
+            );
+          }
+        }
+      }
+      sig += a.active
+        ? `${a.category[0]}${a.color}${a.driver?.id ?? 'X'}${farLod ? 'L' : 'H'}`
+        : '_';
+    }
+
+    liveWorld.contactStats.trafficCollidersActive = activeColliders;
+
+    checkTimerRef.current += dt;
+    if (checkTimerRef.current >= 0.3 && sig !== metaSigRef.current) {
+      checkTimerRef.current = 0;
+      metaSigRef.current = sig;
+      setMetas(
+        trafficEngine.pool.map((a) => ({
+          active: a.active,
+          category: a.category,
+          color: a.color,
+          variant: a.variant,
+          driver: a.driver,
+          farLod: a.active && Math.hypot(a.x - px, a.z - pz) > 38,
+        })),
+      );
+    }
+
+    // Update intersection traffic light bulbs directly from deterministic signal phase
+    const sp = getTrafficSignalPhase(trafficEngine.simTime);
+    const ewRed = sp === 'ns_green' || sp === 'ns_yellow' ? redOnMat : lampOffMat;
+    const ewYel = sp === 'ew_yellow' ? yellowOnMat : lampOffMat;
+    const ewGrn = sp === 'ew_green' ? greenOnMat : lampOffMat;
+    const nsRed = sp === 'ew_green' || sp === 'ew_yellow' ? redOnMat : lampOffMat;
+    const nsYel = sp === 'ns_yellow' ? yellowOnMat : lampOffMat;
+    const nsGrn = sp === 'ns_green' ? greenOnMat : lampOffMat;
+
+    for (let i = 0; i < SIGNAL_JUNCTIONS.length; i++) {
+      if (ewBulbRefs.current[i]) ewBulbRefs.current[i]!.material = ewRed;
+      if (ewYellowRefs.current[i]) ewYellowRefs.current[i]!.material = ewYel;
+      if (ewGreenRefs.current[i]) ewGreenRefs.current[i]!.material = ewGrn;
+      if (nsBulbRefs.current[i]) nsBulbRefs.current[i]!.material = nsRed;
+      if (nsYellowRefs.current[i]) nsYellowRefs.current[i]!.material = nsYel;
+      if (nsGreenRefs.current[i]) nsGreenRefs.current[i]!.material = nsGrn;
+    }
+  });
+
+  return (
+    <group name="traffic_simulation_system">
+      {metas.map((meta, idx) => (
+        <RigidBody
+          key={`traffic_slot_${idx}`}
+          ref={(el) => {
+            rbRefs.current[idx] = el;
+          }}
+          type="kinematicPosition"
+          colliders={false}
+          collisionGroups={GROUPS_VEHICLE}
+          position={[0, -80, 0]}
+        >
+          {getVehicleCompoundColliders(meta.category).map((col, cIdx) => (
+            <CuboidCollider
+              key={`tc_${idx}_${cIdx}`}
+              args={col.halfExtents}
+              position={col.offset}
+            />
+          ))}
+          <group
+            ref={(el) => {
+              slotRefs.current[idx] = el;
+            }}
+            visible={meta.active}
+          >
+            <VehicleMesh
+              ref={(el) => {
+                rigRefs.current[idx] = el;
+              }}
+              category={meta.category}
+              color={meta.color}
+              variant={meta.variant}
+              shadowsEnabled={false}
+              lodTier={meta.farLod ? 'low' : 'high'}
+              driver={meta.driver}
+              driverLod={meta.farLod ? 'driver_low' : 'mid'}
+            />
+          </group>
+        </RigidBody>
+      ))}
+
+      {SIGNAL_JUNCTIONS.map((j, idx) => (
+        <group key={j.id} position={[j.x + 8.5, 0, j.z + 8.5]}>
+          <mesh geometry={poleGeo} material={poleMat} position={[0, 2.6, 0]} />
+          <mesh geometry={headGeo} material={headMat} position={[0, 5.1, 0]} />
+          <mesh
+            ref={(el) => {
+              ewBulbRefs.current[idx] = el;
+            }}
+            geometry={bulbGeo}
+            material={redOnMat}
+            position={[0.25, 5.45, 0]}
+          />
+          <mesh
+            ref={(el) => {
+              ewYellowRefs.current[idx] = el;
+            }}
+            geometry={bulbGeo}
+            material={lampOffMat}
+            position={[0.25, 5.1, 0]}
+          />
+          <mesh
+            ref={(el) => {
+              ewGreenRefs.current[idx] = el;
+            }}
+            geometry={bulbGeo}
+            material={lampOffMat}
+            position={[0.25, 4.75, 0]}
+          />
+          <mesh
+            ref={(el) => {
+              nsBulbRefs.current[idx] = el;
+            }}
+            geometry={bulbGeo}
+            material={lampOffMat}
+            position={[0, 5.45, 0.2]}
+          />
+          <mesh
+            ref={(el) => {
+              nsYellowRefs.current[idx] = el;
+            }}
+            geometry={bulbGeo}
+            material={lampOffMat}
+            position={[0, 5.1, 0.2]}
+          />
+          <mesh
+            ref={(el) => {
+              nsGreenRefs.current[idx] = el;
+            }}
+            geometry={bulbGeo}
+            material={greenOnMat}
+            position={[0, 4.75, 0.2]}
+          />
+        </group>
+      ))}
+    </group>
+  );
+}

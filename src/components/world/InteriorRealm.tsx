@@ -1,0 +1,358 @@
+import { useEffect, useMemo } from 'react';
+import { useFrame } from '@react-three/fiber';
+import { CuboidCollider, RigidBody } from '@react-three/rapier';
+import * as THREE from 'three';
+import {
+  INTERIORS,
+  getInteriorRoomAt,
+  type InteriorId,
+  type InteriorPropDef,
+} from '../../data/interiors';
+import { CharacterMesh } from '../actors/CharacterMesh';
+import { useGameStore } from '../../store/useGameStore';
+import { liveWorld } from '../../systems/liveWorld';
+import { getShopSignTexture } from '../../systems/textures';
+
+function InteriorPropMesh({ prop }: { prop: InteriorPropDef }) {
+  const { x, y = 0, z, w, h, d, color, accent, kind, rotY = 0 } = prop;
+
+  if (kind === 'rug') {
+    return (
+      <group position={[x, 0.025, z]} rotation={[0, rotY, 0]}>
+        <mesh receiveShadow>
+          <boxGeometry args={[w, h, d]} />
+          <meshStandardMaterial color={color} roughness={0.96} />
+        </mesh>
+        {accent && (
+          <mesh position={[0, 0.015, 0]}>
+            <boxGeometry args={[w * 0.86, h, d * 0.86]} />
+            <meshStandardMaterial color={accent} roughness={0.9} />
+          </mesh>
+        )}
+      </group>
+    );
+  }
+
+  if (kind === 'desk' || kind === 'table' || kind === 'counter') {
+    return (
+      <group position={[x, 0, z]} rotation={[0, rotY, 0]}>
+        <mesh position={[0, h - 0.08, 0]} castShadow receiveShadow>
+          <boxGeometry args={[w, 0.16, d]} />
+          <meshStandardMaterial color={color} roughness={0.62} />
+        </mesh>
+        {kind === 'counter' ? (
+          <mesh position={[0, h * 0.45, 0]} receiveShadow>
+            <boxGeometry args={[w - 0.16, h * 0.9, d - 0.16]} />
+            <meshStandardMaterial color={accent ?? color} roughness={0.82} />
+          </mesh>
+        ) : (
+          [
+            [-w * 0.42, -d * 0.4],
+            [w * 0.42, -d * 0.4],
+            [-w * 0.42, d * 0.4],
+            [w * 0.42, d * 0.4],
+          ].map(([lx, lz], i) => (
+            <mesh key={i} position={[lx, (h - 0.1) * 0.5, lz]}>
+              <boxGeometry args={[0.14, h - 0.1, 0.14]} />
+              <meshStandardMaterial color={accent ?? '#3b2416'} roughness={0.78} />
+            </mesh>
+          ))
+        )}
+      </group>
+    );
+  }
+
+  if (kind === 'bars') {
+    const count = Math.max(4, Math.floor(w / 0.55));
+    return (
+      <group position={[x, 0, z]}>
+        <mesh position={[0, h - 0.12, 0]}>
+          <boxGeometry args={[w, 0.24, 0.22]} />
+          <meshStandardMaterial color={color} metalness={0.82} roughness={0.38} />
+        </mesh>
+        <mesh position={[0, 0.12, 0]}>
+          <boxGeometry args={[w, 0.24, 0.22]} />
+          <meshStandardMaterial color={color} metalness={0.82} roughness={0.38} />
+        </mesh>
+        {Array.from({ length: count }).map((_, i) => {
+          const bx = -w * 0.48 + (i / (count - 1)) * w * 0.96;
+          return (
+            <mesh key={i} position={[bx, h * 0.5, 0]}>
+              <cylinderGeometry args={[0.04, 0.04, h, 6]} />
+              <meshStandardMaterial color={color} metalness={0.85} roughness={0.35} />
+            </mesh>
+          );
+        })}
+      </group>
+    );
+  }
+
+  if (kind === 'tandoor') {
+    return (
+      <group position={[x, 0, z]}>
+        <mesh position={[0, h * 0.5, 0]}>
+          <cylinderGeometry args={[w * 0.46, w * 0.5, h, 10]} />
+          <meshStandardMaterial color={color} roughness={0.9} />
+        </mesh>
+        <mesh position={[0, h + 0.02, 0]} rotation={[-Math.PI * 0.5, 0, 0]}>
+          <circleGeometry args={[w * 0.3, 12]} />
+          <meshStandardMaterial
+            color="#ff8c3a"
+            emissive={accent ?? '#ff5e1a'}
+            emissiveIntensity={2.0}
+          />
+        </mesh>
+      </group>
+    );
+  }
+
+  if (kind === 'drum' || kind === 'tyre_stack') {
+    return (
+      <mesh position={[x, h * 0.5, z]}>
+        <cylinderGeometry args={[w * 0.5, w * 0.5, h, 10]} />
+        <meshStandardMaterial
+          color={color}
+          roughness={kind === 'drum' ? 0.48 : 0.92}
+          metalness={kind === 'drum' ? 0.52 : 0.05}
+        />
+      </mesh>
+    );
+  }
+
+  if (kind === 'plant') {
+    return (
+      <group position={[x, 0, z]}>
+        <mesh position={[0, 0.32, 0]}>
+          <cylinderGeometry args={[0.3, 0.22, 0.64, 8]} />
+          <meshStandardMaterial color={accent ?? '#8c4c2f'} roughness={0.88} />
+        </mesh>
+        <mesh position={[0, 1.05, 0]}>
+          <dodecahedronGeometry args={[0.52, 0]} />
+          <meshStandardMaterial color={color} roughness={0.85} />
+        </mesh>
+      </group>
+    );
+  }
+
+  if (kind === 'lift_frame') {
+    return (
+      <group position={[x, 0, z]}>
+        {[
+          [-w * 0.48, -d * 0.32],
+          [w * 0.48, -d * 0.32],
+          [-w * 0.48, d * 0.32],
+          [w * 0.48, d * 0.32],
+        ].map(([px, pz], i) => (
+          <mesh key={i} position={[px, h * 0.5, pz]}>
+            <boxGeometry args={[0.24, h, 0.24]} />
+            <meshStandardMaterial color={color} metalness={0.55} roughness={0.42} />
+          </mesh>
+        ))}
+        <mesh position={[0, 0.16, 0]}>
+          <boxGeometry args={[w * 0.92, 0.18, d * 0.9]} />
+          <meshStandardMaterial color={accent ?? '#303438'} metalness={0.6} roughness={0.48} />
+        </mesh>
+      </group>
+    );
+  }
+
+  if (kind === 'statue') {
+    return (
+      <group position={[x, 0, z]}>
+        <mesh position={[0, 0.45, 0]}>
+          <boxGeometry args={[w, 0.9, d]} />
+          <meshStandardMaterial color={accent ?? '#5a3d28'} roughness={0.78} />
+        </mesh>
+        <mesh position={[0, 1.45, 0]}>
+          <cylinderGeometry args={[0.28, 0.36, 1.1, 8]} />
+          <meshStandardMaterial color={color} metalness={0.88} roughness={0.22} />
+        </mesh>
+      </group>
+    );
+  }
+
+  if (kind === 'painting') {
+    return (
+      <group position={[x, y, z]} rotation={[0, rotY, 0]}>
+        <mesh>
+          <boxGeometry args={[w + 0.18, h + 0.18, d]} />
+          <meshStandardMaterial color={accent ?? '#d9a441'} metalness={0.65} roughness={0.35} />
+        </mesh>
+        <mesh position={[0, 0, 0.04]}>
+          <boxGeometry args={[w, h, d]} />
+          <meshStandardMaterial color={color} roughness={0.72} />
+        </mesh>
+      </group>
+    );
+  }
+
+  if (kind === 'sofa') {
+    return (
+      <group position={[x, 0, z]} rotation={[0, rotY, 0]}>
+        <mesh position={[0, 0.36, 0]}>
+          <boxGeometry args={[w, 0.46, d]} />
+          <meshStandardMaterial color={color} roughness={0.88} />
+        </mesh>
+        <mesh position={[0, 0.72, -d * 0.34]}>
+          <boxGeometry args={[w, 0.62, d * 0.3]} />
+          <meshStandardMaterial color={color} roughness={0.88} />
+        </mesh>
+      </group>
+    );
+  }
+
+  return (
+    <mesh position={[x, y + h * 0.5, z]} rotation={[0, rotY, 0]} castShadow receiveShadow>
+      <boxGeometry args={[w, h, d]} />
+      <meshStandardMaterial
+        color={color}
+        roughness={kind === 'safe' ? 0.38 : 0.8}
+        metalness={kind === 'safe' ? 0.75 : 0.08}
+      />
+    </mesh>
+  );
+}
+
+/**
+ * Renders the currently active multi-room interior at world origin with full Rapier
+ * walls/floor/ceiling, warm indoor lighting, exit door beacon, and interior NPCs.
+ */
+export function InteriorRealm({ interiorId }: { interiorId: InteriorId }) {
+  const def = INTERIORS[interiorId];
+  const exitSignTex = useMemo(
+    () => getShopSignTexture('EXIT', 'Press E to leave', '#241816', '#f7ecd6', '#d9a441'),
+    [],
+  );
+
+  // Track active room name cleanly without spamming React
+  useFrame(() => {
+    const room = getInteriorRoomAt(interiorId, liveWorld.playerPos.x, liveWorld.playerPos.z);
+    useGameStore.getState().setActiveRoomLabel(room.label);
+  });
+
+  useEffect(() => {
+    return () => {
+      useGameStore.getState().setActiveRoomLabel(null);
+    };
+  }, []);
+
+  return (
+    <group name={`interior_${interiorId}`}>
+      <color attach="background" args={['#14110f']} />
+      <fog attach="fog" args={['#1c1714', 18, 48]} />
+      <hemisphereLight args={['#fff0d4', '#4a3d30', 0.65]} />
+
+      {/* Room-specific warm lighting */}
+      {def.rooms.map((r) => (
+        <group key={r.id}>
+          <mesh
+            position={[(r.minX + r.maxX) * 0.5, 0.01, (r.minZ + r.maxZ) * 0.5]}
+            rotation={[-Math.PI * 0.5, 0, 0]}
+            receiveShadow
+          >
+            <planeGeometry args={[r.maxX - r.minX, r.maxZ - r.minZ]} />
+            <meshStandardMaterial color={r.floorColor} roughness={0.86} />
+          </mesh>
+          <pointLight
+            position={[r.lightPos.x, r.lightPos.y, r.lightPos.z]}
+            color={r.lightColor}
+            intensity={r.lightIntensity}
+            distance={20}
+            decay={2}
+          />
+          {/* Ceiling light fixture */}
+          <mesh position={[r.lightPos.x, def.height - 0.12, r.lightPos.z]}>
+            <boxGeometry args={[1.1, 0.12, 0.4]} />
+            <meshStandardMaterial
+              color="#fff4d6"
+              emissive={r.lightColor}
+              emissiveIntensity={2.0}
+            />
+          </mesh>
+        </group>
+      ))}
+
+      {/* Ceiling slab */}
+      <mesh position={[0, def.height, 0]} rotation={[Math.PI * 0.5, 0, 0]}>
+        <planeGeometry args={[def.width + 0.6, def.depth + 0.6]} />
+        <meshStandardMaterial color={def.ceilingColor} roughness={0.95} />
+      </mesh>
+
+      {/* Solid Rapier floor + walls + solid furniture colliders */}
+      <RigidBody type="fixed" colliders={false} friction={1.0}>
+        <CuboidCollider args={[def.width * 0.6, 1.0, def.depth * 0.6]} position={[0, -1.0, 0]} />
+        {def.walls.map((w) => (
+          <CuboidCollider
+            key={w.id}
+            args={[w.w * 0.5, w.h * 0.5, w.d * 0.5]}
+            position={[w.x, w.h * 0.5, w.z]}
+          />
+        ))}
+        {def.props
+          .filter((p) => p.solid)
+          .map((p) => (
+            <CuboidCollider
+              key={`col_${p.id}`}
+              args={[p.w * 0.5, p.h * 0.5, p.d * 0.5]}
+              position={[p.x, (p.y ?? 0) + p.h * 0.5, p.z]}
+            />
+          ))}
+      </RigidBody>
+
+      {/* Visual interior walls with baseboard trim */}
+      {def.walls.map((w) => (
+        <group key={w.id} position={[w.x, 0, w.z]}>
+          <mesh position={[0, w.h * 0.5, 0]} receiveShadow>
+            <boxGeometry args={[w.w, w.h, w.d]} />
+            <meshStandardMaterial color={w.color} roughness={0.9} />
+          </mesh>
+          <mesh position={[0, 0.14, 0]}>
+            <boxGeometry args={[w.w + 0.04, 0.28, w.d + 0.04]} />
+            <meshStandardMaterial color={def.trimColor} roughness={0.82} />
+          </mesh>
+        </group>
+      ))}
+
+      {/* Exit door visual + warm amber floor beacon */}
+      <group position={[def.exitDoorPos.x, 0, def.exitDoorPos.z]}>
+        <mesh position={[0, 1.35, 0.35]}>
+          <boxGeometry args={[2.1, 2.7, 0.18]} />
+          <meshStandardMaterial color="#3c261b" roughness={0.72} />
+        </mesh>
+        <mesh position={[0, 3.05, 0.3]} rotation={[0, Math.PI, 0]}>
+          <boxGeometry args={[2.3, 0.62, 0.12]} />
+          <meshStandardMaterial map={exitSignTex} roughness={0.55} />
+        </mesh>
+        <mesh position={[0, 0.03, -0.35]} rotation={[-Math.PI * 0.5, 0, 0]}>
+          <ringGeometry args={[0.75, 1.05, 24]} />
+          <meshBasicMaterial color="#e5a93c" transparent opacity={0.72} />
+        </mesh>
+      </group>
+
+      {/* Furnished props */}
+      {def.props.map((p) => (
+        <InteriorPropMesh key={p.id} prop={p} />
+      ))}
+
+      {/* Interior NPCs (interactable with [E] via PlayerController) */}
+      {def.npcs.map((npc) => {
+        const defaultMode =
+          npc.id === 'int_gr_mech' || npc.id === 'int_dh_owner' ? 'work' : 'idle';
+        return (
+          <group key={npc.id} position={[npc.x, 0, npc.z]} rotation={[0, npc.rotY, 0]}>
+            <CharacterMesh
+              shirtColor={npc.shirtColor}
+              pantsColor={npc.pantsColor}
+              skinColor="#c69168"
+              hairColor="#1c1917"
+              outfitStyle={npc.outfitStyle}
+              appearance={npc.appearance}
+              mode={defaultMode}
+              shadowsEnabled={false}
+            />
+          </group>
+        );
+      })}
+    </group>
+  );
+}

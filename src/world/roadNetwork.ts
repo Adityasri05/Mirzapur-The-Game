@@ -1,0 +1,462 @@
+import type { DistrictId, Vec3 } from '../types/game';
+import { WORLD_CONFIG } from './worldConfig';
+
+export type RoadTier = 'highway' | 'arterial' | 'secondary' | 'lane';
+
+export interface RoadLineDef {
+  id: string;
+  label: string;
+  tier: RoadTier;
+  orientation: 'ew' | 'ns';
+  /** Fixed coordinate (z for 'ew', x for 'ns') */
+  coord: number;
+  /** Start and end coordinate along the road axis */
+  from: number;
+  to: number;
+  width: number;
+  hasMedian?: boolean;
+  /** Sections that sit on a raised bridge deck over water */
+  bridgeSpan?: { from: number; to: number };
+}
+
+export interface JunctionDef {
+  id: string;
+  x: number;
+  z: number;
+  sizeX: number;
+  sizeZ: number;
+  hasSignal: boolean;
+  label?: string;
+}
+
+export interface RoadSignDef {
+  id: string;
+  x: number;
+  z: number;
+  yaw: number;
+  title: string;
+  subtitle: string;
+}
+
+export interface WaterBodyDef {
+  id: string;
+  label: string;
+  x: number;
+  z: number;
+  width: number;
+  depth: number;
+  kind: 'river' | 'pond';
+}
+
+/**
+ * Single source of truth for the coherent 1.2 km × 1.2 km Purvanchal road network.
+ * Connects all eight districts across chunk boundaries with physical drivable surfaces,
+ * intersections, traffic signals, signage, and river bridges.
+ */
+export const ROAD_LINES: RoadLineDef[] = [
+  // Primary East-West Multi-Lane City Spine: Outer West <-> Mohalla <-> Main Chowk <-> Industrial <-> Outer East
+  {
+    id: 'ew_main_spine',
+    label: 'Mirzapur Main Road',
+    tier: 'arterial',
+    orientation: 'ew',
+    coord: 0,
+    from: -576,
+    to: 576,
+    width: 12.0,
+  },
+  // Primary North-South Multi-Lane Chowk Artery: Riverfront <-> Rural Farmland <-> Main Chowk <-> Highway <-> South Bypass
+  {
+    id: 'ns_chowk_artery',
+    label: 'Chowk Bazaar Marg',
+    tier: 'arterial',
+    orientation: 'ns',
+    coord: 18,
+    from: -518,
+    to: 500,
+    width: 10.8,
+  },
+  // Purvanchal Highway: Full East-West 4-lane divided highway serving dhabas, pump & garage
+  {
+    id: 'ew_purvanchal_highway',
+    label: 'Purvanchal Highway',
+    tier: 'highway',
+    orientation: 'ew',
+    coord: 390,
+    from: -584,
+    to: 584,
+    width: 15.6,
+    hasMedian: true,
+  },
+  // Northern Connecting Arterial: Rural Villages <-> Tripathi Estate <-> Outer East
+  {
+    id: 'ew_north_rural',
+    label: 'Katra Gram Marg',
+    tier: 'secondary',
+    orientation: 'ew',
+    coord: -300,
+    from: -560,
+    to: 560,
+    width: 10.4,
+  },
+  // East Industrial & Riverfront Arterial: Riverfront Bridge <-> Tripathi Estate <-> Industrial <-> Thana <-> Highway
+  {
+    id: 'ns_east_connector',
+    label: 'Estate Industrial Road',
+    tier: 'arterial',
+    orientation: 'ns',
+    coord: 300,
+    from: -592,
+    to: 500,
+    width: 11.8,
+    hasMedian: true,
+    bridgeSpan: { from: -582, to: -528 },
+  },
+  // West Mohalla & Village Arterial: Rural Bridge <-> Farmland <-> Mohalla <-> Highway
+  {
+    id: 'ns_west_connector',
+    label: 'Mohalla Link Road',
+    tier: 'arterial',
+    orientation: 'ns',
+    coord: -180,
+    from: -592,
+    to: 500,
+    width: 10.8,
+    bridgeSpan: { from: -582, to: -528 },
+  },
+  // Outer West Ring Road: Connects Farmland <-> Mohalla <-> Admin Crossroad <-> Highway <-> South Bypass
+  {
+    id: 'ns_outer_west',
+    label: 'West Ring Bypass',
+    tier: 'arterial',
+    orientation: 'ns',
+    coord: -460,
+    from: -518,
+    to: 500,
+    width: 10.6,
+  },
+  // Outer East Ring Road: Connects Riverfront <-> Estate <-> Industrial <-> Thana <-> Highway <-> South Bypass
+  {
+    id: 'ns_outer_east',
+    label: 'East Ring Bypass',
+    tier: 'arterial',
+    orientation: 'ns',
+    coord: 480,
+    from: -518,
+    to: 500,
+    width: 11.2,
+  },
+  // Cross-District Civil Lines Road linking West Ring <-> Mohalla <-> Chowk Artery <-> Thana <-> East Ring
+  {
+    id: 'ew_admin_road',
+    label: 'Civil Lines Road',
+    tier: 'secondary',
+    orientation: 'ew',
+    coord: 210,
+    from: -460,
+    to: 480,
+    width: 10.2,
+  },
+  // Southern Ring Bypass connecting West Ring <-> Highway South <-> East Ring
+  {
+    id: 'ew_south_bypass',
+    label: 'Purvanchal Ring South',
+    tier: 'secondary',
+    orientation: 'ew',
+    coord: 492,
+    from: -460,
+    to: 480,
+    width: 10.2,
+  },
+  // Riverbank Access Road running south of the Ganga channel
+  {
+    id: 'ew_riverbank',
+    label: 'Ganga Ghat Road',
+    tier: 'secondary',
+    orientation: 'ew',
+    coord: -512,
+    from: -460,
+    to: 540,
+    width: 9.8,
+  },
+  // Residential Mohalla internal connecting avenue
+  {
+    id: 'ew_mohalla_lane',
+    label: 'Old Mohalla Marg',
+    tier: 'secondary',
+    orientation: 'ew',
+    coord: 128,
+    from: -460,
+    to: 18,
+    width: 9.0,
+  },
+];
+
+export const WATER_BODIES: WaterBodyDef[] = [
+  {
+    id: 'ganga_river',
+    label: 'Ganga River',
+    x: 0,
+    z: -556,
+    width: WORLD_CONFIG.worldSize,
+    depth: 56,
+    kind: 'river',
+  },
+  {
+    id: 'rural_pond_west',
+    label: 'Village Talab',
+    x: -340,
+    z: -215,
+    width: 58,
+    depth: 42,
+    kind: 'pond',
+  },
+  {
+    id: 'estate_pond',
+    label: 'Orchard Pond',
+    x: 410,
+    z: -200,
+    width: 36,
+    depth: 28,
+    kind: 'pond',
+  },
+];
+
+export const ROAD_JUNCTIONS: JunctionDef[] = [
+  // Central Spine (z = 0)
+  { id: 'j_outer_west_main', x: -460, z: 0, sizeX: 11.4, sizeZ: 12.8, hasSignal: false, label: 'West Ring Crossing' },
+  { id: 'j_mohalla_main', x: -180, z: 0, sizeX: 11.6, sizeZ: 12.8, hasSignal: true, label: 'Mohalla Crossing' },
+  { id: 'j_chowk_center', x: 18, z: 0, sizeX: 11.8, sizeZ: 12.8, hasSignal: true, label: 'Main Chowk' },
+  { id: 'j_industrial_main', x: 300, z: 0, sizeX: 12.6, sizeZ: 12.8, hasSignal: true, label: 'Industrial Crossing' },
+  { id: 'j_outer_east_main', x: 480, z: 0, sizeX: 12.0, sizeZ: 12.8, hasSignal: false, label: 'East Ring Crossing' },
+
+  // Purvanchal Highway (z = 390)
+  { id: 'j_highway_outer_w', x: -460, z: 390, sizeX: 11.4, sizeZ: 16.4, hasSignal: false, label: 'West Highway Entry' },
+  { id: 'j_highway_west', x: -180, z: 390, sizeX: 11.6, sizeZ: 16.4, hasSignal: true, label: 'Dhaba Junction' },
+  { id: 'j_highway_center', x: 18, z: 390, sizeX: 11.8, sizeZ: 16.4, hasSignal: true, label: 'Highway Chowk' },
+  { id: 'j_highway_east', x: 300, z: 390, sizeX: 12.6, sizeZ: 16.4, hasSignal: true, label: 'Bypass East' },
+  { id: 'j_highway_outer_e', x: 480, z: 390, sizeX: 12.0, sizeZ: 16.4, hasSignal: false, label: 'East Highway Entry' },
+
+  // Northern Connecting Road (z = -300)
+  { id: 'j_north_outer_w', x: -460, z: -300, sizeX: 11.4, sizeZ: 11.2, hasSignal: false },
+  { id: 'j_north_west', x: -180, z: -300, sizeX: 11.6, sizeZ: 11.2, hasSignal: false },
+  { id: 'j_north_center', x: 18, z: -300, sizeX: 11.6, sizeZ: 11.2, hasSignal: false },
+  { id: 'j_north_east', x: 300, z: -300, sizeX: 12.6, sizeZ: 11.2, hasSignal: false, label: 'Estate Turn' },
+  { id: 'j_north_outer_e', x: 480, z: -300, sizeX: 12.0, sizeZ: 11.2, hasSignal: false },
+
+  // Civil Lines / Admin Road (z = 210)
+  { id: 'j_admin_outer_w', x: -460, z: 210, sizeX: 11.4, sizeZ: 11.0, hasSignal: false },
+  { id: 'j_admin_mohalla', x: -180, z: 210, sizeX: 11.6, sizeZ: 11.0, hasSignal: false },
+  { id: 'j_admin_west', x: 18, z: 210, sizeX: 11.6, sizeZ: 11.0, hasSignal: false },
+  { id: 'j_admin_east', x: 300, z: 210, sizeX: 12.6, sizeZ: 11.0, hasSignal: true, label: 'Thana Square' },
+  { id: 'j_admin_outer_e', x: 480, z: 210, sizeX: 12.0, sizeZ: 11.0, hasSignal: false },
+
+  // Old Mohalla Marg (z = 128)
+  { id: 'j_mohalla_lane_ow', x: -460, z: 128, sizeX: 11.4, sizeZ: 9.8, hasSignal: false },
+  { id: 'j_mohalla_lane_w', x: -180, z: 128, sizeX: 11.6, sizeZ: 9.8, hasSignal: false },
+  { id: 'j_mohalla_lane_c', x: 18, z: 128, sizeX: 11.6, sizeZ: 9.8, hasSignal: false },
+
+  // Southern Ring Bypass (z = 492)
+  { id: 'j_south_outer_w', x: -460, z: 492, sizeX: 11.4, sizeZ: 11.0, hasSignal: false },
+  { id: 'j_south_west', x: -180, z: 492, sizeX: 11.6, sizeZ: 11.0, hasSignal: false },
+  { id: 'j_south_center', x: 18, z: 492, sizeX: 11.6, sizeZ: 11.0, hasSignal: false },
+  { id: 'j_south_east', x: 300, z: 492, sizeX: 12.6, sizeZ: 11.0, hasSignal: false },
+  { id: 'j_south_outer_e', x: 480, z: 492, sizeX: 12.0, sizeZ: 11.0, hasSignal: false },
+
+  // Ganga Ghat Road (z = -512)
+  { id: 'j_river_outer_w', x: -460, z: -512, sizeX: 11.4, sizeZ: 10.6, hasSignal: false },
+  { id: 'j_river_west', x: -180, z: -512, sizeX: 11.6, sizeZ: 10.6, hasSignal: false, label: 'Rural Bridge South' },
+  { id: 'j_river_center', x: 18, z: -512, sizeX: 11.6, sizeZ: 10.6, hasSignal: false },
+  { id: 'j_river_east', x: 300, z: -512, sizeX: 12.6, sizeZ: 10.6, hasSignal: false, label: 'Ghat Bridge South' },
+  { id: 'j_river_outer_e', x: 480, z: -512, sizeX: 12.0, sizeZ: 10.6, hasSignal: false },
+];
+
+export const ROAD_SIGNS: RoadSignDef[] = [
+  { id: 'sgn_east', x: 30, z: -9.5, yaw: Math.PI, title: 'Industrial ->', subtitle: 'Tripathi Estate' },
+  { id: 'sgn_west', x: -168, z: -9.5, yaw: Math.PI, title: '<- Mohalla', subtitle: 'Highway South' },
+  { id: 'sgn_hwy_w', x: -168, z: 379, yaw: Math.PI, title: 'NH Highway', subtitle: 'Dhaba · Garage' },
+  { id: 'sgn_hwy_c', x: 30, z: 379, yaw: Math.PI, title: 'Petrol Pump ->', subtitle: 'Town North ^' },
+  { id: 'sgn_admin', x: 286, z: 201, yaw: Math.PI, title: 'Police HQ', subtitle: 'Civil Lines' },
+  { id: 'sgn_estate', x: 286, z: -290, yaw: Math.PI, title: 'Tripathi Estate', subtitle: 'Ganga Ghat ^' },
+  { id: 'sgn_ind', x: 286, z: -11, yaw: Math.PI, title: 'Godown Sector', subtitle: 'Heavy Vehicles' },
+  { id: 'sgn_rural', x: -168, z: -290, yaw: Math.PI, title: 'Gram Bazaar', subtitle: 'River Bridge ^' },
+  { id: 'sgn_outer_w', x: -448, z: -9.5, yaw: Math.PI, title: 'West Bypass', subtitle: 'Farmland · Highway' },
+  { id: 'sgn_outer_e', x: 468, z: -9.5, yaw: Math.PI, title: 'East Bypass', subtitle: 'Estate · Riverfront' },
+];
+
+export function isPointOnRoad(x: number, z: number, pad = 4): boolean {
+  for (let i = 0; i < ROAD_LINES.length; i++) {
+    const r = ROAD_LINES[i];
+    if (r.orientation === 'ew') {
+      if (x >= r.from - pad && x <= r.to + pad && Math.abs(z - r.coord) <= r.width * 0.5 + pad) {
+        return true;
+      }
+    } else {
+      if (z >= r.from - pad && z <= r.to + pad && Math.abs(x - r.coord) <= r.width * 0.5 + pad) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+export function isPointInWater(x: number, z: number, pad = 4): boolean {
+  for (let i = 0; i < WATER_BODIES.length; i++) {
+    const w = WATER_BODIES[i];
+    if (
+      Math.abs(x - w.x) <= w.width * 0.5 + pad &&
+      Math.abs(z - w.z) <= w.depth * 0.5 + pad
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function isPointInsideDistrictBounds(districtId: DistrictId, pos: Vec3): boolean {
+  if (districtId === 'riverfront_outskirts') {
+    return pos.z <= -480 && pos.x >= 120;
+  }
+  return true;
+}
+
+/**
+ * Computes clipped road strip segments intersecting a chunk rectangle [minX..maxX, minZ..maxZ].
+ * Adds a 0.14m seam overlap at chunk borders so zero hairline cracks show across transitions,
+ * while skipping TownWorld's handcrafted central main/cross roads to prevent double surfaces.
+ */
+export function getRoadStripsForChunk(
+  minX: number,
+  maxX: number,
+  minZ: number,
+  maxZ: number,
+): Array<{
+  id: string;
+  x: number;
+  z: number;
+  width: number;
+  depth: number;
+  orientation: 'ew' | 'ns';
+  tier: RoadTier;
+  isBridge: boolean;
+  hasMedian: boolean;
+}> {
+  const strips: Array<{
+    id: string;
+    x: number;
+    z: number;
+    width: number;
+    depth: number;
+    orientation: 'ew' | 'ns';
+    tier: RoadTier;
+    isBridge: boolean;
+    hasMedian: boolean;
+  }> = [];
+
+  const seam = 0.14;
+
+  for (let i = 0; i < ROAD_LINES.length; i++) {
+    const r = ROAD_LINES[i];
+    if (r.orientation === 'ew') {
+      if (r.coord + r.width * 0.5 < minZ || r.coord - r.width * 0.5 > maxZ) continue;
+      const sx0 = Math.max(minX - seam, r.from);
+      const sx1 = Math.min(maxX + seam, r.to);
+      if (sx1 - sx0 <= 0.5) continue;
+
+      // Avoid double-rendering on top of TownWorld's central road (-73..+73 at z=0)
+      if (r.id === 'ew_main_spine' && sx0 < 73 && sx1 > -73) {
+        if (sx0 < -73) {
+          strips.push({
+            id: `${r.id}_${minX}_l`,
+            x: (sx0 + -73) * 0.5,
+            z: r.coord,
+            width: -73 - sx0 + seam,
+            depth: r.width,
+            orientation: 'ew',
+            tier: r.tier,
+            isBridge: false,
+            hasMedian: !!r.hasMedian,
+          });
+        }
+        if (sx1 > 73) {
+          strips.push({
+            id: `${r.id}_${minX}_r`,
+            x: (73 + sx1) * 0.5,
+            z: r.coord,
+            width: sx1 - 73 + seam,
+            depth: r.width,
+            orientation: 'ew',
+            tier: r.tier,
+            isBridge: false,
+            hasMedian: !!r.hasMedian,
+          });
+        }
+        continue;
+      }
+
+      strips.push({
+        id: `${r.id}_${minX}_${minZ}`,
+        x: (sx0 + sx1) * 0.5,
+        z: r.coord,
+        width: sx1 - sx0,
+        depth: r.width,
+        orientation: 'ew',
+        tier: r.tier,
+        isBridge: false,
+        hasMedian: !!r.hasMedian,
+      });
+    } else {
+      if (r.coord + r.width * 0.5 < minX || r.coord - r.width * 0.5 > maxX) continue;
+      const sz0 = Math.max(minZ - seam, r.from);
+      const sz1 = Math.min(maxZ + seam, r.to);
+      if (sz1 - sz0 <= 0.5) continue;
+
+      // Avoid double-rendering on top of TownWorld's central cross road (-56..+52 at x=18)
+      if (r.id === 'ns_chowk_artery' && sz0 < 52 && sz1 > -56) {
+        if (sz0 < -56) {
+          strips.push({
+            id: `${r.id}_${minZ}_n`,
+            x: r.coord,
+            z: (sz0 + -56) * 0.5,
+            width: r.width,
+            depth: -56 - sz0 + seam,
+            orientation: 'ns',
+            tier: r.tier,
+            isBridge: false,
+            hasMedian: !!r.hasMedian,
+          });
+        }
+        if (sz1 > 52) {
+          strips.push({
+            id: `${r.id}_${minZ}_s`,
+            x: r.coord,
+            z: (52 + sz1) * 0.5,
+            width: r.width,
+            depth: sz1 - 52 + seam,
+            orientation: 'ns',
+            tier: r.tier,
+            isBridge: false,
+            hasMedian: !!r.hasMedian,
+          });
+        }
+        continue;
+      }
+
+      const isBridge =
+        !!r.bridgeSpan && sz0 < r.bridgeSpan.to && sz1 > r.bridgeSpan.from;
+      strips.push({
+        id: `${r.id}_${minX}_${minZ}`,
+        x: r.coord,
+        z: (sz0 + sz1) * 0.5,
+        width: r.width,
+        depth: sz1 - sz0,
+        orientation: 'ns',
+        tier: r.tier,
+        isBridge,
+        hasMedian: !!r.hasMedian && !isBridge,
+      });
+    }
+  }
+
+  return strips;
+}

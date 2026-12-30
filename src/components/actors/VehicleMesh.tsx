@@ -1,0 +1,170 @@
+import { forwardRef, memo, useEffect, useImperativeHandle, useMemo, useRef, type Ref } from 'react';
+import * as THREE from 'three';
+import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
+import { VEHICLE_MODELS, VEHICLE_STEERING_LIMIT } from '../../data/vehicleModels';
+import { VEHICLE_SPECS } from '../../data/vehicles';
+import { useGameModel } from '../../engine/modelAssets';
+import { getSharedContactShadowMaterial, getSharedUnitGeo } from '../../engine/materialRegistry';
+import { VehicleMesh as ProceduralVehicle, type VehicleMeshProps, type VehicleRigHandle } from './ProceduralVehicleMesh';
+import { VehicleDriver, chooseCharacterAsset } from './CharacterMesh';
+export type { VehicleMeshProps, VehicleRigHandle } from './ProceduralVehicleMesh';
+
+const shadow = getSharedContactShadowMaterial(0.5);
+const glazing = new THREE.MeshStandardMaterial({
+  color: '#9eacaa', roughness: 0.22, metalness: 0.19,
+  transparent: true, opacity: 0.29, depthWrite: false, side: THREE.DoubleSide,
+});
+const deck = getSharedUnitGeo('box');
+const beaconHousing = new THREE.MeshStandardMaterial({ color: '#283238', roughness: 0.6 });
+const axle = new THREE.Vector3(1, 0, 0);
+const steeringAxis = new THREE.Vector3(0, 1, 0);
+const frontWheelName = /^(wheel_F[LR]?|tuk-tuk_wheel_f)$/i;
+const wheelName = /^(wheel_[FMR][LR]?|tuk-tuk_wheel_(f|rl|rr))$/i;
+
+function ImportedVehicle({ asset, category, color, variant, rigRef, lightsOn = false, shadowsEnabled,
+  driver, showDriver = true, lodTier, driverLod, showContactShadow = true }: VehicleMeshProps & {
+  asset: GLTF;
+  rigRef: Ref<VehicleRigHandle>;
+}) {
+  const layout = VEHICLE_MODELS[category];
+  const spec = VEHICLE_SPECS[category];
+  const liveMotion = useRef({ speed: 0, steer: 0 });
+  const bounce = useRef<THREE.Group>(null);
+  const redBeacon = useRef<THREE.MeshStandardMaterial>(null);
+  const blueBeacon = useRef<THREE.MeshStandardMaterial>(null);
+  const rig = useMemo(() => {
+    const scene = asset.scene.clone(true);
+    const replacements = new Map<THREE.Material, THREE.Material>();
+    const lamps = new Set<THREE.MeshStandardMaterial>();
+    const brakeLamps = new Set<THREE.MeshStandardMaterial>();
+    const wheels: { node: THREE.Object3D; rest: THREE.Quaternion; steer: boolean }[] = [];
+    const pivots: { node: THREE.Object3D; rest: THREE.Quaternion; column: boolean }[] = [];
+    const steerableFront = Boolean(scene.getObjectByName('steer_FL') ||
+      scene.getObjectByName('fork') || scene.getObjectByName('tuk-tuk_handlebar'));
+
+    function customize(material: THREE.Material) {
+      const cached = replacements.get(material);
+      if (cached) return cached;
+      if (!(material instanceof THREE.MeshStandardMaterial)) return material;
+      const name = material.name;
+      if (/^(glass(\.\d+)?|.*window_glass.*|screen)$/i.test(name)) return glazing;
+      const brake = /^(red|tail|lamp_red|light_rear)$/i.test(name);
+      const headlight = /^(lamp(\.\d+)?|light_front)$/i.test(name);
+      const paint = /^(paint|tuk-tuk_paint_x)$/i.test(name);
+      if (!brake && !headlight && !paint) return material;
+      const copy = material.clone();
+      replacements.set(material, copy);
+      if (paint) copy.color.set(color);
+      if (brake) {
+        copy.emissive.set('#db2119');
+        brakeLamps.add(copy);
+      }
+      if (headlight) {
+        copy.emissive.set('#fff0c5');
+        lamps.add(copy);
+      }
+      return copy;
+    }
+
+    scene.traverse((node) => {
+      if (wheelName.test(node.name)) {
+        wheels.push({ node, rest: node.quaternion.clone(), steer: frontWheelName.test(node.name) &&
+          (!steerableFront || category === 'auto') });
+      }
+      const column = /^(steering_wheel|steer_wheel|swivel_steering_wheel)$/i.test(node.name);
+      if (column || /^(steer_F[LR]|fork|tuk-tuk_handlebar)$/i.test(node.name)) {
+        pivots.push({ node, rest: node.quaternion.clone(), column });
+      }
+      if (!(node instanceof THREE.Mesh)) return;
+      const materials: THREE.Material[] = Array.isArray(node.material) ? node.material : [node.material];
+      if (category === 'truck' && materials.every((item) => /^(decal_|neon_)/i.test(item.name))) {
+        node.visible = false;
+      }
+      const mapped = materials.map(customize);
+      node.material = Array.isArray(node.material) ? mapped : mapped[0];
+    });
+
+    const stand = scene.getObjectByName('kickstand');
+    const door = scene.getObjectByName('door_FL') ?? scene.getObjectByName('door_L');
+    return { scene, wheels, pivots, replacements, lamps, brakeLamps, stand, standRest: stand?.quaternion.clone(),
+      door, doorRest: door?.quaternion.clone() };
+  }, [asset, category, color]);
+
+  useEffect(() => () => {
+    for (const material of rig.replacements.values()) material.dispose();
+  }, [rig]);
+
+  useEffect(() => {
+    rig.scene.traverse((part) => {
+      if (part instanceof THREE.Mesh) part.castShadow = Boolean(shadowsEnabled) && part.material !== glazing;
+    });
+    if (rig.stand && rig.standRest) {
+      rig.stand.quaternion.copy(rig.standRest);
+      if (driver) rig.stand.rotateX(-1.15);
+    }
+    for (const lamp of rig.lamps) lamp.emissiveIntensity = lightsOn ? 1.65 : 0;
+    for (const lamp of rig.brakeLamps) lamp.emissiveIntensity = lightsOn ? 0.75 : 0;
+  }, [rig, lightsOn, driver, shadowsEnabled]);
+
+  useImperativeHandle(rigRef, () => ({
+    setState(speed, spin, steer, braking, headlightsOn, sirenPhase = 0, _accel = 0, _lean = 0, doorOpen = 0) {
+      liveMotion.current.speed = speed;
+      liveMotion.current.steer = THREE.MathUtils.clamp(steer / VEHICLE_STEERING_LIMIT, -1, 1);
+      const steering = layout.mirrorCab ? -steer : steer;
+      for (const pivot of rig.pivots) {
+        pivot.node.quaternion.copy(pivot.rest);
+        if (pivot.column) pivot.node.rotateZ(-steering * 2.6);
+        else pivot.node.rotateOnAxis(steeringAxis, steering);
+      }
+      for (const wheel of rig.wheels) {
+        wheel.node.quaternion.copy(wheel.rest);
+        if (wheel.steer) wheel.node.rotateY(steering);
+        wheel.node.rotateOnAxis(axle, spin % (2 * Math.PI));
+      }
+      if (rig.door && rig.doorRest) {
+        rig.door.quaternion.copy(rig.doorRest);
+        rig.door.rotateY(-THREE.MathUtils.clamp(doorOpen, 0, 1) * 0.94);
+      }
+      if (bounce.current) bounce.current.position.y = Math.abs(speed) > 0.4 ? Math.sin(spin * 2.2) * 0.009 : 0;
+      for (const lamp of rig.lamps) lamp.emissiveIntensity = headlightsOn ? 1.65 : 0;
+      for (const lamp of rig.brakeLamps) lamp.emissiveIntensity = braking ? 3 : headlightsOn ? 0.75 : 0;
+      const pulse = sirenPhase > 0 && Math.sin(sirenPhase * 12) > 0;
+      if (redBeacon.current) redBeacon.current.emissiveIntensity = sirenPhase > 0 && pulse ? 3.1 : 0.12;
+      if (blueBeacon.current) blueBeacon.current.emissiveIntensity = sirenPhase > 0 && !pulse ? 3.1 : 0.12;
+    },
+  }), [layout.mirrorCab, rig]);
+
+  return (
+    <group>
+      {showContactShadow && <mesh geometry={getSharedUnitGeo('plane')} material={shadow}
+        position={[0, 0.022, 0]} rotation={[-Math.PI / 2, 0, 0]} scale={[spec.width + 0.7, spec.length + 0.6, 1]} />}
+      <group ref={bounce}>
+        <primitive object={rig.scene} rotation={[0, Math.PI, 0]}
+          scale={[layout.scale[0] * (layout.mirrorCab ? -1 : 1), layout.scale[1], layout.scale[2]]} />
+        {driver && showDriver && <VehicleDriver category={category} shirtColor={driver.shirtColor}
+          characterAsset={chooseCharacterAsset(driver, driverLod === 'full')}
+          traffic={driverLod !== 'full' || lodTier === 'low'} motion={() => liveMotion.current} />}
+        {variant === 'police' && category === 'jeep' && (
+          <group position={[0, 1.91, 0.19]}>
+            <mesh geometry={deck} material={beaconHousing} scale={[0.91, 0.065, 0.21]} />
+            <mesh geometry={deck} position={[-0.245, 0.05, 0]} scale={[0.40, 0.085, 0.18]}>
+              <meshStandardMaterial ref={redBeacon} color="#a52d28" emissive="#ed3629" emissiveIntensity={0.12} roughness={0.35} />
+            </mesh>
+            <mesh geometry={deck} position={[0.245, 0.05, 0]} scale={[0.40, 0.085, 0.18]}>
+              <meshStandardMaterial ref={blueBeacon} color="#315ca2" emissive="#417cff" emissiveIntensity={0.12} roughness={0.35} />
+            </mesh>
+          </group>
+        )}
+      </group>
+    </group>
+  );
+}
+
+export const VehicleMesh = memo(forwardRef<VehicleRigHandle, VehicleMeshProps>(function VehicleMesh(props, ref) {
+  const asset = useGameModel(VEHICLE_MODELS[props.category].asset);
+  const hasDriver = Boolean(props.driver && props.showDriver !== false);
+  const driverAsset = useGameModel(props.driver ? chooseCharacterAsset(props.driver, props.driverLod === 'full') : 'crowd',
+    hasDriver);
+  if (asset && (!hasDriver || driverAsset)) return <ImportedVehicle key={props.category} asset={asset} {...props} rigRef={ref} />;
+  return <ProceduralVehicle {...props} ref={ref} />;
+}));
