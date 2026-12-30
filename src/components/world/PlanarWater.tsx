@@ -1,3 +1,4 @@
+import {RiverLife} from './RiverLife';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -55,6 +56,11 @@ export function PlanarWater() {
         textureHeight: isHigh ? 256 : 192,
         color: 0x6ea0b2,
       });
+      const mirror=refl.material as THREE.ShaderMaterial;
+      mirror.transparent=true;
+      mirror.depthWrite=false;
+      mirror.fragmentShader=mirror.fragmentShader.replace('#include <tonemapping_fragment>', 'gl_FragColor.a=.28;\n#include <tonemapping_fragment>');
+      refl.renderOrder=-1;
       refl.rotation.x = -Math.PI * 0.5;
       refl.position.set(0, 0.005, -556);
       return refl;
@@ -96,7 +102,7 @@ export function PlanarWater() {
             clearcoat: 1.0,
             clearcoatRoughness: 0.1,
             transparent: true,
-            opacity: disableReflector ? 0.94 : 0.65,
+            opacity: disableReflector ? 0.46 : 0.34,
             envMapIntensity: 1.45,
             depthWrite: false,
           })
@@ -107,7 +113,7 @@ export function PlanarWater() {
             roughness: 0.16,
             metalness: 0.24,
             transparent: true,
-            opacity: disableReflector ? 0.94 : 0.65,
+            opacity: disableReflector ? 0.46 : 0.34,
             envMapIntensity: 1.35,
             depthWrite: false,
           }),
@@ -142,6 +148,13 @@ export function PlanarWater() {
 
   return (
     <group ref={holderRef} name="ganga_planar_water">
+      <RiverLife/>
+      <mesh position={[0,-1.3,-556]}>
+        <boxGeometry args={[2600,.1,56]}/><meshLambertMaterial color="#438987"/>
+      </mesh>
+      {[-528,-584].map(z=><mesh key={z} position={[0,-.66,z]}>
+        <boxGeometry args={[2600,1.3,.06]}/><meshLambertMaterial color="#675938"/>
+      </mesh>)}
       <mesh rotation={[-Math.PI/2,0,0]} position={[0,.018,-556]} renderOrder={1}>
         <planeGeometry args={[2600,56]}/>
         <meshBasicMaterial transparent depthWrite={false} map={ripples}/>

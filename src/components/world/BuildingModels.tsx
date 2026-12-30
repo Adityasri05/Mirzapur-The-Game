@@ -931,7 +931,7 @@ function TripathiMansion({
           <mesh geometry={box} material={trimMat} position={[0, 4.8, 0]} scale={[1.95, 0.35, 1.95]} />
           <mesh geometry={sph10} material={goldOrbMat} position={[0, 5.35, 0]} scale={[0.38, 0.38, 0.38]} />
           <mesh geometry={cyl6} material={poleMat} position={[0, 6.2, 0]} scale={[0.045, 2.0, 0.045]} />
-          <mesh ref={idx === 0 ? flagRef1 : flagRef2} geometry={box} material={flagMat} position={[0.45, 6.85, 0]} scale={[0.9, 0.52, 0.04]} />
+          <mesh userData={{animated:true}} ref={idx === 0 ? flagRef1 : flagRef2} geometry={box} material={flagMat} position={[0.45, 6.85, 0]} scale={[0.9, 0.52, 0.04]} />
           {lightsOn && (
             <pointLight position={[0, 4.6, 1.0]} color="#ffc266" intensity={18} distance={14} decay={2} />
           )}
@@ -1194,9 +1194,9 @@ export function BuildingModels({ shadowsEnabled, timeOfDay }: BuildingProps) {
           />
         ))}
         <RoadsideTeaStall shadowsEnabled={shadowsEnabled} lightsOn={lightsOn} />
+        <TripathiMansion shadowsEnabled={shadowsEnabled} lightsOn={lightsOn} />
+        <PoliceStation shadowsEnabled={shadowsEnabled} lightsOn={lightsOn} />
       </group>
-      <TripathiMansion shadowsEnabled={shadowsEnabled} lightsOn={lightsOn} />
-      <PoliceStation shadowsEnabled={shadowsEnabled} lightsOn={lightsOn} />
     </group>
   );
 }

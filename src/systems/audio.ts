@@ -65,7 +65,7 @@ class SoundEngine {
     const [pitch,end,duration,repeats]={
       tiger:[115,46,1.05,1],lion:[83,38,1.35,1],hyena:[340,178,.18,4],
       deer:[510,342,.38,1],zebra:[530,144,.3,2],dog:[220,94,.22,2],
-      cat:[620,331,.56,1],bird:[2150,3550,.092,3],
+      cow:[159,83,1.42,1],buffalo:[103,55,1.15,1],cat:[620,331,.56,1],bird:[2150,3550,.092,3],
     }[kind];
     for(let i=0;i<repeats;i++){
       const start=ctx.currentTime+i*(duration+.052);

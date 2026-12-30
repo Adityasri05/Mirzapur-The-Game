@@ -51,23 +51,30 @@ function useCharacterRig(asset: GLTF, color: string, shadowsEnabled = false, pan
         shader.uniforms.bodyMin = { value: bounds.min };
         shader.uniforms.bodySize = { value: size };
         shader.vertexShader = `uniform vec3 bodyMin, bodySize;
-          varying float fabricMask, denimMask, garmentHeight;
+          varying float garmentX; varying float fabricMask, denimMask, garmentHeight;
           ` + shader.vertexShader.replace('#include <begin_vertex>', `
           #include <begin_vertex>
           vec3 bindPos = (position - bodyMin) / bodySize;
-          garmentHeight = bindPos.y;
+          garmentHeight = bindPos.y; garmentX=bindPos.x;
           denimMask = smoothstep(0.06, 0.12, bindPos.y) * (1.0 - smoothstep(0.43, 0.50, bindPos.y));
           fabricMask = smoothstep(0.49, 0.54, bindPos.y)
             * (1.0 - smoothstep(0.78, 0.83, bindPos.y))
             * (1.0 - smoothstep(0.28, 0.38, abs(bindPos.x - 0.5)));
         `);
         shader.fragmentShader = `uniform vec3 fabricColor, trouserColor;
-          varying float fabricMask, denimMask, garmentHeight;
+          varying float garmentX; varying float fabricMask, denimMask, garmentHeight;
           ` + shader.fragmentShader.replace('#include <map_fragment>', `
           #include <map_fragment>
           float luminance = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
           diffuseColor.rgb = mix(diffuseColor.rgb, trouserColor * (0.16 + 1.6 * luminance), denimMask * 0.52);
           diffuseColor.rgb = mix(diffuseColor.rgb, fabricColor * (0.10 + 1.7 * luminance), fabricMask * 0.83);
+          float seam = 1.0-smoothstep(.002,.007,abs(garmentX-.5));
+          float stripe = smoothstep(.81,.98,cos(garmentHeight*181.));
+          float check = smoothstep(.77,.95,cos(garmentX*122.));
+          float closeup=1.0-smoothstep(.002,.012,fwidth(garmentHeight));
+          if(fabricColor.r>fabricColor.b)
+            diffuseColor.rgb*=1.-closeup*fabricMask*(.21*stripe+.19*check+.35*seam);
+          diffuseColor.rgb*=1.-denimMask*.28*(1.-smoothstep(.002,.009,abs(garmentHeight-.125)));
           float piping = 1.0 - smoothstep(.004,.008,abs(garmentHeight-.696));
           float hem = 1.0 - smoothstep(.01,.02,abs(garmentHeight-.545));
           diffuseColor.rgb *= 1.0 - hem * fabricMask * .32;
@@ -116,6 +123,11 @@ function AnimatedCharacter({ asset, mode = 'idle', shirtColor, pantsColor, appea
   const sampleTime = useRef(0);
   const currentMode = useRef<CharacterAnimMode | null>(null);
   const currentWeapon = useRef(weaponId);
+  // Restore the previous sample before evaluating a clip. Unkeyed bones must never drift.
+  const joints=useMemo(()=>['head','eye_L','eye_R','jaw','chest','spine'].map(name=>{
+    const bone=rig.scene.getObjectByName(name);
+    return {bone,base:bone?.quaternion.clone()};
+  }),[rig]);
   const hand = useMemo(() => rig.scene.getObjectByName('hand_R'), [rig]);
 
   useEffect(() => {
@@ -174,7 +186,25 @@ function AnimatedCharacter({ asset, mode = 'idle', shirtColor, pantsColor, appea
     if (targetMode === 'run' || targetMode === 'sprint' || targetMode === 'flee') {
       active.current.setEffectiveTimeScale(THREE.MathUtils.clamp((state?.speed || 6.5) / (targetMode === 'run' ? 6 : 7.5), 0.85, 1.14));
     }
+    for(const j of joints)if(j.bone&&j.base)j.bone.quaternion.copy(j.base);
     mixer.update(dt);
+    for(const j of joints)if(j.bone&&j.base)j.base.copy(j.bone.quaternion);
+    if(lod==='full'&&native){
+      const [head,left,right,jaw,chest,spine]=joints;
+      const t=mixer.time+phaseOffset, speaking=targetMode==='talk';
+      const gaze=.14*Math.sin(t*1.19)*Math.sin(t*.53);
+      head.bone?.rotateY(gaze);
+      head.bone?.rotateX(speaking?.069*Math.sin(t*5):.021*Math.sin(t*2.2));
+      left.bone?.rotateY(gaze*.65);right.bone?.rotateY(gaze*.65);
+      jaw.bone?.rotateX(speaking?.075*(1+Math.sin(t*17)*Math.cos(t*4)):targetMode==='alert'?.066:0);
+      chest.bone?.rotateX(.014*Math.sin(t*2.45));
+      if(native==='walk'){
+        const stride=active.current.time*2*Math.PI/active.current.getClip().duration;
+        chest.bone?.rotateY(.057*Math.sin(stride));
+        spine.bone?.rotateZ(.033*Math.cos(stride));
+        head.bone?.rotateZ(-.025*Math.cos(stride));
+      }
+    }
   });
 
   const width = appearance?.widthScale ?? 1;
@@ -398,8 +428,8 @@ function getActionFrames(mode: CharacterAnimMode, firearm: boolean, height: numb
       const bounce = Math.sin(i * Math.PI / 2);
       return { time: i * period / 8, hips: -0.055 - 0.042 * bounce,
         lean: (sprint ? 0.26 : 0.17) + 0.025 * bounce, twist: 0.16 * swing,
-        left: [0.23, 1.15 - 0.17 * swing, 0.20 - 0.35 * swing],
-        right: [-0.23, 1.15 + 0.17 * swing, 0.20 + 0.35 * swing],
+        left: [0.23, 1.09 - 0.145 * swing, 0.20 - 0.35 * swing],
+        right: [-0.23, 1.09 + 0.145 * swing, 0.20 + 0.35 * swing],
         feet: [foot(1,i),foot(-1,i+4)] };
     });
   }
@@ -474,8 +504,9 @@ function getActionClip(asset: GLTF, mode: CharacterAnimMode, firearm: boolean, s
     pose.head.rotateX(THREE.MathUtils.clamp(-key.lean * 0.6, -0.32, 0.35));
     scene.updateWorldMatrix(true, true);
 
-    poseLimb(scene, pose.leftArm, pose.target.set(...key.left), pose.pole.set(0.52, 1.02, 0.02));
-    poseLimb(scene, pose.rightArm, pose.target.set(...key.right), pose.pole.set(-0.52, 1.02, 0.02));
+    const running=mode==='run'||mode==='sprint'||mode==='flee';
+    poseLimb(scene, pose.leftArm, pose.target.set(...key.left), pose.pole.set(running?.29:.52, 1.02, running?-.32:.02));
+    poseLimb(scene, pose.rightArm, pose.target.set(...key.right), pose.pole.set(running?-.29:-.52, 1.02, running?-.32:.02));
     const [leftFoot, rightFoot] = key.feet ?? stillFeet;
     poseLimb(scene, pose.leftLeg, pose.target.set(...leftFoot), pose.pole.set(0.18, 0.64, 0.35));
     poseLimb(scene, pose.rightLeg, pose.target.set(...rightFoot), pose.pole.set(-0.18, 0.64, 0.35));

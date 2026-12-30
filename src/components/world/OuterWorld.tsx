@@ -1,3 +1,4 @@
+import {Undergrowth} from './Undergrowth';
 import {memo,useState,useEffect,useLayoutEffect,useMemo,useRef} from 'react';
 import * as THREE from 'three';
 import {RigidBody,CuboidCollider,TrimeshCollider} from '@react-three/rapier';
@@ -8,6 +9,15 @@ import {getGrassLawnTexture,getShopSignTexture,getAsphaltTexture} from '../../sy
 import {liveWorld} from '../../systems/liveWorld';
 import {Wildlife} from './Wildlife';
 
+// Both meshes use local coordinates: ridge is in XZ, lawn rotates XY to XZ.
+function riverCut(axis:'y'|'z'){
+  return (shader:THREE.WebGLProgramParametersWithUniforms)=>{
+    shader.vertexShader='varying float bankZ;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\n bankZ='+(axis==='y'?'-position.y':'position.z')+';');
+    shader.fragmentShader='varying float bankZ;\n'+shader.fragmentShader.replace('#include <clipping_planes_fragment>',
+      '#include <clipping_planes_fragment>\n if(abs(bankZ+556.)<28.) discard;');
+  };
+}
 const forms={
   bark:new THREE.CylinderGeometry(.58,1,1,5),
   distant:new THREE.OctahedronGeometry(1),
@@ -21,7 +31,14 @@ const forms={
   flag:new THREE.ConeGeometry(1,1,3).rotateZ(-Math.PI/2)
 };
 const stone=new THREE.MeshStandardMaterial({roughness:.84});
-const foliage=new THREE.MeshLambertMaterial({flatShading:true});
+const foliage=new THREE.MeshLambertMaterial();
+const point=forms.crown.attributes.position;
+for(let i=0;i<point.count;i++){
+  const x=point.getX(i),y=point.getY(i),z=point.getZ(i);
+  const k=1+.145*Math.sin(14*x+19*y-8*z);
+  point.setXYZ(i,x*k,y*k,z*k);
+}
+forms.crown.computeVertexNormals();
 const shade=new THREE.MeshBasicMaterial({transparent:true,opacity:.34,depthWrite:false});
 function Batch({kind,rows}:{kind:keyof typeof forms;rows:Stamp[]}){
   const ref=useRef<THREE.InstancedMesh>(null);
@@ -185,13 +202,14 @@ export const OuterWorld=memo(function OuterWorld(){
   const indices=useMemo(()=>new Uint32Array(ridge.index!.array),[ridge]);
   useEffect(()=>()=>ridge.dispose(),[ridge]);
   return <>
-    <mesh geometry={ridge}><meshLambertMaterial vertexColors/></mesh>
+    <mesh geometry={ridge}><meshLambertMaterial vertexColors customProgramCacheKey={()=>'ridge'} onBeforeCompile={riverCut('z')}/></mesh>
     <RigidBody type="fixed" colliders={false} collisionGroups={GROUPS_WORLD}>
       <TrimeshCollider args={[ridge.attributes.position.array as Float32Array,indices]}/>
     </RigidBody>
     <mesh position={[0,-.035,0]} rotation={[-Math.PI/2,0,0]} receiveShadow>
-      <circleGeometry args={[1220,128]}/><meshStandardMaterial color="#859862" map={grass}/>
+      <circleGeometry args={[1220,128]}/><meshStandardMaterial color="#859862" map={grass} customProgramCacheKey={()=>'meadow'} onBeforeCompile={riverCut('y')}/>
     </mesh>
+    <Undergrowth sectors={sectors}/>
     {sectors.map((sector,index)=><Grove key={index} sector={sector} index={index}/>)}
     <Trunks sectors={sectors}/>
     <Ghat/>

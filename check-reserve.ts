@@ -21,3 +21,41 @@ assert(ridgeHeight(0,edge)>10);
 const trees=forest().flatMap(s=>s.trunks);
 assert(trees.every(t=>Math.abs(t[2]+556)>35));
 console.log({animals:all.length,trees:trees.length,attackDamage:damage});
+
+import {crocodilePatrol} from './src/world/fauna';
+import {ghatX} from './src/world/outerWorld';
+import {isPointOnRoad} from './src/world/roadNetwork';
+for(let i=-145;i<=145;i++)for(let t=0;t<50;t+=.25){
+  const croc=crocodilePatrol(i,t);
+  if(croc){
+    assert(Math.abs(croc.x-ghatX)>255);
+    assert(Math.abs(croc.z+556)<25);
+  }
+}
+const pets=all.filter(a=>a.kind==='dog'||a.kind==='cat');
+let independent=0;
+for(let n=0;n<900;n++){
+  for(const a of pets){
+    advanceAnimal(a,.05,n*.05,0,0,false);
+    assert(!isPointOnRoad(a.x,a.z,.25),a.kind+' in traffic');
+  }
+  if(pets[0].moving!==pets[1].moving)independent++;
+}
+assert(independent>150);
+assert(all.filter(a=>a.calf).length>=18);
+console.log('Pet paths, calf spawns and ghat exclusion passed');
+
+import * as THREE from 'three';
+import {batchScenery} from './src/engine/batchScenery';
+const tile=new THREE.Group();
+tile.visible=false;
+const panel=new THREE.Mesh(new THREE.BoxGeometry(),new THREE.MeshStandardMaterial());
+const flag=panel.clone();
+flag.userData.animated=true;
+tile.add(panel,panel.clone(),flag);
+const restore=batchScenery(tile);
+assert(!tile.visible&&!panel.visible&&flag.visible&&flag.matrixAutoUpdate);
+assert.equal(tile.children.filter(c=>c instanceof THREE.InstancedMesh).length,1);
+restore();
+assert(panel.visible&&panel.matrixAutoUpdate&&tile.children.length===3);
+console.log('Hidden tile batching, animated flags and cleanup passed');

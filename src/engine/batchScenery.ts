@@ -12,7 +12,12 @@ export function batchScenery(root: THREE.Group, cellSize = 30) {
   const owned: THREE.MeshStandardMaterial[] = [];
   const hidden: THREE.Mesh[] = [];
   const position = new THREE.Vector3();
+  // Camera culling may have hidden the entire tile at a detail transition.
+  // Respect intentionally hidden descendants while preparing the next view.
+  const wasVisible=root.visible;
+  root.visible=true;
   root.traverseVisible((node) => {
+    if(node.userData.animated)return;
     if (node.matrixWorldAutoUpdate) {
       node.matrixWorldAutoUpdate = false;
       fixedWorld.push(node);
@@ -42,6 +47,7 @@ export function batchScenery(root: THREE.Group, cellSize = 30) {
     if (bucket) bucket.push(node);
     else buckets.set(key, [node]);
   });
+  root.visible=wasVisible;
   const transform = new THREE.Matrix4();
   for (const meshes of buckets.values()) {
     if (meshes.length < 2) continue;

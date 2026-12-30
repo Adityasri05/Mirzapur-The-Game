@@ -1,7 +1,8 @@
+import {batchScenery} from '../../engine/batchScenery';
 import { isPointOnRoad } from '../../world/roadNetwork';
 import { buildChunkData } from '../../world/chunkData';
 import { worldToChunk } from '../../world/worldConfig';
-import { useEffect, useMemo, useRef } from 'react';
+import { useLayoutEffect,useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import {
   ROAD_SEGMENTS,
@@ -174,6 +175,8 @@ export function VendorCart({
 const GRASS_TUFT_COUNT = 820;
 
 export function AmbientProps({ shadowsEnabled }: AmbientPropsConfig) {
+  const fixtures=useRef<THREE.Group>(null);
+  useLayoutEffect(()=>{if(fixtures.current)return batchScenery(fixtures.current,64)},[shadowsEnabled]);
   const trunkRef = useRef<THREE.InstancedMesh>(null);
   const branchRef = useRef<THREE.InstancedMesh>(null);
   const foliageARef = useRef<THREE.InstancedMesh>(null);
@@ -623,6 +626,7 @@ export function AmbientProps({ shadowsEnabled }: AmbientPropsConfig) {
         receiveShadow
       />
 
+      <group ref={fixtures}>
       {/* Detailed concrete electricity poles with cross-arm braces, porcelain insulators & transformers */}
       {ELECTRICITY_POLES.map((p, i) => (
         <group key={i} position={[p.x, 0, p.z]}>
@@ -661,6 +665,7 @@ export function AmbientProps({ shadowsEnabled }: AmbientPropsConfig) {
         <VendorCart key={cart.id} x={cart.x} z={cart.z} accent={cart.accent} shadowsEnabled={shadowsEnabled} />
       ))}
 
+      </group>
       {/* Main Chowk street furniture (GPU-instanced bollards with subtle color variation, dustbins, matka stand) */}
       <instancedMesh
         ref={bollardBodyRef}

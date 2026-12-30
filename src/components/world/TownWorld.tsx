@@ -89,10 +89,12 @@ function GhantaGharMonument({
     emissiveIntensity: lampOn ? 1.35 : 0.14,
     roughness: 0.35,
   });
+  const monument=useRef<THREE.Group>(null);
+  useLayoutEffect(()=>{if(monument.current)return batchScenery(monument.current,64)},[shadowsEnabled,lampOn,pavingMat]);
   const handMat = getSharedStandardMaterial({ color: '#1b1d20', roughness: 0.5 });
 
   return (
-    <group name="mirzapur_ghanta_ghar" position={[4.6, 0, 14.8]}>
+    <group ref={monument} name="mirzapur_ghanta_ghar" position={[4.6, 0, 14.8]}>
       {/* Raised octagonal-cornered stone plaza */}
       <mesh geometry={box} material={pavingMat} position={[0, 0.04, 0]} scale={[5.9, 0.08, 5.9]} receiveShadow />
       <mesh geometry={box} material={sandstoneTrimMat} position={[0, 0.18, 0]} scale={[4.3, 0.32, 4.3]} castShadow={shadowsEnabled} receiveShadow />

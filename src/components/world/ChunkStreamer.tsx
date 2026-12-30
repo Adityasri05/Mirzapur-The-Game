@@ -873,7 +873,10 @@ const StreamedChunkNode = memo(function StreamedChunkNode({
       >
 
       {/* Outer terrain tile beyond TownWorld's existing 360m × 360m terrain mesh (exact 120m size prevents Z-fighting) */}
-      {!data.underLegacyGround && (
+      {data.centerZ===-540 ? <>
+        {[[-592,16],[-504,48]].map(([z,depth])=><mesh key={z} geometry={assets.groundGeo} material={groundMat}
+          position={[data.centerX,-.02,z]} rotation={[-Math.PI/2,0,0]} scale={[1,depth/120,1]} receiveShadow={isDetail}/>)}
+      </> : !data.underLegacyGround && (
         <mesh
           geometry={assets.groundGeo}
           position={[data.centerX, -0.02, data.centerZ]}
@@ -1469,7 +1472,7 @@ export function ChunkStreamer({ shadowsEnabled }: { shadowsEnabled: boolean }) {
       {/* Continuous seamless green backdrop beneath all chunks eliminates any seam cracks or void horizon */}
       <mesh
         geometry={assets.planeGeo}
-        position={[0, -0.05, 0]}
+        position={[0, -2, 0]}
         rotation={[-Math.PI * 0.5, 0, 0]}
         scale={[3100, 3100, 1]}
         material={assets.backdropMat}
