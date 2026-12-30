@@ -19,7 +19,7 @@ import {
 import type { BuildingCollider, VehicleCategory } from '../types/game';
 
 export const PLAYER_CAPSULE_RADIUS = 0.35;
-export const PLAYER_CONTACT_RADIUS = 0.39;
+export const PLAYER_CONTACT_RADIUS = 0.46;
 export const PLAYER_MASS_KG = 72;
 
 export interface Obb2DContact {
@@ -225,8 +225,8 @@ export function advancePlayerTimersAndVelocity(
 
   const kbX = liveWorld.playerKnockback.x;
   const kbZ = liveWorld.playerKnockback.z;
-  liveWorld.playerKnockback.x *= Math.exp(-8.5 * dt);
-  liveWorld.playerKnockback.z *= Math.exp(-8.5 * dt);
+  liveWorld.playerKnockback.x *= Math.exp(-5.5 * dt);
+  liveWorld.playerKnockback.z *= Math.exp(-5.5 * dt);
 
   let nextVx = curVx;
   let nextVy = curVy;
@@ -367,6 +367,8 @@ export function evaluateAndApplyPlayerContacts(
     if (!hit.hit) return;
     const lastHit = tracker.pairCooldowns[pairKey] ?? -99;
     if (nowSec - lastHit < 0.72) return;
+    // Do not repeatedly knock someone down while they hold forward against a wall.
+    if (!isMovingVehicle && nowSec - lastHit < 2.65) return;
 
     // Inward closing speed of player relative to obstacle outward normal (normal points obstacle -> player)
     const relVx = objVx - preStepVx;
@@ -384,7 +386,12 @@ export function evaluateAndApplyPlayerContacts(
 
     // Only moving vehicles bring multi-ton vehicle momentum; stationary walls/parked cars scale at 1.0 (72kg eq)
     const effectiveMass = isMovingVehicle ? hitterMassKg : PLAYER_MASS_KG;
-    const reactionRes = computeContactReaction(closingSpeed, effectiveMass, PLAYER_MASS_KG);
+    // A direct run into an immovable surface stops the whole body. A grazing
+    // contact should still slide, and brushing a pedestrian should only stagger.
+    const hardStop = !isMovingVehicle && !npcHitId && closingSpeed >= 3.55 &&
+      closingSpeed >= playerPreSpeed * 0.7;
+    const reactionRes = computeContactReaction(hardStop ? Math.max(5.8, closingSpeed) : closingSpeed,
+      effectiveMass, PLAYER_MASS_KG);
     if (reactionRes.kind === 'none') return;
 
     const score =
@@ -397,8 +404,8 @@ export function evaluateAndApplyPlayerContacts(
         reaction: reactionRes.kind,
         preContactSpeed: isMovingVehicle ? Math.max(playerPreSpeed, objSpeed) : playerPreSpeed,
         normalClosingSpeed: closingSpeed,
-        pushVx: hit.normalX * reactionRes.pushSpeedMs,
-        pushVz: hit.normalZ * reactionRes.pushSpeedMs,
+        pushVx: hit.normalX * reactionRes.pushSpeedMs * 1.45,
+        pushVz: hit.normalZ * reactionRes.pushSpeedMs * 1.45,
         severity: reactionRes.severity,
         npcHitId,
       };
@@ -644,6 +651,7 @@ export function evaluateAndApplyPlayerContacts(
   liveWorld.playerKnockback.z = chosen.pushVz;
 
   if (chosen.reaction === 'knockdown') {
+    tracker.preStepVx = tracker.preStepVz = 0;
     liveWorld.playerImpactLeanTimer = 0.12;
     tracker.pendingKnockdownSec = 0.95;
     tracker.pendingRecoverSec = 0.68;

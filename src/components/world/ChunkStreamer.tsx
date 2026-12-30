@@ -1,3 +1,4 @@
+import { shell, streetMap } from './streetArt';
 import { Component, memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ROAD_LINES } from '../../world/roadNetwork';
 import { batchScenery } from '../../engine/batchScenery';
@@ -224,13 +225,14 @@ function DistrictStructureMesh({
   const variant = Math.abs(Math.round(s.x * 3 + s.z * 7)) % assets.emissiveFacadeMats.length;
   const showWindowGlow =
     lightsOn && !isFar && s.kind !== 'pump' && s.kind !== 'warehouse' && s.height >= 3.2;
+  const floors = s.kind === "warehouse" ? 0 : Math.min(4, Math.max(1, Math.round(s.height / 3.6)));
   const wallMat = useMemo(
     () =>
       getSharedTexturedMaterial(
-        `chunk_struct|${s.color}|${s.kind === 'warehouse' ? 'w' : 'b'}`,
+        `chunk_struct|${floors}|${s.color}|${s.kind === 'warehouse' ? 'w' : 'b'}`,
         () =>
           new THREE.MeshStandardMaterial({
-            color: s.color,
+            color: s.color, map: floors ? streetMap(floors) : null,
             normalMap: assets.plasterPbr.normalMap,
             normalScale: SHARED_NORMAL_SCALES.s055,
             roughnessMap: assets.plasterPbr.roughnessMap,
@@ -240,7 +242,7 @@ function DistrictStructureMesh({
             metalness: s.kind === 'warehouse' ? 0.28 : 0.02,
           }),
       ),
-    [assets.plasterPbr, s.color, s.kind],
+    [floors, assets.plasterPbr, s.color, s.kind],
   );
   const trimMat = getSharedStandardMaterial({ color: s.trimColor, roughness: 0.78 });
   const pumpCanopyMat = getSharedStandardMaterial({ color: s.trimColor, roughness: 0.45, metalness: 0.3 });
@@ -270,7 +272,19 @@ function DistrictStructureMesh({
   });
 
   return (
-    <group position={[s.x, 0, s.z]}>
+    <group position={[s.x, 0, s.z]} rotation={[0,s.facesNorth ? Math.PI : 0,0]}>
+      {s.kind === 'house' && s.id.startsWith('chk_') && !isFar && (
+        <group position={[0,0,s.depth/2]}>
+          <mesh geometry={assets.boxGeo} material={trimMat} position={[0,1.27,.11]} scale={[1.76,2.54,.24]} />
+          <mesh geometry={assets.boxGeo} material={railMat} position={[0,1.19,.245]} scale={[1.52,2.38,.06]} />
+          {[-.37,.37].map(x => <mesh key={x} geometry={assets.boxGeo} material={getSharedStandardMaterial({color: shutterColor})}
+            position={[x,1.21,.29]} scale={[.69,2.25,.06]} />)}
+          <mesh geometry={assets.boxGeo} material={trimMat} position={[0,2.65,.44]} scale={[2.32,.15,1.12]} />
+          <mesh geometry={assets.boxGeo} material={trimMat} position={[0,.12,.55]} scale={[2.1,.24,1.15]} />
+          {isDetail && seed % 3 !== 0 && <mesh geometry={assets.boxGeo} material={trimMat}
+            position={[s.width*.21,s.height+.95,-s.depth*.72]} scale={[2.8,1.9,2.6]} castShadow={shadowsEnabled} />}
+        </group>
+      )}
       {s.id.startsWith('chk_') && isDetail && (
         <mesh geometry={assets.planeGeo} material={assets.sidewalkMat}
           position={[0, 0.018, s.depth / 2 + 2.2]} rotation={[-Math.PI / 2, 0, 0]}
@@ -318,7 +332,7 @@ function DistrictStructureMesh({
         <>
           {/* Primary structural mass with full procedural plaster PBR maps */}
           <mesh
-            geometry={assets.boxGeo}
+            geometry={floors ? shell : assets.boxGeo}
             material={wallMat}
             position={[0, s.height * 0.5, 0]}
             scale={[s.width, s.height, s.depth]}
@@ -943,6 +957,8 @@ const StreamedChunkNode = memo(function StreamedChunkNode({
         const swOffset = w * 0.5 + SIDEWALK_WIDTH * 0.5;
         return (
           <group key={i}>
+            {r.tier === 'lane' && !isFar && <mesh geometry={assets.planeGeo} material={assets.sidewalkMat}
+            position={[r.x,0.016,r.z]} rotation={[-Math.PI/2,0,isNS ? Math.PI/2 : 0]} scale={[len,w+2.4,1]} />}
             {/* Concrete sidewalks flanking both edges of every non-bridge road */}
             {!r.isBridge && r.tier !== 'lane' && !isFar && (
               <>
@@ -1276,7 +1292,7 @@ export function ChunkStreamer({ shadowsEnabled }: { shadowsEnabled: boolean }) {
         const maps = getAsphaltPbrMaps(18, 1);
         const m = new THREE.MeshStandardMaterial({
           polygonOffset: true, polygonOffsetFactor: -1.5,
-          color: '#41403e', normalMap: maps.normalMap, normalScale: SHARED_NORMAL_SCALES.s060,
+          map: streetMap(0), color: '#bfbdb8', normalMap: maps.normalMap, normalScale: SHARED_NORMAL_SCALES.s060,
           roughnessMap: maps.roughnessMap, aoMap: maps.aoMap, aoMapIntensity: 0.85, roughness: 1,
         });
         applyRoadWetnessShader(m);

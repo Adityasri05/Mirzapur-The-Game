@@ -82,6 +82,7 @@ export interface DistrictDefinition {
 }
 
 export interface ChunkStructureDef {
+  facesNorth?: boolean;
   id: string;
   label: string;
   x: number;

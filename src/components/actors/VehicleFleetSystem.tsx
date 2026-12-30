@@ -502,7 +502,8 @@ function ActiveVehicleRig({
       const actualHoriz = Math.hypot(vel.x, vel.z);
       // Compare measured motion on successive steps. Requested speed leads the
       // chassis on acceleration and cannot establish that an impact occurred.
-      const lostSpeed = previousGroundSpeed.current - actualHoriz;
+      const incoming = previousGroundSpeed.current;
+      const lostSpeed = incoming - actualHoriz;
       previousGroundSpeed.current = actualHoriz;
       if (!brakingNow && lostSpeed > 4.2 && actualHoriz < Math.abs(speed) * 0.42) {
         const dmg = Math.max(4, Math.min(28, lostSpeed * 1.65));
@@ -592,6 +593,28 @@ function ActiveVehicleRig({
             }
           }
         }
+      }
+
+      // A violent impact throws a two-wheeler rider clear. Place the rider on
+      // a collision-checked side and hand control back through the normal fall.
+      if (phys.isTwoWheeler && !brakingNow && incoming > 7 &&
+          (bounced || (lostSpeed > 5 && actualHoriz < incoming * 0.45))) {
+        const safe = findSafeVehicleExitPos(pos.x, pos.z, yawRef.current, spec.category, vehicleMeta.id);
+        const parked = liveWorld.vehicles[vehicleMeta.id];
+        if (parked) Object.assign(parked, { x: pos.x, y: Math.max(0, pos.y - halfY), z: pos.z,
+          yaw: yawRef.current, speed: 0, health: healthRef.current, visible: true });
+        const yaw = Math.atan2(safe.x - pos.x, safe.z - pos.z);
+        liveWorld.pendingPlayerTeleport = { pos: { x: safe.x, y: 0, z: safe.z }, yaw };
+        liveWorld.playerKnockback.x = Math.sin(yaw) * 3.5;
+        liveWorld.playerKnockback.z = Math.cos(yaw) * 3.5;
+        liveWorld.playerKnockdownTimer = 0.95;
+        liveWorld.playerImpactLeanTimer = liveWorld.playerRecoverTimer = 0;
+        liveWorld.cameraShake = 0.32;
+        liveWorld.bikeSpeed = 0;
+        soundEngine.updateEngine(false, 0, false, spec.engineTone, phys.maxForwardSpeed);
+        stSnap.setInVehicle(false);
+        stSnap.damagePlayer(Math.min(14, Math.round(incoming * 0.65)));
+        return;
       }
 
       if (isPointInWater(nextX, nextZ, 0.25)) {

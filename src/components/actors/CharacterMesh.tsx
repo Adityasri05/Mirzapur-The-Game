@@ -21,7 +21,7 @@ type ModelProps = CharacterMeshProps & {
 };
 
 const onFootClips: Partial<Record<CharacterAnimMode, ClipName>> = {
-  idle: 'idle', walk: 'walk', run: 'walk', sprint: 'walk', flee: 'walk',
+  idle: 'idle', walk: 'walk',
   talk: 'look_around', work: 'idle', alert: 'look_around', search: 'look_around',
 };
 const shadow = getSharedContactShadowMaterial(0.46);
@@ -51,22 +51,27 @@ function useCharacterRig(asset: GLTF, color: string, shadowsEnabled = false, pan
         shader.uniforms.bodyMin = { value: bounds.min };
         shader.uniforms.bodySize = { value: size };
         shader.vertexShader = `uniform vec3 bodyMin, bodySize;
-          varying float fabricMask, denimMask;
+          varying float fabricMask, denimMask, garmentHeight;
           ` + shader.vertexShader.replace('#include <begin_vertex>', `
           #include <begin_vertex>
           vec3 bindPos = (position - bodyMin) / bodySize;
+          garmentHeight = bindPos.y;
           denimMask = smoothstep(0.06, 0.12, bindPos.y) * (1.0 - smoothstep(0.43, 0.50, bindPos.y));
           fabricMask = smoothstep(0.49, 0.54, bindPos.y)
             * (1.0 - smoothstep(0.78, 0.83, bindPos.y))
             * (1.0 - smoothstep(0.28, 0.38, abs(bindPos.x - 0.5)));
         `);
         shader.fragmentShader = `uniform vec3 fabricColor, trouserColor;
-          varying float fabricMask, denimMask;
+          varying float fabricMask, denimMask, garmentHeight;
           ` + shader.fragmentShader.replace('#include <map_fragment>', `
           #include <map_fragment>
           float luminance = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
           diffuseColor.rgb = mix(diffuseColor.rgb, trouserColor * (0.16 + 1.6 * luminance), denimMask * 0.52);
-          diffuseColor.rgb = mix(diffuseColor.rgb, fabricColor * (0.10 + 1.7 * luminance), fabricMask * 0.68);
+          diffuseColor.rgb = mix(diffuseColor.rgb, fabricColor * (0.10 + 1.7 * luminance), fabricMask * 0.83);
+          float piping = 1.0 - smoothstep(.004,.008,abs(garmentHeight-.696));
+          float hem = 1.0 - smoothstep(.01,.02,abs(garmentHeight-.545));
+          diffuseColor.rgb *= 1.0 - hem * fabricMask * .32;
+          if (fabricColor.b > fabricColor.r) diffuseColor.rgb += vec3(.15,.14,.11) * piping * fabricMask;
         `);
       };
       part.material = material;
@@ -148,6 +153,9 @@ function AnimatedCharacter({ asset, mode = 'idle', shirtColor, pantsColor, appea
       : 1;
     walkingRate.current = THREE.MathUtils.damp(walkingRate.current, targetRate, 9, dt);
     active.current.setEffectiveTimeScale(native === 'walk' ? walkingRate.current : 1);
+    if (targetMode === 'run' || targetMode === 'sprint' || targetMode === 'flee') {
+      active.current.setEffectiveTimeScale(THREE.MathUtils.clamp((state?.speed || 6.5) / (targetMode === 'run' ? 6 : 7.5), 0.85, 1.14));
+    }
     mixer.update(dt);
   });
 
@@ -338,6 +346,29 @@ const actionClips = new WeakMap<GLTF, Map<string, THREE.AnimationClip>>();
 function getActionFrames(mode: CharacterAnimMode, firearm: boolean, height: number): ActionPose[] | undefined {
   const standing: ActionPose = { time: 0, hips: 0, lean: 0.025,
     left: [0.21, 0.96, 0.035], right: [-0.21, 0.96, 0.035] };
+  if (mode === 'run' || mode === 'sprint' || mode === 'flee') {
+    // Opposed arm drive, support, toe-off and flight. Use joint targets in
+    // character space so each skeleton retains its measured limb lengths.
+    const sprint = mode !== 'run';
+    const period = sprint ? 0.54 : 0.64;
+    const path: [number, number][] = [
+      [0.10, 0.36], [0.085, -0.04], [0.14, -0.42], [0.34, -0.56],
+      [0.48, -0.32], [0.38, 0.04], [0.30, 0.36], [0.18, 0.49],
+    ];
+    const foot = (side: number, i: number): Point => {
+      const [y,z] = path[i % 8];
+      return [side * 0.115, y, z * (sprint ? 1 : 0.85)];
+    };
+    return Array.from({length: 9}, (_, i): ActionPose => {
+      const swing = Math.cos(i * Math.PI / 4);
+      const bounce = Math.sin(i * Math.PI / 2);
+      return { time: i * period / 8, hips: -0.055 - 0.042 * bounce,
+        lean: (sprint ? 0.26 : 0.17) + 0.025 * bounce, twist: 0.16 * swing,
+        left: [0.23, 1.15 - 0.17 * swing, 0.20 - 0.35 * swing],
+        right: [-0.23, 1.15 + 0.17 * swing, 0.20 + 0.35 * swing],
+        feet: [foot(1,i),foot(-1,i+4)] };
+    });
+  }
   if (mode === 'sit' || mode === 'sit_down' || mode === 'stand_up') {
     const resting: ActionPose = {
       time: 0, hips: 0, hipHeight: height + 0.095, lean: 0.08,
@@ -353,13 +384,24 @@ function getActionFrames(mode: CharacterAnimMode, firearm: boolean, height: numb
   if (mode === 'jump_airborne') return [{ ...jump[1], time: 0 }, { ...jump[2], time: 0.24 }, { ...jump[2], time: 0.5 }];
   if (mode === 'jump_land') return [{ ...jump[3], time: 0 }, { ...standing, time: 0.22 }];
   if (mode === 'hit_react') return [{ ...guard, time: 0, lean: -0.22, twist: 0.15 }, { ...guard, time: 0.24 }];
-  if (mode === 'knockdown') return [
-    { ...guard, time: 0 }, { ...guard, time: 0.20, lean: -0.72, hipHeight: 0.31 },
-    { ...guard, time: 0.48, lean: -1.42, hipHeight: 0.18, left: [0.31, 0.28, -0.20], right: [-0.31, 0.28, -0.20] },
-  ];
-  if (mode === 'recover') return [
-    { ...guard, time: 0, lean: 0.48, hipHeight: 0.32 }, { ...guard, time: 0.54 },
-  ];
+  if (mode === 'knockdown' || mode === 'recover') {
+    const down: ActionPose = { ...guard, time: 0, lean: -1.49, hipHeight: 0.145,
+      left: [0.44,0.11,-0.46], right: [-0.38,0.14,-0.57],
+      feet: [[0.17,0.1,0.82],[-0.24,0.1,0.62]] };
+    const seated: ActionPose = { ...guard, time: 0.21, lean: -0.51, hipHeight: 0.22,
+      left: [0.34,0.12,-0.22], right: [-0.29,0.21,-0.31],
+      feet: [[0.16,0.09,0.66],[-0.16,0.09,0.41]] };
+    const crouch: ActionPose = { ...guard, time: 0.43, lean: 0.54, hipHeight: 0.5,
+      left: [0.22,0.65,0.41], right: [-0.23,0.48,0.28],
+      feet: [[0.16,0.09,0.28],[-0.16,0.09,-0.13]] };
+    return mode === 'recover' ? [down, seated, crouch, { ...standing, time: 0.67 }] : [
+      { ...guard, time: 0, lean: -0.2 },
+      { ...guard, time: 0.15, lean: -0.55, hipHeight: 0.64,
+        left: [0.46,1.05,0.15], right: [-0.48,1.13,0.08],
+        feet: [[0.16,0.2,0.29],[-0.14,0.1,0.17]] },
+      { ...seated, time: 0.31, lean: -0.94 },
+      { ...down, time: 0.46, lean: -1.55 }, { ...down, time: 0.62 }];
+  }
   if (mode === 'mount' || mode === 'dismount') return [
     { ...standing, left: [0.24, 1.12, 0.25], right: [-0.26, 1.19, 0.22], lean: 0.19,
       feet: [[0.20, 0.37, 0.04], [-0.13, 0.09, 0.02]] },
@@ -394,7 +436,7 @@ function getActionClip(asset: GLTF, mode: CharacterAnimMode, firearm: boolean, s
     pose.hips.position.set(0, key.hipHeight ?? baseHeight + key.hips, 0);
     pose.spine.rotateX(key.lean);
     pose.spine.rotateY(key.twist ?? 0);
-    pose.head.rotateX(-key.lean * 0.6);
+    pose.head.rotateX(THREE.MathUtils.clamp(-key.lean * 0.6, -0.32, 0.35));
     scene.updateWorldMatrix(true, true);
 
     poseLimb(scene, pose.leftArm, pose.target.set(...key.left), pose.pole.set(0.52, 1.02, 0.02));

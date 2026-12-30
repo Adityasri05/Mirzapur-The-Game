@@ -1,3 +1,4 @@
+import { INITIAL_FLEET_VEHICLES, VEHICLE_SPECS } from '../data/vehicles';
 import type {
   BuildingCollider,
   ChunkRoadStrip,
@@ -284,7 +285,7 @@ export function buildChunkData(cx: number, cz: number): WorldChunkData {
       r.coord > bounds.minZ + 13 && r.coord < bounds.maxZ + 2 &&
       r.from < bounds.maxX - 12 && r.to > bounds.minX + 12);
     let attempts = 0;
-    const rowBonus = frontages.length && (palette.kind === "house" || palette.kind === "shop") ? 3 : 0;
+    const rowBonus = frontages.length && (palette.kind === "house" || palette.kind === "shop") ? 5 : 0;
     const targetCount = Math.max(0, palette.maxStructures + rowBonus - landmarks.length);
     while (structures.length < landmarks.length + targetCount && attempts < 68) {
       attempts++;
@@ -311,9 +312,10 @@ export function buildChunkData(cx: number, cz: number): WorldChunkData {
 
       const x = bounds.minX + 18 + rand() * (WORLD_CONFIG.chunkSize - 36);
       const lane = frontages.length ? frontages[attempts % frontages.length] : undefined;
-      const z = lane ? lane.coord - lane.width / 2 - d / 2 - 2.6 - rand() * 1.6
+      const facesNorth = !!lane && Math.floor(attempts / frontages.length) % 2 === 1;
+      const z = lane ? lane.coord + (facesNorth ? 1 : -1) * (lane.width / 2 + d / 2 + 2.6 + rand() * 1.6)
         : bounds.minZ + 18 + rand() * (WORLD_CONFIG.chunkSize - 36);
-      if (lane && (x < lane.from || x > lane.to || z - d / 2 < bounds.minZ)) continue;
+      if (lane && (x < lane.from || x > lane.to || z + d / 2 > bounds.maxZ - 1 || z - d / 2 < bounds.minZ + 1)) continue;
 
       if (isNearLegacyTown(x, z) && z > -60) continue;
       if (ROAD_LINES.some(r => {
@@ -325,6 +327,11 @@ export function buildChunkData(cx: number, cz: number): WorldChunkData {
       if (isPointInWater(x, z, Math.max(w, d) * 0.6 + 6)) continue;
       if (isOnField(x, z)) continue;
 
+      // Reserve enough room to mount or exit even when a vehicle is parked diagonally.
+      if (INITIAL_FLEET_VEHICLES.some(v => {
+        const margin = VEHICLE_SPECS[v.category].length / 2 + 1;
+        return Math.abs(x - v.position.x) < w/2 + margin && Math.abs(z - v.position.z) < d/2 + margin;
+      })) continue;
       const overlaps = structures.some(
         (s) =>
           Math.abs(x - s.x) < (w + s.width) * 0.5 + 2.2 &&
@@ -345,6 +352,7 @@ export function buildChunkData(cx: number, cz: number): WorldChunkData {
                 : 'Village House';
 
       structures.push({
+        facesNorth,
         id,
         label,
         x,
@@ -374,7 +382,7 @@ export function buildChunkData(cx: number, cz: number): WorldChunkData {
     if ((districtId === 'residential_mohalla' || districtId === 'main_chowk') && structures.length > 0) {
       const s0 = structures[0];
       const cxp = s0.x;
-      const czp = s0.z + s0.depth * 0.5 + 2.6;
+      const czp = s0.z + (s0.facesNorth ? -1 : 1) * (s0.depth * 0.5 + 2.6);
       if (!isPointOnRoad(cxp, czp, 2.5) && !isNearLegacyTown(cxp, czp)) {
         props.push({
           id: `prop_cart_${key}`,

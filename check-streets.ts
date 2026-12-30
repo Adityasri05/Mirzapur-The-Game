@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { buildChunkData } from './src/world/chunkData';
 import { ROAD_LINES, isPointOnRoad, isPointInWater } from './src/world/roadNetwork';
-import { createInitialFleetMap, INITIAL_FLEET_VEHICLES } from './src/data/vehicles';
+import { createInitialFleetMap, VEHICLE_SPECS, INITIAL_FLEET_VEHICLES } from './src/data/vehicles';
 import { BUILDING_COLLIDERS } from './src/data/worldLayout';
 
 const lanes = ROAD_LINES.filter(r => r.tier === 'lane');
@@ -31,6 +31,12 @@ for (const r of lanes) {
   }
 }
 for (const t of trees) assert(!isPointOnRoad(t.x, t.z, 2), 'Tree on road');
+for (const v of INITIAL_FLEET_VEHICLES) {
+  const margin = VEHICLE_SPECS[v.category].length / 2 + 1;
+  assert(!structures.some(s => s.id.startsWith('chk_') &&
+    Math.abs(v.position.x-s.x) < s.width/2 + margin &&
+    Math.abs(v.position.z-s.z) < s.depth/2 + margin), v.id + ' lacks exit clearance');
+}
 for (const v of bikes) {
   const { x, z } = v.position;
   assert(!isPointOnRoad(x,z,0.4), v.id + ' on road');
@@ -40,7 +46,7 @@ for (const v of bikes) {
 }
 const homes = structures.filter(s => s.kind === 'house' && s.id.startsWith('chk_'));
 for (const s of homes) assert(lanes.some(r => r.orientation === 'ew' &&
-  s.x >= r.from && s.x <= r.to && Math.abs(s.z + s.depth / 2 - r.coord) < 8), s.id + ' lacks frontage');
+  s.x >= r.from && s.x <= r.to && Math.abs(s.z + (s.facesNorth ? -1 : 1) * s.depth / 2 - r.coord) < 8), s.id + ' lacks frontage');
 console.log({lanes: lanes.length, homes: homes.length, structures: structures.length, trees: trees.length, bikes: bikes.length});
 
 const claimed = createInitialFleetMap({

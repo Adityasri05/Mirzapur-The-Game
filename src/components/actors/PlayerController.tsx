@@ -388,7 +388,7 @@ export function PlayerController({ shadowsEnabled }: PlayerControllerProps) {
 
       // Evaluate ALL solid obstacles (parked 8-class fleet, moving/stopped traffic, police/roadblocks,
       // buildings, street guardrails/carts/poles/prop bikes, furniture, NPCs, lab vehicle)
-      evaluateAndApplyPlayerContacts(
+      const impact = evaluateAndApplyPlayerContacts(
         motionTrackerRef.current,
         pos.x,
         pos.z,
@@ -402,6 +402,12 @@ export function PlayerController({ shadowsEnabled }: PlayerControllerProps) {
           if (bruise > 0) useGameStore.getState().damagePlayer(bruise);
         },
       );
+
+      if (impact && !impact.npcHitId) {
+        const fallen = impact.reaction === 'knockdown';
+        body.setLinvel({ x: impact.pushVx, y: fallen ? 1.15 : vel.y, z: impact.pushVz }, true);
+        if (fallen) liveWorld.playerYaw = Math.atan2(impact.pushVx, impact.pushVz);
+      }
 
       // First-person facing follows camera yaw directly
       if (cameraMode === 'first-person') {
@@ -773,7 +779,8 @@ export function PlayerController({ shadowsEnabled }: PlayerControllerProps) {
           );
         }
 
-        camera.position.lerp(_camDesired, 1 - Math.exp(-10.5 * dt));
+        if (camera.position.distanceToSquared(_camDesired) > 144) camera.position.copy(_camDesired);
+        else camera.position.lerp(_camDesired, 1 - Math.exp(-10.5 * dt));
         camera.lookAt(
           pos.x + rightX * (shoulder * 0.45),
           pivotY + 0.22,
