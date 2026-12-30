@@ -127,7 +127,7 @@ export function PlayerController({ shadowsEnabled }: PlayerControllerProps) {
       return;
     }
     const groundY = pos.y - 0.85;
-    const isGrounded = groundY <= 0.14 && Math.abs(vel.y) < 1.8;
+    const isGrounded = (groundY <= 0.14 || Math.hypot(pos.x,pos.z)>1100 || (Math.abs(pos.x-665)<101 && Math.abs(pos.z+500)<29)) && Math.abs(vel.y) < 1.8;
 
     const storeSnap = useGameStore.getState();
     const uiBlocked = storeSnap.mapOpen || storeSnap.journalOpen;

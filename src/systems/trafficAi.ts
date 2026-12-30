@@ -264,7 +264,12 @@ export class TrafficSimulationEngine {
     }
 
     const district = getDistrictAt(x, z);
-    const chosen = pickDistrictVehicle(district, seed);
+    let chosen = pickDistrictVehicle(district, seed);
+    // Keep the opening view of the clock tower clear of the blue sedan pair.
+    if (this.simTime < 25 && lane.roadId === 'ew_main_spine' && Math.abs(playerX)<45 &&
+        Math.abs(playerZ)<35 && chosen.category === 'sedan') {
+      chosen = {category:'motorcycle',color:'#783723',variant:'standard'};
+    }
     slot.active = true;
     slot.laneIndex = picked.idx;
     slot.posCoord = posCoord;

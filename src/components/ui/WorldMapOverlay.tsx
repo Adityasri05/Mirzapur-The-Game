@@ -108,10 +108,10 @@ export function WorldMapOverlay() {
     if (!mapOpen) return;
     const px = liveWorld.playerPos.x;
     const pz = liveWorld.playerPos.z;
-    viewRef.current.cx = px * 0.4;
-    viewRef.current.cz = pz * 0.4;
-    viewRef.current.zoom = 0.68;
-    setZoomPct(68);
+    viewRef.current.cx = 0;
+    viewRef.current.cz = 0;
+    viewRef.current.zoom = 0.54;
+    setZoomPct(54);
     const curDistrict = getDistrictAt(px, pz);
     setPlayerCoords({ x: Math.round(px), z: Math.round(pz), districtId: curDistrict });
     const matchFt = FAST_TRAVEL_POINTS.find((p) => p.districtId === curDistrict);
@@ -121,8 +121,8 @@ export function WorldMapOverlay() {
   }, [mapOpen]);
 
   const placeWaypoint = (wx: number, wz: number) => {
-    const cx = Math.round(Math.max(-590, Math.min(590, wx)));
-    const cz = Math.round(Math.max(-590, Math.min(590, wz)));
+    const cx = Math.round(Math.max(-1190, Math.min(1190, wx)));
+    const cz = Math.round(Math.max(-1190, Math.min(1190, wz)));
     const dist = DISTRICTS.find((d) => d.id === getDistrictAt(cx, cz));
     const wp = { x: cx, z: cz, label: dist?.shortLabel ?? 'Custom Pin' };
     liveWorld.customWaypoint = wp;
@@ -192,12 +192,12 @@ export function WorldMapOverlay() {
       ctx.fillStyle = '#0f0d0b';
       ctx.fillRect(0, 0, width, height);
 
-      // Playable 1,200m x 1,200m terrain sheet (green lawn base, zero desert sand)
-      const wMin = toScreen(-WORLD_CONFIG.worldHalf, -WORLD_CONFIG.worldHalf);
-      const wMax = toScreen(WORLD_CONFIG.worldHalf, WORLD_CONFIG.worldHalf);
-      ctx.fillStyle = '#182417';
-      ctx.fillRect(wMin.x, wMin.y, wMax.x - wMin.x, wMax.y - wMin.y);
-
+      const origin=toScreen(0,0);
+      const disc=(r:number)=>{ctx.beginPath();ctx.arc(origin.x,origin.y,r*scale,0,2*Math.PI);};
+      disc(1200);ctx.clip();
+      for(const [radius,color] of [[1200,'#72654c'],[1090,'#1a412e'],[830,'#43563c']] as const){
+        disc(radius);ctx.fillStyle=color;ctx.fill();
+      }
       // Subtle 10x10 chunk grid
       ctx.strokeStyle = 'rgba(217, 164, 65, 0.08)';
       ctx.lineWidth = 1;
@@ -556,7 +556,11 @@ export function WorldMapOverlay() {
       // World border frame & compass N badge
       ctx.strokeStyle = 'rgba(217, 164, 65, 0.45)';
       ctx.lineWidth = 2;
-      ctx.strokeRect(wMin.x, wMin.y, wMax.x - wMin.x, wMax.y - wMin.y);
+      disc(1199);ctx.stroke();
+      ctx.fillStyle='#ffe6ab';ctx.textAlign='center';ctx.font='bold 12px sans-serif';
+      for(const [label,x,z] of [['Ganga Ghat',665,-515],['Wildlife Reserve',0,946],['Vindhya Hills',480,-990],['GANGA',-715,-556]] as const){
+        const p=toScreen(x,z);ctx.fillText(label,p.x,p.y);
+      }
 
       ctx.restore();
 
@@ -613,8 +617,8 @@ export function WorldMapOverlay() {
       const dy = e.clientY - viewRef.current.lastY;
       if (Math.hypot(dx, dy) > 2) viewRef.current.dragMoved = true;
       const scale = getScale(rect.width, rect.height, viewRef.current.zoom);
-      viewRef.current.cx = Math.max(-620, Math.min(620, viewRef.current.cx - dx / scale));
-      viewRef.current.cz = Math.max(-620, Math.min(620, viewRef.current.cz - dy / scale));
+      viewRef.current.cx = Math.max(-1200, Math.min(1200, viewRef.current.cx - dx / scale));
+      viewRef.current.cz = Math.max(-1200, Math.min(1200, viewRef.current.cz - dy / scale));
       viewRef.current.lastX = e.clientX;
       viewRef.current.lastY = e.clientY;
     } else {
@@ -635,7 +639,7 @@ export function WorldMapOverlay() {
       const sy = e.clientY - rect.top;
       if (pinMode || e.shiftKey || e.button === 2) {
         const w = screenToWorld(sx, sy);
-        if (Math.abs(w.x) <= 600 && Math.abs(w.z) <= 600) {
+        if (Math.hypot(w.x,w.z) < WORLD_CONFIG.playableHalf-3) {
           placeWaypoint(w.x, w.z);
         }
         return;
@@ -645,7 +649,7 @@ export function WorldMapOverlay() {
         setSelectedPointId(pin.id);
       } else {
         const w = screenToWorld(sx, sy);
-        if (Math.abs(w.x) <= 600 && Math.abs(w.z) <= 600) {
+        if (Math.hypot(w.x,w.z) < WORLD_CONFIG.playableHalf-3) {
           const distId = getDistrictAt(w.x, w.z);
           const matchFt = FAST_TRAVEL_POINTS.find((p) => p.districtId === distId);
           if (matchFt) setSelectedPointId(matchFt.id);
@@ -658,7 +662,7 @@ export function WorldMapOverlay() {
     e.preventDefault();
     const rect = e.currentTarget.getBoundingClientRect();
     const w = screenToWorld(e.clientX - rect.left, e.clientY - rect.top);
-    if (Math.abs(w.x) <= 600 && Math.abs(w.z) <= 600) {
+    if (Math.hypot(w.x,w.z) < WORLD_CONFIG.playableHalf-3) {
       placeWaypoint(w.x, w.z);
     }
   };
@@ -693,8 +697,8 @@ export function WorldMapOverlay() {
   const resetView = () => {
     viewRef.current.cx = 0;
     viewRef.current.cz = 0;
-    viewRef.current.zoom = 0.62;
-    setZoomPct(62);
+    viewRef.current.zoom = 0.54;
+    setZoomPct(54);
   };
 
   const distToSelected = Math.round(
@@ -721,7 +725,7 @@ export function WorldMapOverlay() {
           <Compass className="w-5 h-5 text-[#d9a441]" />
           <div>
             <div className="text-[10px] font-mono tracking-[0.22em] text-[#d9a441]">
-              PURVANCHAL ATLAS · 1.2 KM × 1.2 KM
+              PURVANCHAL ATLAS · 2.4 KM DIAMETER
             </div>
             <h2 className="font-display text-2xl leading-none tracking-wide text-[#f2e8d5]">
               Mirzapur World Map

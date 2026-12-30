@@ -388,7 +388,7 @@ export function TownWorld({ shadowsEnabled, timeOfDay }: TownWorldProps) {
 
   return (
     <group>
-      {/* Continuous physical ground slab at y=0 across the entire 1.2km playable world */}
+      {/* Continuous physical ground slab at y=0 across the entire circular world */}
       <RigidBody type="fixed" colliders={false} collisionGroups={GROUPS_WORLD} friction={1.0}>
         <CuboidCollider
           args={[WORLD_BOUNDS.playableRadius + 12, 1.0, WORLD_BOUNDS.playableRadius + 12]}
@@ -396,12 +396,12 @@ export function TownWorld({ shadowsEnabled, timeOfDay }: TownWorldProps) {
         />
       </RigidBody>
 
-      {/* Outer 1.2 km × 1.2 km perimeter invisible boundaries */}
       <RigidBody type="fixed" colliders={false} collisionGroups={GROUPS_WORLD}>
-        <CuboidCollider args={[2, 10, WORLD_BOUNDS.playableRadius + 4]} position={[WORLD_BOUNDS.playableRadius + 2, 5, 0]} />
-        <CuboidCollider args={[2, 10, WORLD_BOUNDS.playableRadius + 4]} position={[-WORLD_BOUNDS.playableRadius - 2, 5, 0]} />
-        <CuboidCollider args={[WORLD_BOUNDS.playableRadius + 4, 10, 2]} position={[0, 5, WORLD_BOUNDS.playableRadius + 2]} />
-        <CuboidCollider args={[WORLD_BOUNDS.playableRadius + 4, 10, 2]} position={[0, 5, -WORLD_BOUNDS.playableRadius - 2]} />
+        {Array.from({length:96},(_,i)=>{
+          const a=i*Math.PI/48, r=WORLD_BOUNDS.playableRadius+2;
+          return <CuboidCollider key={i} args={[r*Math.tan(Math.PI/96)+.5,80,2]}
+            rotation={[0,a,0]} position={[Math.sin(a)*r,50,Math.cos(a)*r]}/>;
+        })}
       </RigidBody>
 
       {/* Static building colliders generated directly from shared layout */}

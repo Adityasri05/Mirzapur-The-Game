@@ -1,5 +1,5 @@
 import type { DistrictId, Vec3 } from '../types/game';
-import { WORLD_CONFIG } from './worldConfig';
+
 
 export type RoadTier = 'highway' | 'arterial' | 'secondary' | 'lane';
 
@@ -224,6 +224,8 @@ export const ROAD_LINES: RoadLineDef[] = [
     to: 18,
     width: 9.0,
   },
+  {id:'ghat_turn',label:'Ghat Approach',orientation:'ns',tier:'secondary',coord:540,from:-512,to:-460,width:8},
+  {id:'ghat_market',label:'Kashi Marg',orientation:'ew',tier:'secondary',coord:-460,from:540,to:769,width:8},
   ...neighborhoodStreets(),
 ];
 
@@ -233,7 +235,7 @@ export const WATER_BODIES: WaterBodyDef[] = [
     label: 'Ganga River',
     x: 0,
     z: -556,
-    width: WORLD_CONFIG.worldSize,
+    width: 2600,
     depth: 56,
     kind: 'river',
   },

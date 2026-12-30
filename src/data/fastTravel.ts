@@ -97,6 +97,9 @@ export const FAST_TRAVEL_POINTS: FastTravelPoint[] = [
     yaw: 0,
     icon: 'river',
   },
+  {id:'ft_ghat',districtId:'riverfront_outskirts',label:'Ganga Ghat',subtitle:'Temple terrace and bathing steps',pos:{x:676,y:0,z:-467},yaw:0,icon:'river'},
+  {id:'ft_reserve',districtId:'rural_farmland',label:'Wildlife Reserve',subtitle:'Eastern forest trail • predators ahead',pos:{x:810,y:0,z:0},yaw:-Math.PI/2,icon:'farm'},
+  {id:'ft_pass',districtId:'riverfront_outskirts',label:'Western Pass',subtitle:'Ganga between the hills',pos:{x:-988,y:0,z:-521},yaw:1.3,icon:'river'},
 ];
 
 export function getFastTravelPointById(id: string): FastTravelPoint | undefined {

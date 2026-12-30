@@ -59,6 +59,34 @@ class SoundEngine {
     this.ensureContext();
   }
 
+  animalCall(kind:import('../world/fauna').Species, proximity:number) {
+    if(this.muted || !this.ctx || !this.masterGain)return;
+    const ctx=this.ctx;
+    const [pitch,end,duration,repeats]={
+      tiger:[115,46,1.05,1],lion:[83,38,1.35,1],hyena:[340,178,.18,4],
+      deer:[510,342,.38,1],zebra:[530,144,.3,2],dog:[220,94,.22,2],
+      cat:[620,331,.56,1],bird:[2150,3550,.092,3],
+    }[kind];
+    for(let i=0;i<repeats;i++){
+      const start=ctx.currentTime+i*(duration+.052);
+      const osc=ctx.createOscillator(),gain=ctx.createGain(),filter=ctx.createBiquadFilter();
+      osc.type=kind==='bird'?'sine':kind==='cat'?'triangle':'sawtooth';
+      osc.frequency.setValueAtTime(pitch*.75,start);
+      osc.frequency.linearRampToValueAtTime(pitch*(1+.06*i),start+duration*.25);
+      osc.frequency.exponentialRampToValueAtTime(end,start+duration);
+      filter.type='lowpass';filter.frequency.value=pitch*3;
+      gain.gain.setValueAtTime(.0001,start);
+      gain.gain.linearRampToValueAtTime(.11*proximity,start+.025);
+      gain.gain.exponentialRampToValueAtTime(.0001,start+duration);
+      if(this.noiseBuffer && (kind==='lion'||kind==='tiger'||kind==='dog')){
+        const noise=ctx.createBufferSource();noise.buffer=this.noiseBuffer;noise.loop=true;
+        noise.connect(filter);noise.start(start);noise.stop(start+duration);
+      }
+      osc.connect(filter).connect(gain).connect(this.masterGain);
+      osc.start(start);osc.stop(start+duration);
+    }
+  }
+
   playFootstep(sprinting: boolean) {
     if (this.muted) return;
     const ctx = this.ensureContext();

@@ -102,6 +102,7 @@ export const createPlayerSlice: SliceCreator<PlayerSlice> = (set, get) => ({
       return false;
     }
     const r = WORLD_CONFIG.playableHalf - 2;
+    if(Math.hypot(pos.x,pos.z)>r) return false;
     const safe = {
       x: clamp(pos.x, -r, r),
       y: clamp(pos.y, 0, 5),

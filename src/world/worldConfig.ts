@@ -2,13 +2,13 @@ import type { DistrictDefinition, DistrictId } from '../types/game';
 
 /**
  * Open-world streaming configuration:
- * 1,200 m × 1,200 m playable grid (10 × 10 chunks of 120 m × 120 m).
+ * 2.4 km circular world around the original 10 × 10 urban grid.
  * Tuned for 16 GB RAM + Intel integrated GPU desktop browsers.
  */
 export const WORLD_CONFIG = {
-  worldSize: 1200,
-  worldHalf: 600,
-  playableHalf: 594,
+  worldSize: 2400,
+  worldHalf: 1200,
+  playableHalf: 1196,
   chunkSize: 120,
   chunkMinIndex: -5,
   chunkMaxIndex: 4,
@@ -25,7 +25,7 @@ export const WORLD_CONFIG = {
 };
 
 /**
- * Eight interconnected districts spanning the 1.2 km × 1.2 km Purvanchal map.
+ * Eight interconnected districts in the urban core and adjoining countryside.
  */
 export const DISTRICTS: DistrictDefinition[] = [
   {
@@ -134,6 +134,7 @@ export function getChunkBounds(cx: number, cz: number) {
 }
 
 export function getDistrictAt(x: number, z: number): DistrictId {
+  if(z<=-450 && Math.abs(x)>600)return 'riverfront_outskirts';
   // Check Main Chowk first so central core resolves cleanly
   for (let i = 0; i < DISTRICTS.length; i++) {
     const d = DISTRICTS[i];

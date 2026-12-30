@@ -1,3 +1,5 @@
+import {venueById} from '../../world/venues';
+import {CharacterMesh} from '../actors/CharacterMesh';
 import {Venue} from './Venue';
 import { shell, streetMap } from './streetArt';
 import { Component, memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -858,6 +860,10 @@ const StreamedChunkNode = memo(function StreamedChunkNode({
         </RigidBody>
       )}
 
+      {isDetail && data.structures.filter(s=>venueById.get(s.id)?.category === 'shop').map(s=>
+        <group key={'seller'+s.id} position={[s.x-4.3,0,s.z+8.1]}>
+          <CharacterMesh mode="talk" shirtColor={s.trimColor} skinColor="#995632" pantsColor="#393833" hairColor="#241815" appearance={{headgear:'gamcha'}}/>
+        </group>)}
       <group
         ref={(el) => {
           scenery.current = el;
@@ -1465,7 +1471,7 @@ export function ChunkStreamer({ shadowsEnabled }: { shadowsEnabled: boolean }) {
         geometry={assets.planeGeo}
         position={[0, -0.05, 0]}
         rotation={[-Math.PI * 0.5, 0, 0]}
-        scale={[1440, 1440, 1]}
+        scale={[3100, 3100, 1]}
         material={assets.backdropMat}
         receiveShadow={false}
       />
@@ -1476,7 +1482,7 @@ export function ChunkStreamer({ shadowsEnabled }: { shadowsEnabled: boolean }) {
             geometry={assets.planeGeo}
             position={[0, 0.014, -556]}
             rotation={[-Math.PI * 0.5, 0, 0]}
-            scale={[1200, 56, 1]}
+            scale={[2600, 56, 1]}
             material={assets.waterMat}
           />
         }

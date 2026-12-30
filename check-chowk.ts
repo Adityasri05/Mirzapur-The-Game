@@ -19,12 +19,13 @@ assert(queue.length>=2);
 const lead=queue[0];
 assert.equal(lead.stoppedReason,'signal');
 assert(Math.abs(lead.x+VEHICLE_SPECS[lead.category].length/2-(18-6.45-.35))<.03);
-const sedan=queue.find(a=>a.category==='sedan');
-assert(sedan);
-const driver=sedan.driver;
+assert(!queue.some(a=>a.category==='sedan'));
+const follower=queue[1];
+assert(follower);
+const driver=follower.driver;
 advance(10);
-assert(sedan.active && sedan.x>18 && sedan.speed>0);
-assert.equal(sedan.driver,driver);
+assert(follower.active && follower.x>18 && follower.speed>0);
+assert.equal(follower.driver,driver);
 console.log('Chowk queue waited behind the line and cleared on green');
 
 liveWorld.vehicles=createInitialFleetMap();

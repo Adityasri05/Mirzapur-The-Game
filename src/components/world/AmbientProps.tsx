@@ -101,7 +101,7 @@ function createGrassBladeGeometry(): THREE.BufferGeometry {
  */
 const _cartWheelGeo = new THREE.TorusGeometry(0.38, 0.045, 8, 16);
 
-function VendorCart({
+export function VendorCart({
   x,
   z,
   accent,

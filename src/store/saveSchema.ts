@@ -101,6 +101,7 @@ function sanitizeVec3(raw: unknown, fallback: Vec3): Vec3 {
   const x = isFiniteNumber(v.x) ? clamp(v.x, -r, r) : fallback.x;
   const z = isFiniteNumber(v.z) ? clamp(v.z, -r, r) : fallback.z;
   const y = isFiniteNumber(v.y) ? clamp(v.y, 0, 5) : fallback.y;
+  if (Math.hypot(x,z)>r) return { ...fallback };
   if (isPointInsideBuilding(x, z, 0.25)) {
     return { ...fallback };
   }
@@ -286,7 +287,7 @@ export function sanitizeSaveData(raw: unknown): { data: SaveData; migratedFromV1
         const ang = (step * Math.PI) / 4;
         const tx = clamp(candidate.x + Math.cos(ang) * dist, -rLimit, rLimit);
         const tz = clamp(candidate.z + Math.sin(ang) * dist, -rLimit, rLimit);
-        if (isClear(tx, tz)) return { x: tx, y: 0, z: tz };
+        if (Math.hypot(tx,tz)<=rLimit && isClear(tx, tz)) return { x: tx, y: 0, z: tz };
       }
     }
     return { ...fallback };
@@ -308,6 +309,12 @@ export function sanitizeSaveData(raw: unknown): { data: SaveData; migratedFromV1
         (vo.pos && typeof vo.pos === 'object' ? (vo.pos as Vec3) : fallbackPos),
         fallbackPos,
       );
+      if (category === 'sedan' && Math.abs(safePos.x)<12 && Math.abs(safePos.z)<6 &&
+          !(p.inVehicle && p.activeVehicleId===vid)) {
+        // Preserve ownership, but reopen the thoroughfare on load.
+        const bay=resolveNonOverlappingPos(def?.position ?? {x:-32,y:0,z:8},fallbackPos);
+        Object.assign(safePos,bay);
+      }
       placed.push({ x: safePos.x, z: safePos.z });
       vehicles[vid] = {
         pos: safePos,

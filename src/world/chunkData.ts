@@ -212,6 +212,7 @@ export function buildChunkData(cx: number, cz: number): WorldChunkData {
         doorOffset: lm.doorLocalOffset,
       });
       const category = venueById.get(lm.id)?.category;
+      if (category === 'parking') continue;
       if (category === 'fuel' || category === 'park') {
         for (const side of [-1,1]) {
           const b = lm.collider;
@@ -292,7 +293,7 @@ export function buildChunkData(cx: number, cz: number): WorldChunkData {
       r.coord > bounds.minZ + 13 && r.coord < bounds.maxZ + 2 &&
       r.from < bounds.maxX - 12 && r.to > bounds.minX + 12);
     let attempts = 0;
-    const rowBonus = frontages.length && (palette.kind === "house" || palette.kind === "shop") ? 5 : 0;
+    const rowBonus = frontages.length && (palette.kind === "house" || palette.kind === "shop") ? 6 : 0;
     const targetCount = Math.max(0, palette.maxStructures + rowBonus - landmarks.length);
     while (structures.length < landmarks.length + targetCount && attempts < 68) {
       attempts++;
@@ -408,6 +409,7 @@ export function buildChunkData(cx: number, cz: number): WorldChunkData {
       const x = bounds.minX + 10 + rand() * (WORLD_CONFIG.chunkSize - 20);
       const z = bounds.minZ + 10 + rand() * (WORLD_CONFIG.chunkSize - 20);
       if (isNearLegacyTown(x, z)) continue;
+      if (x>561 && z< -470 && z> -533) continue;
       if (isPointOnRoad(x, z, 8.2)) continue;
       if (isPointInWater(x, z, 4)) continue;
       const hitsStruct = structures.some(

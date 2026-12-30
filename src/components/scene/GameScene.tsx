@@ -1,3 +1,4 @@
+import { OuterWorld } from '../world/OuterWorld';
 import { Component, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Physics, useRapier } from '@react-three/rapier';
@@ -709,6 +710,7 @@ export function GameScene({
                 <InteriorRealm interiorId={activeInteriorId} />
               ) : (
                 <>
+                  <OuterWorld/>
                   <TownWorld shadowsEnabled={shadowsEnabled} timeOfDay={timeOfDay} />
                   <SeatingProps shadowsEnabled={shadowsEnabled} />
                   <ChunkStreamer shadowsEnabled={shadowsEnabled} />

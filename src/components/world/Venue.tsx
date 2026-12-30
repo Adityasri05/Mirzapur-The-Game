@@ -1,3 +1,4 @@
+import {VendorCart} from './AmbientProps';
 import * as THREE from 'three';
 import { getSharedStandardMaterial as paint,getSharedTexturedMaterial,getSharedUnitGeo as geo } from '../../engine/materialRegistry';
 import type {ChunkStructureDef} from '../../types/game';
@@ -30,10 +31,17 @@ export function Venue({s,detail,shadow}:{s:ChunkStructureDef;detail:boolean;shad
       position={[x,y,z]} scale={[a,b,d]} rotation={[0,0,tilt]} castShadow={shadow && b>.2} receiveShadow />);
   }
   const park=category==='park',fuel=category==='fuel',cinema=category==='cinema';
-  const signY=park?3:fuel?h:cinema?5.6:3.9;
-  const signZ=park?-6:fuel?7.1:7.55;
+  const signY=category==='parking'?4:park?3:fuel?h:cinema?5.6:3.9;
+  const signZ=category==='parking'?6:park?-6:fuel?7.1:7.55;
   box(0,park?.048:.01,2,w+.8,.012,18,park?'#45914e':'#baae98');
-  if(park){
+  if(category==='parking'){
+    box(0,.032,0,w,.038,14,'#575a59');
+    for(let i=-3;i<=3;i++){
+      box(i*3,.058,-2,.115,.012,8,ivory);
+      if(i<3)box(i*3+1.5,.14,-5,2.1,.22,.26,'#dab44d');
+    }
+    for(const side of [-1,1])box(side*7,2,6,.16,4,.16,glass);
+  }else if(park){
     for(const side of [-1,1]){
       box(side*10,.073,0,.08,.01,12,ivory);
       box(0,.073,side*6,20,.01,.08,ivory);
@@ -93,6 +101,7 @@ export function Venue({s,detail,shadow}:{s:ChunkStructureDef;detail:boolean;shad
     }
   }
   return <group position={[s.x,0,s.z]}>{parts}
+    {detail && category==='shop' && <VendorCart x={-4.3} z={9.1} accent={accent} shadowsEnabled={shadow}/>}
     <mesh geometry={geo('plane')} material={fascia(s)} position={[0,signY,signZ]}
       scale={[park?10:Math.min(w-.5,14),park?1.45:1.8,1]}/>
   </group>;

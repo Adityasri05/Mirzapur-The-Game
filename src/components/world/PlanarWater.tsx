@@ -29,7 +29,7 @@ export function PlanarWater() {
   const disableReflector = !tierConfig.enableReflector || !renderSettings.reflectionsEnabled;
 
   const riverBounds = useMemo(() => new THREE.Box3(
-    new THREE.Vector3(-600,-0.05,-584), new THREE.Vector3(600,0.06,-528)), []);
+    new THREE.Vector3(-1300,-0.05,-584), new THREE.Vector3(1300,0.06,-528)), []);
   const view = useMemo(() => new THREE.Frustum(), []);
   const projection = useMemo(() => new THREE.Matrix4(), []);
   const holderRef = useRef<THREE.Group>(null);
@@ -47,7 +47,7 @@ export function PlanarWater() {
   const reflectorObj = useMemo(() => {
     if (disableReflector) return null;
     try {
-      const geo = new THREE.PlaneGeometry(1200, 56);
+      const geo = new THREE.PlaneGeometry(2600, 56);
       const isHigh = tierConfig.tier === 'high';
       const refl = new Reflector(geo, {
         clipBias: 0.004,
@@ -64,7 +64,7 @@ export function PlanarWater() {
   }, [disableReflector, tierConfig.tier, restoreTick]);
 
   // A second, independently drifting set of short wind ripples breaks up the
-  // long, smooth reflection across the 1.2 km water surface.
+  // long, smooth reflection across the 2.6 km water surface.
   const ripples = useMemo(() => {
     const canvas=document.createElement('canvas');
     canvas.width=canvas.height=512;
@@ -80,7 +80,7 @@ export function PlanarWater() {
     const tex=new THREE.CanvasTexture(canvas);
     tex.colorSpace=THREE.SRGBColorSpace;
     tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
-    tex.repeat.set(65,5);tex.anisotropy=4;
+    tex.repeat.set(142,5);tex.anisotropy=4;
     return tex;
   },[]);
   useEffect(()=>()=>ripples.dispose(),[ripples]);
@@ -143,7 +143,7 @@ export function PlanarWater() {
   return (
     <group ref={holderRef} name="ganga_planar_water">
       <mesh rotation={[-Math.PI/2,0,0]} position={[0,.018,-556]} renderOrder={1}>
-        <planeGeometry args={[1200,56]}/>
+        <planeGeometry args={[2600,56]}/>
         <meshBasicMaterial transparent depthWrite={false} map={ripples}/>
       </mesh>
       {/* Animated PBR normal-mapped water ripple layer */}
@@ -152,7 +152,7 @@ export function PlanarWater() {
         rotation={[-Math.PI * 0.5, 0, 0]}
         material={surfaceMat}
       >
-        <planeGeometry args={[1200, 56]} />
+        <planeGeometry args={[2600, 56]} />
       </mesh>
     </group>
   );
