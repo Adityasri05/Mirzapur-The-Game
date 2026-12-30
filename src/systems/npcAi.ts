@@ -1,3 +1,4 @@
+import { VEHICLE_SPECS } from '../data/vehicles';
 import { OPEN_WORLD_NPCS } from '../data/npcPopulation';
 import type {
   CombatProfile,
@@ -160,6 +161,21 @@ function shortestYawDelta(from: number, to: number): number {
 
 function smoothTurn(current: number, target: number, rate: number, dt: number): number {
   return current + shortestYawDelta(current, target) * (1 - Math.exp(-rate * dt));
+}
+
+// Resolve the walking footprint against parked vehicles without adding
+// dynamic bodies to the building grid or blocking the player's own car.
+export function parkedVehicleAt(x:number,z:number) {
+  for (const id in liveWorld.vehicles) {
+    const v=liveWorld.vehicles[id];
+    if (!v.visible || Math.abs(v.speed)>.2 || (liveWorld.inVehicle && id===liveWorld.activeVehicleId)) continue;
+    const dx=x-v.x, dz=z-v.z;
+    if (Math.abs(dx)>6 || Math.abs(dz)>6) continue;
+    const spec=VEHICLE_SPECS[v.category];
+    const c=Math.cos(v.yaw), s=Math.sin(v.yaw);
+    if (Math.abs(dx*c-dz*s)<spec.width/2+.36 && Math.abs(dx*s+dz*c)<spec.length/2+.36) return v;
+  }
+  return null;
 }
 
 function canMoveTo(nx: number, nz: number): boolean {
@@ -920,6 +936,13 @@ export class NpcSimulationEngine {
                   }
                 }
               }
+              const parked = parkedVehicleAt(rec.x+vx*1.2,rec.z+vz*1.2);
+              if (parked) {
+                // Pass along the nearest side, favouring the pavement at Main Chowk.
+                if (Math.abs(dx)>Math.abs(dz)) {
+                  vz += Math.abs(parked.z)<9 && Math.abs(parked.z)>6 ? Math.sign(parked.z)*1.65 : (rec.z>=parked.z?1.65:-1.65);
+                } else vx += rec.x>=parked.x?1.65:-1.65;
+              }
               // Active vehicle avoidance (moving traffic & police patrol units)
               for (let t = 0; t < liveWorld.trafficPositions.length; t++) {
                 const tv = liveWorld.trafficPositions[t];
@@ -951,14 +974,17 @@ export class NpcSimulationEngine {
 
             const nx = rec.x + vx * speed * simDt;
             const nz = rec.z + vz * speed * simDt;
-            if (nextZone === 'mid' || canMoveTo(nx, nz)) {
+            if (parkedVehicleAt(nx,nz) && !parkedVehicleAt(rec.x,rec.z)) {
+              rec.wpIndex = (idx+1) % activeWps.length;
+              rec.moving = false;
+            } else if (nextZone === 'mid' || canMoveTo(nx, nz)) {
               rec.x = nx;
               rec.z = nz;
               rec.moving = true;
-            } else if (canMoveTo(nx, rec.z)) {
+            } else if (canMoveTo(nx, rec.z) && !parkedVehicleAt(nx,rec.z)) {
               rec.x = nx;
               rec.moving = true;
-            } else if (canMoveTo(rec.x, nz)) {
+            } else if (canMoveTo(rec.x, nz) && !parkedVehicleAt(rec.x,nz)) {
               rec.z = nz;
               rec.moving = true;
             } else {

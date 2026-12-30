@@ -1,0 +1,33 @@
+import { OPEN_WORLD_NPCS } from './src/data/npcPopulation';
+import { liveWorld } from './src/systems/liveWorld';
+import { createInitialFleetMap } from './src/data/vehicles';
+import { parkedVehicleAt } from './src/systems/npcAi';
+import assert from 'node:assert/strict';
+import { TrafficSimulationEngine } from './src/systems/trafficAi';
+import { INITIAL_PLAYER_SPAWN } from './src/data/worldLayout';
+import { VEHICLE_SPECS } from './src/data/vehicles';
+
+const traffic = new TrafficSimulationEngine();
+const {x,z} = INITIAL_PLAYER_SPAWN.pos;
+function advance(seconds:number) {
+  for(let i=0;i<seconds*30;i++) traffic.step(1/30,x,z);
+}
+advance(16);
+const queue=traffic.pool.filter(a=>a.active && a.z===-2.15 && a.x<12 && a.x>-20 && a.speed===0)
+  .sort((a,b)=>b.x-a.x);
+assert(queue.length>=2);
+const lead=queue[0];
+assert.equal(lead.stoppedReason,'signal');
+assert(Math.abs(lead.x+VEHICLE_SPECS[lead.category].length/2-(18-6.45-.35))<.03);
+const sedan=queue.find(a=>a.category==='sedan');
+assert(sedan);
+const driver=sedan.driver;
+advance(10);
+assert(sedan.active && sedan.x>18 && sedan.speed>0);
+assert.equal(sedan.driver,driver);
+console.log('Chowk queue waited behind the line and cleared on green');
+
+liveWorld.vehicles=createInitialFleetMap();
+assert.equal(parkedVehicleAt(-24,7.46)?.id,'veh_chowk_sedan_1');
+for (const n of OPEN_WORLD_NPCS) assert(!parkedVehicleAt(n.position.x,n.position.z),n.id+' starts in a parked vehicle');
+console.log('Checked pedestrian spawns against the initial fleet');

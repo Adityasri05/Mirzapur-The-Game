@@ -28,8 +28,22 @@ export function vehicleTemplate(source: THREE.Object3D) {
   });
   for (const parts of groups.values()) {
     if (parts.length < 2) continue;
-    const pieces = parts.map(p=>p.geometry.clone().applyMatrix4(
-      new THREE.Matrix4().multiplyMatrices(inverse,p.matrixWorld)));
+    const pieces = parts.map(part => {
+      const geometry = part.geometry.clone();
+      // glTF stores positions in normalized shorts. Baking panel transforms
+      // directly into these wraps coordinates outside [-1,1] back into the car.
+      for (const name of ['position', 'normal', 'tangent']) {
+        const src = part.geometry.getAttribute(name);
+        if (!src || (!src.normalized && src.array instanceof Float32Array)) continue;
+        const floats = new THREE.Float32BufferAttribute(new Float32Array(src.count * src.itemSize), src.itemSize);
+        for (let i = 0; i < src.count; i++) {
+          floats.setXYZ(i, src.getX(i), src.getY(i), src.getZ(i));
+          if (src.itemSize === 4) floats.setW(i, src.getW(i));
+        }
+        geometry.setAttribute(name, floats);
+      }
+      return geometry.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inverse,part.matrixWorld));
+    });
     const merged = mergeGeometries(pieces);
     if (!merged) continue;
     root.add(new THREE.Mesh(merged,parts[0].material));

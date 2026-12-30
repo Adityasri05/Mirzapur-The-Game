@@ -5,15 +5,15 @@ import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { VEHICLE_MODELS, VEHICLE_STEERING_LIMIT } from '../../data/vehicleModels';
 import { VEHICLE_SPECS } from '../../data/vehicles';
 import { useGameModel } from '../../engine/modelAssets';
-import { getSharedContactShadowMaterial, getSharedUnitGeo } from '../../engine/materialRegistry';
+import { isClearcoatEnabled, getSharedContactShadowMaterial, getSharedUnitGeo } from '../../engine/materialRegistry';
 import { VehicleMesh as ProceduralVehicle, type VehicleMeshProps, type VehicleRigHandle } from './ProceduralVehicleMesh';
 import { VehicleDriver, chooseCharacterAsset } from './CharacterMesh';
 export type { VehicleMeshProps, VehicleRigHandle } from './ProceduralVehicleMesh';
 
 const shadow = getSharedContactShadowMaterial(0.5);
 const glazing = new THREE.MeshStandardMaterial({
-  color: '#9eacaa', roughness: 0.22, metalness: 0.19,
-  transparent: true, opacity: 0.29, depthWrite: false, side: THREE.DoubleSide,
+  color: '#526b78', roughness: 0.12, metalness: 0.32, envMapIntensity: 1.35,
+  transparent: true, opacity: 0.43, depthWrite: false, side: THREE.DoubleSide,
 });
 const deck = getSharedUnitGeo('box');
 const beaconHousing = new THREE.MeshStandardMaterial({ color: '#283238', roughness: 0.6 });
@@ -53,9 +53,21 @@ function ImportedVehicle({ asset, category, color, variant, rigRef, lightsOn = f
       const headlight = /^(lamp(\.\d+)?|light_front)$/i.test(name);
       const paint = /^(paint|tuk-tuk_paint_x)$/i.test(name);
       if (!brake && !headlight && !paint) return material;
-      const copy = material.clone();
+      const copy = paint && isClearcoatEnabled() && !(material instanceof THREE.MeshPhysicalMaterial)
+        ? THREE.MeshStandardMaterial.prototype.copy.call(new THREE.MeshPhysicalMaterial(),material) as THREE.MeshPhysicalMaterial
+        : material.clone();
       replacements.set(material, copy);
-      if (paint) copy.color.set(color);
+      if (paint) {
+        copy.color.set(color);
+        copy.metalness = .38;
+        copy.roughness = .34;
+        copy.envMapIntensity = .86;
+        if (copy instanceof THREE.MeshPhysicalMaterial) {
+          copy.defines = {STANDARD:'', PHYSICAL:''};
+          copy.clearcoat = .85;
+          copy.clearcoatRoughness = .16;
+        }
+      }
       if (brake) {
         copy.emissive.set('#db2119');
         brakeLamps.add(copy);
@@ -138,7 +150,7 @@ function ImportedVehicle({ asset, category, color, variant, rigRef, lightsOn = f
   return (
     <group>
       {showContactShadow && <mesh geometry={getSharedUnitGeo('plane')} material={shadow}
-        position={[0, 0.022, 0]} rotation={[-Math.PI / 2, 0, 0]} scale={[spec.width + 0.7, spec.length + 0.6, 1]} />}
+        position={[0, 0.046, 0]} rotation={[-Math.PI / 2, 0, 0]} scale={[spec.width + 0.7, spec.length + 0.6, 1]} />}
       <group ref={bounce}>
         <primitive object={rig.scene} rotation={[0, Math.PI, 0]}
           scale={[layout.scale[0] * (layout.mirrorCab ? -1 : 1), layout.scale[1], layout.scale[2]]} />

@@ -287,27 +287,27 @@ export class TrafficSimulationEngine {
     });
   }
 
-  private checkRedLightAhead(agent: TrafficAgent, lane: TrafficLaneDef, sig: SignalPhase): boolean {
-    const mustStop =
-      lane.orientation === 'ew'
-        ? sig === 'ns_green' || sig === 'ns_yellow'
-        : sig === 'ew_green' || sig === 'ew_yellow';
-    if (!mustStop) return false;
-
-    for (let i = 0; i < ROAD_JUNCTIONS.length; i++) {
-      const j = ROAD_JUNCTIONS[i];
+  private signalSpeedLimit(agent: TrafficAgent, lane: TrafficLaneDef, sig: SignalPhase, dt: number): number {
+    const ew = lane.orientation === 'ew';
+    if (ew ? sig === 'ew_green' : sig === 'ns_green') return Infinity;
+    const halfLength = VEHICLE_SPECS[agent.category].length / 2;
+    const yellow = sig === (ew ? 'ew_yellow' : 'ns_yellow');
+    let limit = Infinity;
+    for (const j of ROAD_JUNCTIONS) {
       if (!j.hasSignal) continue;
-      if (lane.orientation === 'ew') {
-        if (Math.abs(agent.z - j.z) > 9.5) continue;
-        const ahead = (j.x - agent.x) * lane.dir;
-        if (ahead > 5.5 && ahead < 15.5) return true;
-      } else {
-        if (Math.abs(agent.x - j.x) > 9.5) continue;
-        const ahead = (j.z - agent.z) * lane.dir;
-        if (ahead > 5.5 && ahead < 15.5) return true;
-      }
+      const lateral = ew ? agent.z - j.z : agent.x - j.x;
+      if (Math.abs(lateral) > (ew ? j.sizeZ : j.sizeX) / 2) continue;
+      const ahead = (ew ? j.x - agent.x : j.z - agent.z) * lane.dir;
+      const line = (ew ? j.sizeX : j.sizeZ) / 2 + .55;
+      const remaining = ahead - line - halfLength - .35;
+      // Clear the intersection if already committed when the signal changes.
+      if (remaining > 85 || remaining < -.01 || (yellow && remaining < agent.speed ** 2 / 16)) continue;
+      // Reserve one integration step before braking and never cross the line.
+      const brake = 6;
+      const safe = Math.sqrt((brake*dt)**2 + 2*brake*Math.max(0,remaining)) - brake*dt;
+      limit = Math.min(limit, remaining < .01 ? 0 : safe);
     }
-    return false;
+    return limit;
   }
 
   private checkObstacleAhead(
@@ -318,7 +318,7 @@ export class TrafficSimulationEngine {
   ): boolean {
     const fx = lane.orientation === 'ew' ? lane.dir : 0;
     const fz = lane.orientation === 'ns' ? lane.dir : 0;
-    const safeGap = VEHICLE_SPECS[agent.category].length * 0.65 + 7.5;
+    const ownLength = VEHICLE_SPECS[agent.category].length;
 
     // Check other traffic vehicles ahead in same lane
     for (let i = 0; i < this.pool.length; i++) {
@@ -328,6 +328,10 @@ export class TrafficSimulationEngine {
       const dz = other.z - agent.z;
       const along = dx * fx + dz * fz;
       const lateral = Math.abs(dx * -fz + dz * fx);
+      const safeGap = lane === TRAFFIC_LANES[other.laneIndex]
+        ? (ownLength + VEHICLE_SPECS[other.category].length) / 2 + 1.6 +
+          Math.max(0, agent.speed ** 2 - other.speed ** 2) / 24 + agent.speed * .22
+        : ownLength * .65 + 7.5;
       if (along > 0.5 && along < safeGap && lateral < 2.15) {
         return true;
       }
@@ -339,7 +343,7 @@ export class TrafficSimulationEngine {
     const pdz = playerZ - agent.z;
     const pAlong = pdx * fx + pdz * fz;
     const pLat = Math.abs(pdx * -fz + pdz * fx);
-    const pReach = liveWorld.inVehicle ? safeGap + 0.8 : spec.length * 0.55 + 4.8;
+    const pReach = liveWorld.inVehicle ? ownLength * .65 + 8.3 : spec.length * 0.55 + 4.8;
     const pHalfLat = liveWorld.inVehicle ? 2.25 : spec.width * 0.5 + 0.52;
     if (pAlong > 0.5 && pAlong < pReach && pLat < pHalfLat) {
       return true;
@@ -394,12 +398,12 @@ export class TrafficSimulationEngine {
         a.speed = Math.max(0, a.speed - 18.0 * dt);
         stoppedObstacle++;
       } else {
-        const redLight = this.checkRedLightAhead(a, lane, sig);
+        const limit = this.signalSpeedLimit(a, lane, sig, dt);
         const blocked = this.checkObstacleAhead(a, lane, playerX, playerZ);
 
-        if (redLight) {
+        if (limit < Math.min(a.targetSpeed, a.speed + 5.8 * dt) && (!blocked || limit <= Math.max(0, a.speed - 14 * dt))) {
           a.stoppedReason = 'signal';
-          a.speed = Math.max(0, a.speed - 12.0 * dt);
+          a.speed = limit;
           stoppedSignal++;
         } else if (blocked) {
           a.stoppedReason = 'obstacle';
@@ -430,7 +434,11 @@ export class TrafficSimulationEngine {
       a.wheelSpin += (a.speed / Math.max(0.2, VEHICLE_SPECS[a.category].wheelRadius)) * dt;
 
       // Stall recovery if blocked outside a red light for > 9 seconds
-      if (a.stoppedReason === 'obstacle' && a.speed < 0.25) {
+      // A red phase lasts longer than the recovery timeout. Preserve queued
+      // vehicles behind the lead driver until their lane gets a green.
+      const queued = a.stoppedReason === 'obstacle' && a.speed < .25 &&
+        Number.isFinite(this.signalSpeedLimit(a,lane,sig,dt));
+      if (!queued && a.stoppedReason === 'obstacle' && a.speed < 0.25) {
         a.stuckTimer += dt;
         if (a.stuckTimer > 9.0) {
           a.active = false;

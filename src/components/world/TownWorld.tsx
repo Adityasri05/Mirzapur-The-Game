@@ -549,6 +549,13 @@ export function TownWorld({ shadowsEnabled, timeOfDay }: TownWorldProps) {
           polygonOffsetFactor={-3}
         />
       </mesh>
+      {/* Stop bars on the approaching half of each left-hand traffic lane. */}
+      {[-1,1].map(dir => <group key={'bar'+dir} position={[18,.043,0]}>
+        <mesh geometry={unitPlaneGeo} material={mats.crosswalk} position={[-dir*6.45,0,-dir*3]}
+          rotation={[-Math.PI/2,0,0]} scale={[.28,5.6,1]}/>
+        <mesh geometry={unitPlaneGeo} material={mats.crosswalk} position={[dir*2.7,0,-dir*6.95]}
+          rotation={[-Math.PI/2,0,0]} scale={[5,.28,1]}/>
+      </group>)}
       {/* Central Chowk Zebra Crosswalk Stripes (reusing shared unitPlaneGeo & shared crosswalk material) */}
       {[-3.2, -1.6, 0, 1.6, 3.2].map((off) => (
         <group key={`chowk_cw_${off}`} position={[18, 0.041, 0]}>

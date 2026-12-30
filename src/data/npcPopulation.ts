@@ -84,10 +84,10 @@ export const OPEN_WORLD_NPCS: NpcDefinition[] = [
     -27, -1, -7.55, 1.85, 'Sharma ji ka parcel kis dukaan pe dena hai?'),
   marketWalker('chowk_kamal', 'Kamal', 'Retired teacher', 'kurta', '#f3dbab',
     { ageGroup: 'senior', hairStyle: 'receding_senior', heightScale: 0.96, footwear: 'sandals' },
-    -13, -28, 6.6, 0.92, 'Pehle yahaan sirf do dukaan thi.'),
+    -13, -28, 8.85, 0.92, 'Pehle yahaan sirf do dukaan thi.'),
   marketWalker('chowk_kiran', 'Kiran', 'Bookkeeper', 'shirt', '#3472aa',
     { gender: 'female', heightScale: 0.98, widthScale: 0.94 },
-    -24, -12, 7.46, 1.46, 'Chai ke baad seedha daftar jaana hai.'),
+    -25, -13.4, 9.6, 1.46, 'Chai ke baad seedha daftar jaana hai.'),
   {
     id: 'npc_chaiwala',
     name: 'Pappu Chaiwala',

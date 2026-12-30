@@ -83,6 +83,7 @@ export const DEV_TELEPORT_SPOTS: DevTeleportSpot[] = [
   },
   { id: 'mandir_lane', label: 'Mandir Gali', pos: { x: -48, y: 0, z: -12 }, yaw: 0 },
   { id: 'chai_lane', label: 'Chai Gali', pos: { x: -40, y: 0, z: -67 }, yaw: -Math.PI / 2 },
+  { id: 'car_review', label: 'Market Sedan', pos: {x:-20.3,y:0,z:9.3}, yaw:1.12 },
   { id: 'gallery', label: 'Galleria', pos: {x:99,y:0,z:-3}, yaw:0 },
   { id: 'pitch', label: 'Azad Ground', pos: {x:-100,y:0,z:-99}, yaw:0 },
   { id: 'ghat_swim', label: 'Swim Test', pos: {x:90,y:0,z:-535}, yaw:0 },
