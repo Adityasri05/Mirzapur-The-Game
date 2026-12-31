@@ -25,9 +25,9 @@ function spray(grass:boolean){
   return g;
 }
 const blades=spray(true),sprigs=spray(false);
-const mat=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});
+export const grassMaterial=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});
 const wind={value:0};
-mat.onBeforeCompile=shader=>{
+grassMaterial.onBeforeCompile=shader=>{
   shader.uniforms.windTime=wind;
   shader.vertexShader='uniform float windTime;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
     #include <begin_vertex>
@@ -85,7 +85,7 @@ export function Undergrowth({sectors}:{sectors:ReturnType<typeof forest>}){
     }
   });
   return <>
-    <instancedMesh ref={grass} args={[blades,mat,1800]} count={0}/>
-    <instancedMesh ref={leaves} args={[sprigs,mat,512]} count={0}/>
+    <instancedMesh ref={grass} args={[blades,grassMaterial,1800]} count={0}/>
+    <instancedMesh ref={leaves} args={[sprigs,grassMaterial,512]} count={0}/>
   </>;
 }

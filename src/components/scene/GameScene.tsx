@@ -1,3 +1,5 @@
+import {grassMaterial} from '../world/Undergrowth';
+import {routePrograms} from '../../engine/routePrograms';
 import {RegionalLine} from '../world/RegionalLine';
 import {primeChowk,useGameModel} from '../../engine/modelAssets';
 import { OuterWorld } from '../world/OuterWorld';
@@ -275,15 +277,26 @@ function CanvasResizeGuard() {
 function FleetWarmup(){
   const jeep=useGameModel('jeep');
   const prepared=useRef<unknown>(null);
+  const routes=useRef<ReturnType<typeof routePrograms>|null>(null);
+  useEffect(()=>()=>{routes.current?.dispose();routes.current=null;prepared.current=null},[]);
   useFrame(({gl,scene,camera})=>{
-    if(!jeep||prepared.current===jeep||!scene.environment||!scene.getObjectByName('vehicle_fleet_system'))return;
+    if(prepared.current===jeep||!scene.environment||!scene.getObjectByName('vehicle_fleet_system'))return;
     prepared.current=jeep;
     const variants=new THREE.Group();
-    jeep.scene.traverse(node=>{
+    jeep?.scene.traverse(node=>{
       if(variants.children.length||!(node instanceof THREE.Mesh)||node.material.name!=='tyre')return;
       variants.add(new THREE.Mesh(node.geometry,node.material),new THREE.InstancedMesh(node.geometry,node.material,1));
     });
     if(variants.children.length)gl.compile(variants,camera,scene);
+    if(!routes.current&&gl.extensions.has('KHR_parallel_shader_compile')){
+      const cache=routePrograms(grassMaterial);
+      routes.current=cache;
+      // Keep one reference to each program until the canvas unmounts.
+      // Streaming out the last matching street material can otherwise evict it.
+      void cache.prepare(gl,camera,scene).catch(error=>{
+        console.warn('Route shader preparation failed',error);
+      });
+    }
   });
   return null;
 }

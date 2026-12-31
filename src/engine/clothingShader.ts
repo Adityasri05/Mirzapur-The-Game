@@ -1,0 +1,40 @@
+import * as THREE from 'three';
+
+export function configureClothing(material:THREE.MeshStandardMaterial,pants:string,color:string,bounds:THREE.Box3,size:THREE.Vector3){
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.trouserColor = { value: new THREE.Color(pants) };
+    shader.uniforms.fabricColor = { value: new THREE.Color(color) };
+    shader.uniforms.bodyMin = { value: bounds.min };
+    shader.uniforms.bodySize = { value: size };
+    shader.vertexShader = `uniform vec3 bodyMin, bodySize;
+      varying float garmentX; varying float fabricMask, denimMask, garmentHeight;
+      ` + shader.vertexShader.replace('#include <begin_vertex>', `
+      #include <begin_vertex>
+      vec3 bindPos = (position - bodyMin) / bodySize;
+      garmentHeight = bindPos.y; garmentX=bindPos.x;
+      denimMask = smoothstep(0.06, 0.12, bindPos.y) * (1.0 - smoothstep(0.43, 0.50, bindPos.y));
+      fabricMask = smoothstep(0.49, 0.54, bindPos.y)
+        * (1.0 - smoothstep(0.78, 0.83, bindPos.y))
+        * (1.0 - smoothstep(0.28, 0.38, abs(bindPos.x - 0.5)));
+    `);
+    shader.fragmentShader = `uniform vec3 fabricColor, trouserColor;
+      varying float garmentX; varying float fabricMask, denimMask, garmentHeight;
+      ` + shader.fragmentShader.replace('#include <map_fragment>', `
+      #include <map_fragment>
+      float luminance = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+      diffuseColor.rgb = mix(diffuseColor.rgb, trouserColor * (0.16 + 1.6 * luminance), denimMask * 0.52);
+      diffuseColor.rgb = mix(diffuseColor.rgb, fabricColor * (0.10 + 1.7 * luminance), fabricMask * 0.83);
+      float seam = 1.0-smoothstep(.002,.007,abs(garmentX-.5));
+      float stripe = smoothstep(.81,.98,cos(garmentHeight*181.));
+      float check = smoothstep(.77,.95,cos(garmentX*122.));
+      float closeup=1.0-smoothstep(.002,.012,fwidth(garmentHeight));
+      if(fabricColor.r>fabricColor.b)
+        diffuseColor.rgb*=1.-closeup*fabricMask*(.21*stripe+.19*check+.35*seam);
+      diffuseColor.rgb*=1.-denimMask*.28*(1.-smoothstep(.002,.009,abs(garmentHeight-.125)));
+      float piping = 1.0 - smoothstep(.004,.008,abs(garmentHeight-.696));
+      float hem = 1.0 - smoothstep(.01,.02,abs(garmentHeight-.545));
+      diffuseColor.rgb *= 1.0 - hem * fabricMask * .32;
+      if (fabricColor.b > fabricColor.r) diffuseColor.rgb += vec3(.15,.14,.11) * piping * fabricMask;
+    `);
+  };
+}

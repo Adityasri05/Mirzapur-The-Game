@@ -87,6 +87,7 @@ export function setShadowView(view?:THREE.Frustum){shadowView=view}
 
 type TileItem={mesh:THREE.Mesh;box:THREE.Box3;source?:ReturnType<typeof streetSource>;shown?:boolean};
 const tiles=new WeakMap<THREE.Group,{
+  shadowBounds:THREE.Box3;
   items:TileItem[];
   previous:THREE.Plane[];
   eye:THREE.Vector3;
@@ -107,12 +108,14 @@ export function indexTile(group:THREE.Group){
       if(g.boundingBox)list.push({mesh,box:g.boundingBox.clone().applyMatrix4(mesh.matrixWorld).expandByScalar(.25)});
     }
   });
+  const shadowBounds=new THREE.Box3();
   for(const item of list){
+    if(item.mesh.castShadow)shadowBounds.union(item.box);
     item.source=streetSource(item.mesh);
     if(item.source)item.mesh.visible=false;
   }
   group.visible=shown;
-  tiles.set(group,{items:list,previous:[],eye:new THREE.Vector3(),shadows:false});
+  tiles.set(group,{shadowBounds,items:list,previous:[],eye:new THREE.Vector3(),shadows:false});
   return ()=>{
     for(const item of list)item.mesh.visible=true;
     tiles.delete(group);
@@ -121,6 +124,8 @@ export function indexTile(group:THREE.Group){
 export function cullTile(group:THREE.Group,eye:Vec3,view:THREE.Frustum,shadows:boolean,batches:StreetBatches){
   const tile=tiles.get(group);
   if(!tile)return;
+  // Moving sunlight cannot affect a tile outside the shadow camera.
+  if(shadows&&shadowView)shadows=!tile.shadowBounds.isEmpty()&&shadowView.intersectsBox(tile.shadowBounds);
   if(!(shadows&&shadowView)&&tile.previous.length&&tile.shadows===shadows&&tile.eye.equals(eye as THREE.Vector3)&&
     tile.previous.every((plane,i)=>plane.equals(view.planes[i]))){
     for(const item of tile.items)if(item.shown&&item.source)batches.submit(item.source);
