@@ -195,8 +195,8 @@ export function WorldMapOverlay() {
 
       const origin=toScreen(0,0);
       const disc=(r:number)=>{ctx.beginPath();ctx.arc(origin.x,origin.y,r*scale,0,2*Math.PI);};
-      disc(1200);ctx.clip();
-      for(const [radius,color] of [[1200,'#72654c'],[1090,'#1a412e'],[830,'#43563c']] as const){
+      disc(1700);ctx.clip();
+      for(const [radius,color] of [[1700,'#72654c'],[1570,'#716f52'],[1444,'#efc263'],[1436,'#716f52'],[1360,'#1a412e'],[830,'#43563c']] as const){
         disc(radius);ctx.fillStyle=color;ctx.fill();
       }
       // Subtle 10x10 chunk grid
@@ -619,8 +619,8 @@ export function WorldMapOverlay() {
       const dy = e.clientY - viewRef.current.lastY;
       if (Math.hypot(dx, dy) > 2) viewRef.current.dragMoved = true;
       const scale = getScale(rect.width, rect.height, viewRef.current.zoom);
-      viewRef.current.cx = Math.max(-1200, Math.min(1200, viewRef.current.cx - dx / scale));
-      viewRef.current.cz = Math.max(-1200, Math.min(1200, viewRef.current.cz - dy / scale));
+      viewRef.current.cx = Math.max(-1700, Math.min(1700, viewRef.current.cx - dx / scale));
+      viewRef.current.cz = Math.max(-1700, Math.min(1700, viewRef.current.cz - dy / scale));
       viewRef.current.lastX = e.clientX;
       viewRef.current.lastY = e.clientY;
     } else {

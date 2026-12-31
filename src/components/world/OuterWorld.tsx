@@ -207,7 +207,7 @@ export const OuterWorld=memo(function OuterWorld(){
       <TrimeshCollider args={[ridge.attributes.position.array as Float32Array,indices]}/>
     </RigidBody>
     <mesh position={[0,-.035,0]} rotation={[-Math.PI/2,0,0]} receiveShadow>
-      <circleGeometry args={[1220,128]}/><meshStandardMaterial color="#859862" map={grass} customProgramCacheKey={()=>'meadow'} onBeforeCompile={riverCut('y')}/>
+      <circleGeometry args={[1720,160]}/><meshStandardMaterial color="#859862" map={grass} customProgramCacheKey={()=>'meadow'} onBeforeCompile={riverCut('y')}/>
     </mesh>
     <Undergrowth sectors={sectors}/>
     {sectors.map((sector,index)=><Grove key={index} sector={sector} index={index}/>)}

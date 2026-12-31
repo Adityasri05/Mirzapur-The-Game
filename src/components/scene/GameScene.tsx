@@ -1,3 +1,4 @@
+import {RegionalLine} from '../world/RegionalLine';
 import {primeChowk,useGameModel} from '../../engine/modelAssets';
 import { OuterWorld } from '../world/OuterWorld';
 import { Component, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -732,7 +733,7 @@ export function GameScene({
                 <InteriorRealm interiorId={activeInteriorId} />
               ) : (
                 <>
-                  <OuterWorld/>
+                  <OuterWorld/><RegionalLine/>
                   <TownWorld shadowsEnabled={shadowsEnabled} timeOfDay={timeOfDay} />
                   <SeatingProps shadowsEnabled={shadowsEnabled} />
                   <VehicleFleetSystem shadowsEnabled={shadowsEnabled} timeOfDay={timeOfDay} />

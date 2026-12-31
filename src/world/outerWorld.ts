@@ -12,14 +12,14 @@ export function seeded(seed:number){
 }
 export function ridgeHeight(x:number,z:number){
   const r=Math.hypot(x,z);
-  const slope=THREE.MathUtils.smoothstep(r,1125,1380);
+  const slope=THREE.MathUtils.smoothstep(r,1580,1880);
   const gorge=THREE.MathUtils.smoothstep(Math.abs(z+556),49,118);
   const a=Math.atan2(x,z);
   return slope*gorge*(144+40*Math.sin(a*19)+22*Math.cos(a*33)+14*Math.sin(x*.062+z*.041)+7*Math.sin(z*.19-x*.13));
 }
 
 export function hills(){
-  const mesh=new THREE.RingGeometry(1110,1520,384,38);
+  const mesh=new THREE.RingGeometry(1560,2020,384,38);
   mesh.rotateX(-Math.PI/2);
   const p=mesh.attributes.position;
   const colors=[];

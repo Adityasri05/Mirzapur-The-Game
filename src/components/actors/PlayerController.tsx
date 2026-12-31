@@ -1,3 +1,5 @@
+import {travelStep} from '../../systems/travel';
+import {transit,family} from '../../world/transit';
 import {homeTarget,useStation} from '../../systems/household';
 import {nearbyHome} from '../../world/homeDoors';
 import { immersionAt } from '../../world/roadNetwork';
@@ -83,6 +85,7 @@ export function PlayerController({ shadowsEnabled }: PlayerControllerProps) {
   const profile = CHARACTER_PROFILES[activeCharacterId];
 
   useEffect(() => {
+    transit.ride="";
     inputManager.init();
   }, []);
 
@@ -93,6 +96,7 @@ export function PlayerController({ shadowsEnabled }: PlayerControllerProps) {
 
     simClockRef.current += dt;
 
+    if(travelStep(Math.min(rawDelta,.15),body,camera,visualRef.current))return;
     // Handle one-shot teleport from New Game / Continue / Restart / F2 Collision Lab
     if (liveWorld.pendingPlayerTeleport) {
       const { pos, yaw } = liveWorld.pendingPlayerTeleport;
@@ -473,7 +477,7 @@ export function PlayerController({ shadowsEnabled }: PlayerControllerProps) {
             bestTarget = {
               type: 'door',
               id: door.id,
-              label: door.label,
+              label: door.interiorId==="indigo_home"||door.interiorId==="courtyard_home"?"Knock • "+family(door.exitPos.x,door.exitPos.z).surname+" family":door.label,
               keyHint: 'E',
               distance: Math.hypot(pos.x - door.doorPos.x, pos.z - door.doorPos.z),
             };

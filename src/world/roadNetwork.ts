@@ -235,7 +235,7 @@ export const WATER_BODIES: WaterBodyDef[] = [
     label: 'Ganga River',
     x: 0,
     z: -556,
-    width: 2600,
+    width: 3600,
     depth: 56,
     kind: 'river',
   },

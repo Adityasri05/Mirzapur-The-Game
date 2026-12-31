@@ -1,3 +1,4 @@
+import {family,visiting} from '../../world/transit';
 import type { CameraMode, TimeOfDay } from '../../types/game';
 import { soundEngine } from '../../systems/audio';
 import { inputManager } from '../../systems/input';
@@ -186,6 +187,14 @@ export const createWorldSlice: SliceCreator<WorldSlice> = (set, get) => {
     setWeather: (weather) => set({ weather }),
 
     enterInterior: (interiorId, exitPos, exitYaw) => {
+      if(interiorId==="courtyard_home"||interiorId==="indigo_home"){
+        const {x,z}=exitPos;
+        if(!visiting(x,z,get().gameClock.hour)){
+          get().pushToast(family(x,z).surname+" family • No answer. Visit between 7 and 9 AM.","info");
+          return;
+        }
+        get().pushToast(family(x,z).surname+" family • Please come in!","gold");
+      }
       const def = INTERIORS[interiorId];
       if (!def || get().interiorTransitioning) return;
       inputManager.clearAll();

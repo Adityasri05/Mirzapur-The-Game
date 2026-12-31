@@ -1,3 +1,4 @@
+import {hubs,point,civic} from '../world/transit';
 import {venues} from '../world/venues';
 import type { DistrictId, Vec3 } from '../types/game';
 
@@ -107,6 +108,7 @@ export const FAST_TRAVEL_POINTS: FastTravelPoint[] = [
       subtitle:a.shortLabel+(a.cost?' · ₹'+a.cost:' · Free'),
       pos:{x:l.structure.x,y:0,z:l.structure.z+11.2},yaw:0,icon:'home',
     })),
+  ...hubs.map((label,i):FastTravelPoint=>({id:"rail_"+i,label,subtitle:civic[i]+(i%2?" • Airport":" • Helipad"),pos:{...point(i,0,9),y:0},yaw:i*Math.PI/2,icon:"highway",districtId:"rural_farmland"})),
 ];
 
 export function getFastTravelPointById(id: string): FastTravelPoint | undefined {

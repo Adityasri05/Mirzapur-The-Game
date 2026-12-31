@@ -1,0 +1,45 @@
+import assert from 'node:assert/strict';
+import {air,commuter,houses,point,service,period,dwell,visiting,radius,family} from './src/world/transit';
+import {nearbyHome} from './src/world/homeDoors';
+import {WORLD_CONFIG} from './src/world/worldConfig';
+import {FAST_TRAVEL_POINTS} from './src/data/fastTravel';
+for(let n=0;n<8;n++){
+  const start=n*period;
+  for(const airport of [true,false]){
+    const from=airport?1:0,to=airport?3:1;
+    const board=commuter(start+8,airport,from,1),exit=commuter(start+period+2,airport,to,1);
+    assert(board.visible&&exit.visible&&board.boarding&&!exit.boarding);
+    assert.equal(board.vehicle,exit.vehicle);
+  }
+  for(let i=0;i<4;i++){
+    const v=service(start,i),next=service(start+period,i);
+    assert.equal(v.stop,(n+i)%4);
+    assert.deepEqual({x:v.x,z:v.z},point(v.stop));
+    assert.equal(next.stop,(v.stop+1)%4);
+    assert.equal(service(start+dwell,i).parked,false);
+    assert.equal(service(start+dwell-.01,i).parked,true);
+    const p=service(start+period-.01,i);
+    assert(Math.hypot(next.x-p.x,next.z-p.z)<.01);
+  }
+  for(let id=0;id<2;id++){
+    const plane=air(start,id),next=air(start+period,id);
+    assert.equal(plane.stop+next.stop,4);
+    assert.equal(plane.y,0);
+    assert(Math.abs(plane.x-point(plane.stop,0,78).x)<.001);
+  }
+}
+for(let s=0;s<period*4;s+=.1){
+  const a=air(s,0),b=air(s,1);
+  assert(Math.hypot(a.x-b.x,a.z-b.z)>600);
+  assert(Math.abs(Math.hypot(service(s,0).x,service(s,0).z)-radius)<.001);
+}
+for(const h of houses){
+  const {x,z}=h.doorPos;
+  assert.equal(nearbyHome(x,z)?.id,h.id);
+  assert(Math.hypot(x,z)<WORLD_CONFIG.playableHalf);
+  assert(!visiting(x,z,23));
+  assert(visiting(x,z,20));
+  assert.equal(visiting(x,z,12),family(x,z).elder);
+}
+assert.equal(FAST_TRAVEL_POINTS.filter(p=>p.id.startsWith('rail_')).length,4);
+console.log('Rail continuity, air separation, household access and regional map anchors passed');

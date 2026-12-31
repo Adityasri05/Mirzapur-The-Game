@@ -22,7 +22,7 @@ const server=createServer((req,res)=>{
     req.on('end',()=>{console.log(msg);res.end();if(/^(ERROR|FAIL)/.test(msg))failed=true;if(/^(PASS|FAIL)/.test(msg))finish()});return;
   }
   if(path==='/running'){pending=res;return}
-  if(path==='/'){res.setHeader('Content-Type','text/html');res.end(html.replace('</body>','<img hidden src="/running"><script>('+suite.toString()+')()</script></body>'));return}
+  if(path==='/'){res.setHeader('Content-Type','text/html');res.end(html.replace('</body>','<img hidden src="/running"><script>('+suite.toString()+')(false,'+Boolean(process.env.REGIONAL)+')</script></body>'));return}
   const file=resolve(root,'.'+path);
   if(!file.startsWith(root+sep)||!existsSync(file)){res.writeHead(404);res.end();return}
   res.setHeader('Content-Type',mime[extname(file)]||'application/octet-stream');res.end(readFileSync(file));
@@ -30,6 +30,6 @@ const server=createServer((req,res)=>{
 server.listen(0,'127.0.0.1',()=>{
   const proc=spawn(chrome,['--headless','--no-first-run','--no-default-browser-check','--mute-audio','--user-data-dir='+profile,'--window-size=1280,720','--dump-dom','http://127.0.0.1:'+server.address().port+'/?dev=1'],{windowsHide:true,stdio:['ignore','ignore','pipe']});
   proc.stderr.on('data',d=>{if(/shader error|VALIDATE_STATUS|uncaught/i.test(d))console.error(String(d).slice(0,300))});
-  const timer=setTimeout(()=>{console.log('Timed out');failed=true;finish();proc.kill()},240000);
+  const timer=setTimeout(()=>{console.log('Timed out');failed=true;finish();proc.kill()},process.env.REGIONAL?390000:240000);
   proc.on('exit',code=>{clearTimeout(timer);process.exitCode=code||failed||!done?1:0;server.close()});
 });

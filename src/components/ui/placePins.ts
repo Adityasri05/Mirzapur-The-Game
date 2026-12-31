@@ -1,3 +1,4 @@
+import {hubs,point,civic} from '../../world/transit';
 import {venues} from '../../world/venues';
 import {LANDMARK_LOCATIONS as town} from '../../data/worldLayout';
 
@@ -20,11 +21,14 @@ const symbols={
   mansion:'M-6 6H6M-4 3V-1M0 3V-1M4 3V-1M-6 -2H6L0 -6Z',
   tea:'M-6 0H3V4Q0 8 -6 4ZM3 0Q9 1 3 4M-3 -3V-6M1 -3V-6',
   clock:'M0 -6A6 6 0 1 0 .01 -6M0 -4V0L3 2',
+  rail:'M-5 -6H5V3H-5ZM-5 -1H5M-2 3L-5 6M2 3L5 6',
+  air:'M0 -7L1 -2L7 2L1 1V5L3 7H-3L-1 5V1L-7 2L-1 -2Z',
   ghat:'M-6 1H-2V-2H2V-5H6M-6 5Q-3 2 0 5T6 5',
 };
 type Kind=keyof typeof symbols;
 const paths=new Map<Kind,Path2D>();
 const places:[Kind,number,number,string][]=[
+  ...hubs.flatMap((name,i):[Kind,number,number,string][]=>{const a=point(i),b=point(i,0,78),c=point(i,-43,28);return [['rail',a.x,a.z,name],['air',b.x,b.z,i%2?'Airport':'Helipad'],[i%2?'police':'office',c.x,c.z,civic[i]]]}),
   ['home',-24,16.2,'Chowk House'],['ghat',665,-515,'Ganga Ghat'],
   ...venues.map(({category,activity:a}):[Kind,number,number,string]=>[category,a.pos.x,a.pos.z,a.name]),
   ['police',town.policeStation.x,town.policeStation.z,'Thana'],

@@ -2,13 +2,13 @@ import type { DistrictDefinition, DistrictId } from '../types/game';
 
 /**
  * Open-world streaming configuration:
- * 2.4 km circular world around the original 10 × 10 urban grid.
+ * 3.4 km circular world around the original 10 × 10 urban grid.
  * Tuned for 16 GB RAM + Intel integrated GPU desktop browsers.
  */
 export const WORLD_CONFIG = {
-  worldSize: 2400,
-  worldHalf: 1200,
-  playableHalf: 1196,
+  worldSize: 3400,
+  worldHalf: 1700,
+  playableHalf: 1696,
   chunkSize: 120,
   chunkMinIndex: -5,
   chunkMaxIndex: 4,

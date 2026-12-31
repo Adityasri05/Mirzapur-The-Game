@@ -48,7 +48,7 @@ export function PlanarWater() {
   const reflectorObj = useMemo(() => {
     if (disableReflector) return null;
     try {
-      const geo = new THREE.PlaneGeometry(2600, 56);
+      const geo = new THREE.PlaneGeometry(3600, 56);
       const isHigh = tierConfig.tier === 'high';
       const refl = new Reflector(geo, {
         clipBias: 0.004,
@@ -153,13 +153,13 @@ export function PlanarWater() {
     <group ref={holderRef} name="ganga_planar_water">
       <RiverLife/>
       <mesh position={[0,-1.3,-556]}>
-        <boxGeometry args={[2600,.1,56]}/><meshLambertMaterial color="#438987"/>
+        <boxGeometry args={[3600,.1,56]}/><meshLambertMaterial color="#438987"/>
       </mesh>
       {[-528,-584].map(z=><mesh key={z} position={[0,-.66,z]}>
-        <boxGeometry args={[2600,1.3,.06]}/><meshLambertMaterial color="#675938"/>
+        <boxGeometry args={[3600,1.3,.06]}/><meshLambertMaterial color="#675938"/>
       </mesh>)}
       <mesh rotation={[-Math.PI/2,0,0]} position={[0,.018,-556]} renderOrder={1}>
-        <planeGeometry args={[2600,56]}/>
+        <planeGeometry args={[3600,56]}/>
         <meshBasicMaterial transparent depthWrite={false} map={ripples}/>
       </mesh>
       {/* Animated PBR normal-mapped water ripple layer */}
@@ -168,7 +168,7 @@ export function PlanarWater() {
         rotation={[-Math.PI * 0.5, 0, 0]}
         material={surfaceMat}
       >
-        <planeGeometry args={[2600, 56]} />
+        <planeGeometry args={[3600, 56]} />
       </mesh>
     </group>
   );

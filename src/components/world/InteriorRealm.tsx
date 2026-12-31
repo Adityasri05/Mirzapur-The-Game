@@ -1,3 +1,4 @@
+import {family} from '../../world/transit';
 import {household} from '../../systems/household';
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
@@ -407,6 +408,7 @@ export function InteriorRealm({ interiorId }: { interiorId: InteriorId }) {
         </mesh>
       </group>
 
+      {(interiorId==="indigo_home"||interiorId==="courtyard_home")&&<Residents mirror={interiorId==="indigo_home"}/>}
       {interiorId.endsWith('_home')&&<HomeDetails/>}
       {interiorId==='player_home'&&<HouseFixtures/>}
       {/* Furnished props */}
@@ -435,4 +437,25 @@ export function InteriorRealm({ interiorId }: { interiorId: InteriorId }) {
       })}
     </group>
   );
+}
+function Residents({mirror}:{mirror:boolean}){
+  const door=useGameStore(s=>s.returnExteriorPos);
+  const hour=useGameStore(s=>Math.floor(s.gameClock.hour));
+  if(!door)return null;
+  const f=family(door.x,door.z),off=hour<f.start||hour>=f.end;
+  const side=mirror?-1:1;
+  return <>
+    {f.baby&&(off||f.elder)&&<group position={[-4*side,.63,-2.9]}>
+      <mesh scale={[.27,.17,.42]}><sphereGeometry/><meshStandardMaterial color="#e9b990"/></mesh>
+      <mesh position={[0,.04,.36]}><sphereGeometry args={[.155]}/><meshStandardMaterial color="#af7751"/></mesh>
+      <mesh position={[0,.07,-.09]} scale={[.29,.19,.38]}><sphereGeometry/><meshStandardMaterial color="#89b8b1"/></mesh>
+    </group>}
+    {[off,off,f.elder,f.child&&(hour<8||hour>=14)].map((present,i)=>present&&
+      <group key={i} position={[[2,-2,-1.9,1.5][i]*side,0,[-3,2.7,1,3.7][i]]} rotation-y={i===0?Math.PI:side*(i===3?-1:1)} scale={i===3?.68:1}>
+        <CharacterMesh shirtColor={['#288380','#dfa753','#89557e','#d15942'][i]} pantsColor="#313c43"
+          skinColor="#b77b53" hairColor={i===2?'#bbb9b2':'#251d18'} mode={i===0?'work':'idle'}
+          appearance={{gender:i===0||i===2&&f.child?'female':'male',ageGroup:i===2?'senior':i===3?'young':'adult',hasGlasses:i===2}}
+          outfitStyle={i===0?'sari':i===2?'kurta':'shirt'} shadowsEnabled={false}/>
+      </group>)}
+  </>;
 }

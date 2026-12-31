@@ -1,4 +1,4 @@
-export async function suite(remote=false){
+export async function suite(remote=false,regional=false){
   const report=msg=>remote?console.log(msg):fetch('/report',{method:'POST',body:String(msg).slice(0,240)});
   addEventListener('error',e=>report('ERROR '+e.message));
   addEventListener('unhandledrejection',e=>report('ERROR '+e.reason));
@@ -43,6 +43,27 @@ export async function suite(remote=false){
     await report('Title ready');
     await press('Enter');await delay(800);await press('Enter');await delay(1500);await press('F2');
     await wait(()=>button('Tea Stall Spawn'),'start');
+    if(regional){
+      for(const place of ['South Helipad','East Airport','South Platform']){
+        await wait(()=>button(place),place);
+        button(place).click();await delay(2500);
+        await press('KeyT');
+        await wait(()=>/Space rise|Next (stop|departure)/.test(read()),'boarding '+place);
+        await report(place+' '+read().match(/(Space rise|Next (stop|departure)).{0,50}/)?.[0]);
+        if(place==='South Helipad'){
+          await press('Space',1100);await press('ShiftLeft',2000);await press('KeyT');
+          await wait(()=>read().includes('Arrived'),'landing');
+        }
+        await report(place+' '+await sample());
+        if(place!=='South Helipad'){
+          const expected=place==='East Airport'?'Pashchim Road':'Purab Junction';
+          for(let n=0;n<900&&!read().includes('Arrived • '+expected);n++)await delay(200);
+          if(!read().includes('Arrived • '+expected))throw Error('Did not reach '+expected);
+          await report('Arrived at '+expected);
+        }
+      }
+      await report('PASS');return;
+    }
     for(const place of ['Tea Stall Spawn','Ganga Ghat','Public School','Mohalla Door','Forest Trail']){
       button(place).click();await delay(3400);
       const walk=place==='Tea Stall Spawn'||place==='Ganga Ghat';

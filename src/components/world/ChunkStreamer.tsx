@@ -1546,7 +1546,7 @@ export function ChunkStreamer({ shadowsEnabled }: { shadowsEnabled: boolean }) {
             geometry={assets.planeGeo}
             position={[0, 0.014, -556]}
             rotation={[-Math.PI * 0.5, 0, 0]}
-            scale={[2600, 56, 1]}
+            scale={[3600, 56, 1]}
             material={assets.waterMat}
           />
         }

@@ -1,3 +1,4 @@
+import {houses} from './transit';
 import {RESIDENTIAL_SPECS} from '../data/worldLayout';
 import {buildChunkData} from './chunkData';
 import {worldToChunk} from './worldConfig';
@@ -26,8 +27,8 @@ export function homeDoors(cx:number,cz:number){
   }
   return doors;
 }
-export function nearbyHome(x:number,z:number){
-  if(Math.abs(x)>610||Math.abs(z)>610)return;
+export function nearbyHome(x:number,z:number):InteriorPortalDef|undefined{
+  if(Math.abs(x)>610||Math.abs(z)>610)return houses.find(h=>Math.abs(h.doorPos.x-x)<2.1&&Math.abs(h.doorPos.z-z)<2.1);
   const {cx,cz}=worldToChunk(x,z);
   let best:InteriorPortalDef|undefined,dist=2.15;
   for(let i=Math.max(-5,cx-1);i<=Math.min(4,cx+1);i++)
