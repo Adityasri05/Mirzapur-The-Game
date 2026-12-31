@@ -1,4 +1,4 @@
-import { vehicleTemplate } from '../../engine/vehicleTemplate';
+import { beaconLens, vehicleTemplate } from '../../engine/vehicleTemplate';
 import { forwardRef, memo, useEffect, useImperativeHandle, useMemo, useRef, type Ref } from 'react';
 import * as THREE from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
@@ -81,6 +81,8 @@ function ImportedVehicle({ asset, bikeId, category, color, variant, rigRef, ligh
       if (!(material instanceof THREE.MeshStandardMaterial)) return material;
       const name = material.name;
       if (/^(glass(\.\d+)?|.*window_glass.*|screen)$/i.test(name)) return glazing;
+      if(name==='beacon' && material instanceof THREE.MeshPhysicalMaterial &&
+         material.transmission>0 && material.thickness===0)return beaconLens(material);
       const brake = /^(red|tail|lamp_red|light_rear)$/i.test(name);
       const headlight = /^(lamp(\.\d+)?|light_front)$/i.test(name);
       const paint = /^(paint|tuk-tuk_paint_x)$/i.test(name);

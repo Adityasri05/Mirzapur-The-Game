@@ -24,7 +24,7 @@ export function CombatEffects() {
     const mf = liveWorld.muzzleFlash;
     const showFlash = mf.active && now < mf.expiresAt;
     if (flashRef.current) {
-      flashRef.current.visible = showFlash;
+      flashRef.current.intensity = showFlash ? 22 : 0;
       if (showFlash) flashRef.current.position.set(mf.x, mf.y, mf.z);
     }
     if (flashMeshRef.current) {
@@ -67,7 +67,7 @@ export function CombatEffects() {
 
   return (
     <group name="combat_fx">
-      <pointLight ref={flashRef} visible={false} color="#ffd37d" intensity={22} distance={10} decay={2} />
+      <pointLight ref={flashRef} color="#ffd37d" intensity={0} distance={10} decay={2} />
       <mesh ref={flashMeshRef} visible={false}>
         <sphereGeometry args={[0.14, 6, 6]} />
         <meshBasicMaterial color="#fff0b8" />

@@ -57,3 +57,59 @@ assert(!obscured(porchEye,new Box3(new Vector3(-26,0,15),new Vector3(-22,4,20)))
 assert(!obscured(porchEye,new Box3(new Vector3(-26,0,32),new Vector3(-22,40,36))));
 assert(!obscured(porchEye,new Box3(new Vector3(-44,0,32),new Vector3(-22,4,36))));
 console.log('Porch wall culls only fully obscured bounds');
+
+import {StreetBatches,streetSource} from './src/engine/streetBatches';
+import {indexTile,cullTile} from './src/world/occlusion';
+import {Group,Mesh,MeshStandardMaterial,BoxGeometry,InstancedMesh,Matrix4,Frustum,Color} from 'three';
+
+// Two separate chunks, one draw. Check exact transforms after moving the
+// camera across a tile boundary, including unchanged-frame buffer reuse.
+{
+  const batches=new StreetBatches();
+  const mat=new MeshStandardMaterial();
+  const geo=new BoxGeometry();
+  const eye=new Vector3(100,2,0);
+  selectWalls(eye);
+  const view=new Frustum().setFromProjectionMatrix(new Matrix4().makeOrthographic(-20,20,8,-8,.1,100));
+  const objects=[-6,7].map(x=>{
+    const group=new Group();
+    const mesh=new Mesh(geo,mat);
+    mesh.position.set(x,0,-20);
+    mesh.rotation.y=.42;
+    mesh.scale.set(2,3,1);
+    group.add(mesh);group.updateMatrixWorld(true);
+    return {mesh,group,cleanup:indexTile(group)};
+  });
+  const update=(start:number)=>{
+    for(const {group} of objects.slice(start))cullTile(group,eye,view,false,batches);
+    batches.flush();
+  };
+  update(0);
+  assert.equal(batches.children.length,1);
+  const draw=batches.children[0] as InstancedMesh;
+  assert.equal(draw.count,2);
+  assert.equal(draw.material,mat);
+  const initialRadius=draw.boundingSphere!.radius;
+  const bufferVersion=draw.instanceMatrix.version;
+  update(0);assert.equal(draw.instanceMatrix.version,bufferVersion);
+  update(1);assert.equal(draw.count,1);
+  assert(draw.boundingSphere!.radius<initialRadius);
+  const transform=new Matrix4();draw.getMatrixAt(0,transform);
+  assert.deepEqual(transform.elements,objects[1].mesh.matrixWorld.elements.map(Math.fround));
+  update(2);assert(!draw.visible);
+  update(0);assert(draw.visible&&draw.count===2);
+  const inst=new InstancedMesh(geo,mat,12);
+  for(let i=0;i<12;i++)inst.setMatrixAt(i,new Matrix4().makeTranslation(i,0,0));
+  inst.position.y=3;inst.updateMatrixWorld(true);
+  batches.submit(streetSource(inst)!);batches.flush();
+  const larger=batches.children[0] as InstancedMesh;
+  assert.equal(larger.count,12);
+  larger.getMatrixAt(11,transform);
+  assert.deepEqual(new Vector3().setFromMatrixPosition(transform).toArray(),[11,3,0]);
+  inst.setColorAt(0,new Color('red'));
+  assert(!streetSource(inst));
+  for(const {mesh,cleanup} of objects){cleanup();assert(mesh.visible)}
+  batches.dispose();assert(!batches.children.length);
+  inst.dispose();geo.dispose();mat.dispose();
+  console.log('Street instance visibility, buffer reuse, growth, color guards and restoration passed');
+}

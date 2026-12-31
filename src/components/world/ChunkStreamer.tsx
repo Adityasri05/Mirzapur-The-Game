@@ -1,3 +1,4 @@
+import {StreetBatches} from '../../engine/streetBatches';
 import {shopFor} from '../../world/shopfronts';
 import {behindHouse,indexTile,selectWalls,cullTile} from '../../world/occlusion';
 import {venueById} from '../../world/venues';
@@ -1167,6 +1168,8 @@ export function ChunkStreamer({ shadowsEnabled }: { shadowsEnabled: boolean }) {
   const activeInteriorId = useGameStore((s) => s.activeInteriorId);
   const timeOfDay = useGameStore((s) => s.settings.timeOfDay);
   const lightsOn = timeOfDay === 'dusk' || timeOfDay === 'night';
+  const streetBatches=useMemo(()=>new StreetBatches(),[]);
+  useLayoutEffect(()=>()=>streetBatches.dispose(),[streetBatches]);
   const [entries, setEntries] = useState<LoadedChunkEntry[]>(() => {
     chunkManager.update(liveWorld.playerPos.x, liveWorld.playerPos.z);
     return chunkManager.getLoadedChunks();
@@ -1478,7 +1481,7 @@ export function ChunkStreamer({ shadowsEnabled }: { shadowsEnabled: boolean }) {
       if (!vis) continue;
       if (e.lod === 'detail' && shadowsEnabled) {
         vis.visible = true;
-        cullTile(vis,camera.position,_frustum,true);
+        cullTile(vis,camera.position,_frustum,true,streetBatches);
         continue;
       }
       _minV.set(e.data.centerX - half, -4, e.data.centerZ - half);
@@ -1486,9 +1489,10 @@ export function ChunkStreamer({ shadowsEnabled }: { shadowsEnabled: boolean }) {
       _chunkBox.set(_minV, _maxV);
       vis.visible = _frustum.intersectsBox(_chunkBox) &&
         (e.lod==='detail'||!behindHouse(camera.position,e.data.centerX,e.data.centerZ,half));
-      if(vis.visible)cullTile(vis,camera.position,_frustum,shadowsEnabled);
+      if(vis.visible)cullTile(vis,camera.position,_frustum,shadowsEnabled,streetBatches);
     }
 
+    streetBatches.flush();
     const updateVisuals=()=>{
       if(!pending.current.length)return;
       const next=pending.current.splice(0,rawDelta>.04?1:2);
@@ -1525,6 +1529,7 @@ export function ChunkStreamer({ shadowsEnabled }: { shadowsEnabled: boolean }) {
 
   return (
     <group name="chunk_streamer_root" visible={!activeInteriorId}>
+      <primitive object={streetBatches}/>
       {/* Continuous seamless green backdrop beneath all chunks eliminates any seam cracks or void horizon */}
       <mesh
         geometry={assets.planeGeo}

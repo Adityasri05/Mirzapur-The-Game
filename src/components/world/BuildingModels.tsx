@@ -756,9 +756,7 @@ function RoadsideTeaStall({
       ))}
       <mesh geometry={box} material={woodMat} position={[-2.02, 0.22, -0.35]} scale={[0.56, 0.44, 0.52]} castShadow={shadowsEnabled} />
       <mesh geometry={sph10} material={lanternMat} position={[0.2, 2.48, -0.45]} scale={[0.13, 0.13, 0.13]} />
-      {lightsOn && (
-        <pointLight position={[0.2, 2.35, -0.6]} color="#ffb257" intensity={24} distance={15} decay={2} />
-      )}
+      <pointLight position={[0.2, 2.35, -0.6]} color="#ffb257" intensity={lightsOn?24:0} distance={15} decay={2} />
       {[-1.15, 1.25].map((bx, i) => (
         <group key={i} position={[bx, 0, -2.05]}>
           <mesh geometry={box} material={benchTopMat} position={[0, 0.44, 0]} scale={[1.7, 0.09, 0.46]} castShadow={shadowsEnabled} receiveShadow />
@@ -932,9 +930,7 @@ function TripathiMansion({
           <mesh geometry={sph10} material={goldOrbMat} position={[0, 5.35, 0]} scale={[0.38, 0.38, 0.38]} />
           <mesh geometry={cyl6} material={poleMat} position={[0, 6.2, 0]} scale={[0.045, 2.0, 0.045]} />
           <mesh userData={{animated:true}} ref={idx === 0 ? flagRef1 : flagRef2} geometry={box} material={flagMat} position={[0.45, 6.85, 0]} scale={[0.9, 0.52, 0.04]} />
-          {lightsOn && (
-            <pointLight position={[0, 4.6, 1.0]} color="#ffc266" intensity={18} distance={14} decay={2} />
-          )}
+          <pointLight position={[0, 4.6, 1.0]} color="#ffc266" intensity={lightsOn?18:0} distance={14} decay={2} />
         </group>
       ))}
 

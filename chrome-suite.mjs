@@ -14,11 +14,11 @@ export async function suite(remote=false){
       await delay(duration);
     }
   };
-  const sample=async(walk=false)=>{
+  const sample=async(walk=false,key='KeyW')=>{
     const gaps=[];
     await new Promise(requestAnimationFrame);
     const start=performance.now();
-    const movement=walk?press('KeyW',1200):null;
+    const movement=walk?press(key,1200):null;
     let last=start;
     do{
       await new Promise(requestAnimationFrame);
@@ -65,6 +65,8 @@ export async function suite(remote=false){
         await press('KeyM');await press('F2');
       }
       if(place==='Mohalla Door'){
+        await report('Chowk House street walk '+await sample(true,'KeyD'));
+        button(place).click();await delay(1500);
         await press('F2');await press('KeyE');
         await wait(()=>/Chowk House|Indigo House|Living room|Mohalla House/.test(read()),'house entry');
         await report('Entered house');await delay(750);
@@ -82,8 +84,10 @@ export async function suite(remote=false){
           await report('Checked '+id);
         }
         button('Home QA exit').click();await delay(600);await press('F2');
+        const exitStart=performance.now();
         await press('KeyE');await delay(1200);await press('F2');
         await wait(()=>button('Forest Trail')&&!read().includes('Exit Chowk House'),'house exit');
+        await report('Return after sleep including 1.2s test delay: '+Math.round(performance.now()-exitStart)+' ms');
       }
     }
     await wait(()=>button('Respawn at Jan Seva Hospital'),'animal death');

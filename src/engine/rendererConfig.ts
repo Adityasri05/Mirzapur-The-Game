@@ -1,6 +1,42 @@
 import * as THREE from 'three';
 import type { GraphicsQuality, TimeOfDay } from '../types/game';
 
+// Three normally unrolls the full lighting calculation for each point light.
+// For non-shadowing lamps use a uniform loop so inactive lights cost no BRDF
+// evaluation and switching them on does not require compiling more programs.
+// Leave the native path intact for point shadows and unknown Three versions.
+const lighting=THREE.ShaderChunk.lights_fragment_begin;
+const start=lighting.indexOf('for ( int i = 0; i < NUM_POINT_LIGHTS; i ++ )');
+const pre=lighting.lastIndexOf('#pragma unroll_loop_start',start);
+const post=lighting.indexOf('#pragma unroll_loop_end',start);
+if(start>0&&pre>=0&&post>start&&!lighting.includes('MIRZAPUR_LAMPS')){
+  const end=post+'#pragma unroll_loop_end'.length;
+  const loop=lighting.slice(start,post);
+  const direct=loop.match(/RE_Direct\([^;]+;/)?.[0];
+  if(direct&&loop.includes('pointLight = pointLights[ i ];')){
+    THREE.ShaderChunk.lights_fragment_begin=lighting.slice(0,pre)+`
+      // MIRZAPUR_LAMPS
+      #if NUM_POINT_LIGHT_SHADOWS == 0
+        // Fast path for daylight with no active lamps.
+        bool anyPointLight=false;
+        #pragma unroll_loop_start
+        for ( int i = 0; i < NUM_POINT_LIGHTS; i ++ ) {
+          anyPointLight=anyPointLight||any(notEqual(pointLights[ i ].color,vec3(0.0)));
+        }
+        #pragma unroll_loop_end
+        if(anyPointLight)for(int lamp=0;lamp<NUM_POINT_LIGHTS;++lamp){
+          pointLight=pointLights[lamp];
+          if(all(equal(pointLight.color,vec3(0.0))))continue;
+          getPointLightInfo(pointLight,geometryPosition,directLight);
+          if(directLight.visible){ ${direct} }
+        }
+      #else
+        ${lighting.slice(pre,end)}
+      #endif
+    `+lighting.slice(end);
+  }
+}
+
 /**
  * Engine-internal graphics tiers. Mapped cleanly from the existing Save v2
  * GraphicsQuality setting ('auto' | 'performance' | 'high') so Save v2 stays untouched.

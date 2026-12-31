@@ -1,3 +1,4 @@
+import {streetSource,StreetBatches} from '../engine/streetBatches';
 import * as THREE from 'three';
 import {RESIDENTIAL_SPECS,SHOP_SPECS} from '../data/worldLayout';
 import type {Vec3} from '../types/game';
@@ -49,14 +50,15 @@ export function obscured(eye:Vec3,{min,max}:THREE.Box3){
   return false;
 }
 
+type TileItem={mesh:THREE.Mesh;box:THREE.Box3;source?:ReturnType<typeof streetSource>;shown?:boolean};
 const tiles=new WeakMap<THREE.Group,{
-  items:{mesh:THREE.Mesh;box:THREE.Box3}[];
+  items:TileItem[];
   previous:THREE.Plane[];
   eye:THREE.Vector3;
   shadows:boolean;
 }>();
 export function indexTile(group:THREE.Group){
-  const list:{mesh:THREE.Mesh;box:THREE.Box3}[]=[];
+  const list:TileItem[]=[];
   const shown=group.visible;
   group.visible=true;
   group.traverseVisible(mesh=>{
@@ -70,6 +72,10 @@ export function indexTile(group:THREE.Group){
       if(g.boundingBox)list.push({mesh,box:g.boundingBox.clone().applyMatrix4(mesh.matrixWorld).expandByScalar(.25)});
     }
   });
+  for(const item of list){
+    item.source=streetSource(item.mesh);
+    if(item.source)item.mesh.visible=false;
+  }
   group.visible=shown;
   tiles.set(group,{items:list,previous:[],eye:new THREE.Vector3(),shadows:false});
   return ()=>{
@@ -77,16 +83,22 @@ export function indexTile(group:THREE.Group){
     tiles.delete(group);
   };
 }
-export function cullTile(group:THREE.Group,eye:Vec3,view:THREE.Frustum,shadows:boolean){
+export function cullTile(group:THREE.Group,eye:Vec3,view:THREE.Frustum,shadows:boolean,batches:StreetBatches){
   const tile=tiles.get(group);
   if(!tile)return;
   if(tile.previous.length&&tile.shadows===shadows&&tile.eye.equals(eye as THREE.Vector3)&&
-    tile.previous.every((plane,i)=>plane.equals(view.planes[i])))return;
+    tile.previous.every((plane,i)=>plane.equals(view.planes[i]))){
+    for(const item of tile.items)if(item.shown&&item.source)batches.submit(item.source);
+    return;
+  }
   if(!tile.previous.length)tile.previous=view.planes.map(p=>p.clone());
   else tile.previous.forEach((plane,i)=>plane.copy(view.planes[i]));
   tile.eye.set(eye.x,eye.y,eye.z);
   tile.shadows=shadows;
-  for(const {mesh,box} of tile.items){
-    mesh.visible=(shadows&&mesh.castShadow)||(view.intersectsBox(box)&&!obscured(eye,box));
+  for(const item of tile.items){
+    const {mesh,box,source}=item;
+    item.shown=(shadows&&mesh.castShadow)||(view.intersectsBox(box)&&!obscured(eye,box));
+    if(!source)mesh.visible=item.shown;
+    else if(item.shown)batches.submit(source);
   }
 }

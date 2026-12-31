@@ -1,9 +1,9 @@
-import {Texture,Vector3} from 'three';
+import {Texture,Vector3,MeshPhysicalMaterial} from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import {vehicleTemplate} from './src/engine/vehicleTemplate';
+import {beaconLens,vehicleTemplate} from './src/engine/vehicleTemplate';
 import type {Object3D,Mesh} from 'three';
 function stats(root:Object3D){
   let draws=0,tris=0;
@@ -47,6 +47,24 @@ async function check(){
   const {scene}=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
     .register(()=>({name:'KHR_texture_basisu',loadTexture:()=>Promise.resolve(new Texture())})).parseAsync(Uint8Array.from(bytes).buffer,'');
   const template=vehicleTemplate(scene);
+  let beacon=false;
+  template.traverseVisible(n=>{
+    if(!(n as Mesh).isMesh)return;
+    const material=(n as Mesh).material;
+    for(const m of Array.isArray(material)?material:[material]){
+      if(!(m instanceof MeshPhysicalMaterial)||!m.transmission||/glass|screen/i.test(m.name))continue;
+      assert.equal(m.name,'beacon');
+      assert.equal(m.thickness,0);
+      const lens=beaconLens(m);
+      assert.equal(lens.transmission,0);
+      assert.equal(lens.opacity,1-m.transmission);
+      assert(lens.color.equals(m.color)&&lens.emissive.equals(m.emissive));
+      assert.equal(lens.roughness,m.roughness);
+      assert.equal(lens,beaconLens(m));
+      beacon=true;
+    }
+  });
+  if(model==='jeep')assert(beacon);
   const before=stats(scene),after=stats(template);
   compare(scene,template);
   assert.equal(before.tris,after.tris);

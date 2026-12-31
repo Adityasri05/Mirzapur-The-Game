@@ -97,7 +97,8 @@ export function LightingRig({
   const shadowSize = effectiveTier.shadowMapSize;
   const shadowSpan = effectiveTier.shadowSpan;
   const shadowRadius = effectiveTier.shadowRadius;
-  const activeLampBudget = !lampOn ? 0 : effectiveTier.maxPooledLampLights;
+  // Keep the shader light count constant across changes in weather and time.
+  const activeLampBudget = effectiveTier.maxPooledLampLights;
 
   // Bind shadow camera target once so directional shadows track the player across all 8 districts
   useEffect(() => {
@@ -266,7 +267,9 @@ export function LightingRig({
     }
 
     // Update pooled streetlamp point lights to only illuminate the closest lamps near player
-    if (activeLampBudget > 0) {
+    if(!lampOn){
+      for(const light of lampLightRefs.current)if(light)light.intensity=0;
+    }else if (activeLampBudget > 0) {
       const bestIdx = bestIdxRef.current;
       const bestDist = bestDistRef.current;
       for (let k = 0; k < activeLampBudget; k++) {

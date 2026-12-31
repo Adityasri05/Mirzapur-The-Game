@@ -52,3 +52,21 @@ export function vehicleTemplate(source: THREE.Object3D) {
   templates.set(source,root);
   return root;
 }
+
+// This thin emissive lens has no thickness or refraction offset. Composite
+// it over the existing colour buffer rather than rendering the entire world
+// again into Three's transmission target when the first jeep enters view.
+const lenses=new WeakMap<THREE.MeshPhysicalMaterial,THREE.MeshPhysicalMaterial>();
+export function beaconLens(source:THREE.MeshPhysicalMaterial){
+  let lens=lenses.get(source);
+  if(!lens){
+    lens=source.clone();
+    lens.transparent=true;
+    lens.opacity=1-source.transmission;
+    lens.transmission=0;
+    lens.depthWrite=false;
+    lens.emissiveIntensity=source.emissiveIntensity/Math.max(.01,lens.opacity);
+    lenses.set(source,lens);
+  }
+  return lens;
+}
