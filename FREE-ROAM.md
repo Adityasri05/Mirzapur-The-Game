@@ -34,3 +34,9 @@ One 1280×720 headless Chrome run on game revision 4e0e4d9 gave these results.
 | Mohalla Door | 5 | 875 | 1534 | 2 |
 
 To investigate the longest stall, follow the same route and record a Chrome Performance trace at Mohalla Door before entering the house (x −24, z 16.2, yaw 180°). Compare repeated runs on the same hardware with unchanged graphics and traffic. The short sample alone cannot identify a CPU or GPU cause.
+
+### Chowk House
+
+From the tea stall head west to the first Old Quarters house at x −24, z 16.2. Use E at the Chowk House sign. Walk up to the stove to cook and then to the dining table to eat. Use E by the bed to sleep eight hours or under the shower to bathe. At the living-room desk, study beside the book or start the reflex game at the monitor. Press E again when it turns green. Meals, study and PC points are session-only. Shops along the lanes are exterior scenery.
+
+Run `node_modules/.bin/tsx.cmd check-house.ts` to test home actions and recovery of vehicles parked on the Chowk road.

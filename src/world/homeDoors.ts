@@ -19,8 +19,8 @@ export function homeDoors(cx:number,cz:number){
     for(const h of RESIDENTIAL_SPECS){
       if(Math.floor(h.x/120)!==cx||Math.floor(h.z/120)!==cz)continue;
       const pos={x:h.x,y:0,z:h.z-h.depth/2-1.6};
-      doors.push({id:'home_'+h.id,interiorId:h.seed%2?'indigo_home':'courtyard_home',
-        districtId:block.districtId,label:'Enter house',doorPos:pos,exitPos:pos,exitYaw:0,doorYaw:Math.PI});
+      doors.push({id:'home_'+h.id,interiorId:h.id==='house_sw1'?'player_home':h.seed%2?'indigo_home':'courtyard_home',
+        districtId:block.districtId,label:h.id==='house_sw1'?'Enter your home':'Enter house',doorPos:pos,exitPos:pos,exitYaw:0,doorYaw:Math.PI});
     }
     cache.set(key,doors);
   }

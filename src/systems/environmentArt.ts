@@ -612,6 +612,7 @@ export function getSignsForDistrict(districtId: DistrictId): HindiSignSpec[] {
 }
 
 export function pickSignForStructure(districtId: DistrictId, seedKey: string): HindiSignSpec {
+  if(seedKey==='house_sw1')return {...getSignsForDistrict(districtId)[0],id:seedKey,hindi:'अपना घर',subline:'CHOWK HOUSE',detail:'24 • Old Quarters',bg:'#17494b',ink:'#fff5d8',style:'board'};
   const list = getSignsForDistrict(districtId);
   return list[hashStringSeed(seedKey) % list.length];
 }

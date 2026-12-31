@@ -1,6 +1,6 @@
 import type { BuildingCollider, DistrictId, Vec3 } from '../types/game';
 
-export type InteriorId = 'courtyard_home'|'indigo_home'
+export type InteriorId = 'player_home'|'courtyard_home'|'indigo_home'
   | 'tripathi_haveli'
   | 'police_station'
   | 'highway_garage'
@@ -146,8 +146,26 @@ function home(mirror:boolean):InteriorDefinition{
       [-4.5,0,3,.18],[0,0,2.6,.18],[4.5,0,3,.18]].map(([x,z,w,d],i)=>({id:'wall'+i,x,z,w,d,h:3.65,color})),
     props,npcs:[]};
 }
+function playerHome():InteriorDefinition {
+  const def=home(false);
+  def.id='player_home';
+  def.name='Chowk House';
+  def.subtitle='Your home • Old Quarters';
+  def.rooms[2].maxX=3.6;
+  def.rooms[2].lightPos.x=1.8;
+  def.rooms.push({id:'bath',label:'Bathroom',minX:3.6,maxX:6,minZ:-5,maxZ:0,
+    floorColor:'#81a8aa',lightColor:'#e0faff',lightPos:{x:4.8,y:3,z:-2.5},lightIntensity:5});
+  def.walls.push({id:'tile',x:3.6,z:-3.43,w:.14,h:3.65,d:3.14,color:'#9fc9cd'},
+    {id:'jamb',x:3.6,z:-.18,w:.14,h:3.65,d:.36,color:'#9fc9cd'});
+  def.props=def.props.filter(p=>!(p.kind==='cabinet'&&p.x>0||p.kind==='counter'||p.kind==='table'&&p.x<0));
+  def.props.push(
+    {id:'hob',kind:'counter',x:1.88,z:-4.37,w:2.98,h:.9,d:.98,color:'#293437',accent:'#97613e',solid:true},
+    {id:'study',kind:'desk',x:-4.22,z:.66,w:2.96,h:.81,d:.86,color:'#785137',solid:true},
+    {id:'vanity',kind:'counter',x:5.55,z:-1.15,w:.62,h:.8,d:1.17,color:'#e3f3fa',solid:true});
+  return def;
+}
 export const INTERIORS: Record<InteriorId, InteriorDefinition> = {
-  courtyard_home:home(false),indigo_home:home(true),
+  player_home:playerHome(),courtyard_home:home(false),indigo_home:home(true),
   tripathi_haveli: {
     id: 'tripathi_haveli',
     name: 'Tripathi Niwas',

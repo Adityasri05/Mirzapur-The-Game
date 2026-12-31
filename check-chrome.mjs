@@ -64,9 +64,9 @@ async function suite(){
       await report(place+' '+metrics);
       if(place==='Mohalla Door'){
         await press('F2');await press('KeyE');
-        await wait(()=>/Indigo House|Living room|Mohalla House/.test(read()),'house entry');
+        await wait(()=>/Chowk House|Indigo House|Living room|Mohalla House/.test(read()),'house entry');
         await report('Entered house');await delay(750);await press('KeyE');await delay(1200);await press('F2');
-        await wait(()=>button('Forest Trail')&&!read().includes('Exit Mohalla House'),'house exit');
+        await wait(()=>button('Forest Trail')&&!read().includes('Exit Chowk House'),'house exit');
       }
     }
     await wait(()=>button('Respawn at Jan Seva Hospital'),'animal death');

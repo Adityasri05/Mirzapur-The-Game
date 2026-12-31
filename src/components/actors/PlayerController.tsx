@@ -1,3 +1,4 @@
+import {homeTarget,useStation} from '../../systems/household';
 import {nearbyHome} from '../../world/homeDoors';
 import { immersionAt } from '../../world/roadNetwork';
 import { useEffect, useRef, useState } from 'react';
@@ -450,6 +451,7 @@ export function PlayerController({ shadowsEnabled }: PlayerControllerProps) {
               distance: exitDist,
             };
           }
+          if(activeInteriorId==='player_home')bestTarget=homeTarget(pos.x,pos.z)??bestTarget;
           // Allow talking to interior NPCs (Kaleen, Inspector Maurya, Ustad Salim, Chacha Ramu, Maqbool, Steward)
           for (const npc of interior.npcs) {
             if (!npc.dialogueId) continue;
@@ -602,7 +604,9 @@ export function PlayerController({ shadowsEnabled }: PlayerControllerProps) {
 
       if (inputManager.consumePress('KeyE')) {
         const tgt = useGameStore.getState().interactionTarget;
-        if (tgt?.type === 'exit_door') {
+        if (activeInteriorId==='player_home' && tgt?.id.startsWith('home:')) {
+          useStation(tgt.id,pos.x,pos.z);
+        } else if (tgt?.type === 'exit_door') {
           useGameStore.getState().exitInterior();
         } else if (tgt?.type === 'door') {
           const portal = INTERIOR_PORTALS.find((p) => p.id === tgt.id)??nearbyHome(pos.x,pos.z);

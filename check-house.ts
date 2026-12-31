@@ -1,0 +1,34 @@
+import assert from 'node:assert/strict';
+import {household,homeTarget,useStation} from './src/systems/household';
+import {useGameStore} from './src/store/useGameStore';
+import {nearbyHome} from './src/world/homeDoors';
+import {createInitialFleetMap} from './src/data/vehicles';
+import {getInteriorColliders} from './src/data/interiors';
+assert.equal(nearbyHome(-24,16.2)?.interiorId,'player_home');
+const fleet=createInitialFleetMap({claimed:{category:'truck',pos:{x:-5,y:0,z:0},yaw:0,health:90,fuel:66}});
+assert(Math.abs(fleet.claimed.z)>6);
+assert.equal(fleet.claimed.fuel,66);
+useGameStore.setState({activeInteriorId:'player_home',health:40,pushToast:()=>{}});
+function action(id:string,x:number,z:number){
+  assert(!getInteriorColliders('player_home').some(b=>Math.abs(b.x-x)<b.width/2+.39&&Math.abs(b.z-z)<b.depth/2+.39),id);
+  assert.equal(homeTarget(x,z)?.id,'home:'+id);
+  useStation('home:'+id,x,z);
+}
+action('eat',1.88,2.94);
+assert.equal(useGameStore.getState().health,40);
+action('cook',1.87,-3.16);
+assert(household.getState().meal);
+action('eat',1.88,2.94);
+assert.equal(useGameStore.getState().health,65);
+action('bath',4.78,-3.46);
+assert(household.getState().showerUntil>performance.now());
+action('study',-2.99,1.65);
+assert(household.getState().studied);
+action('play',-4.81,1.68);
+assert(household.getState().round>0);
+household.setState({round:performance.now()-100});
+action('play',-4.81,1.68);
+assert.equal(household.getState().score,1);
+action('sleep',-2.04,-3.1);
+assert.equal(useGameStore.getState().health,100);
+console.log('Chowk House activities and road recovery passed');

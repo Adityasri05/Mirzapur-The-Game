@@ -266,6 +266,12 @@ export class TrafficSimulationEngine {
 
     const district = getDistrictAt(x, z);
     let chosen = pickDistrictVehicle(district, seed);
+    // Freight lanes start in the yards but run straight through the bazaar.
+    // Select local traffic upstream so no moving model pops out at the junction.
+    if (chosen.category==='truck' && (lane.roadId==='ew_main_spine'||lane.roadId==='ns_chowk_artery')) {
+      chosen=pickDistrictVehicle('main_chowk',seed);
+    }
+    if (lane.roadId==='ew_main_spine' && x>-32 && x<30) return;
     // Keep the opening view of the clock tower clear of the blue sedan pair.
     if (this.simTime < 25 && lane.roadId === 'ew_main_spine' && Math.abs(playerX)<45 &&
         Math.abs(playerZ)<35 && chosen.category === 'sedan') {

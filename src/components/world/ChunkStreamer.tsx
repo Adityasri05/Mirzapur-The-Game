@@ -1,3 +1,4 @@
+import {shopFor} from '../../world/shopfronts';
 import {behindHouse} from '../../world/occlusion';
 import {venueById} from '../../world/venues';
 import {CharacterMesh} from '../actors/CharacterMesh';
@@ -200,7 +201,7 @@ function DistrictStructureMesh({
     !isFar &&
     s.kind !== 'warehouse' &&
     s.kind !== 'police' &&
-    (s.kind === 'dhaba' || roll(2) < profile.drapedAwningChance);
+    (s.kind === 'shop' || s.kind === 'dhaba' || roll(2) < profile.drapedAwningChance);
   const showAcUnit =
     isDetail &&
     s.height >= 4.2 &&
@@ -223,8 +224,13 @@ function DistrictStructureMesh({
   const showHindiSign =
     isDetail &&
     s.kind !== 'pump' &&
-    (s.kind === 'dhaba' || s.kind === 'garage' || s.kind === 'police' || s.kind === 'warehouse' || roll(10) < 0.45);
-  const signSpec = useMemo(() => pickSignForStructure(districtId, s.id), [districtId, s.id]);
+    (s.kind === 'shop' || s.kind === 'dhaba' || s.kind === 'garage' || s.kind === 'police' || s.kind === 'warehouse' || roll(10) < 0.45);
+  const signSpec = useMemo(() => {
+    const base=pickSignForStructure(districtId,s.id);
+    if(s.kind!=='shop'||!s.id.startsWith('chk_'))return base;
+    const [hindi,subline,bg]=shopFor(s.id);
+    return {...base,id:'shop_'+subline,hindi,subline,bg,detail:'Mirzapur',ink:'#fff4cf',style:'board' as const};
+  }, [districtId,s.id,s.kind]);
 
   const variant = Math.abs(Math.round(s.x * 3 + s.z * 7)) % assets.emissiveFacadeMats.length;
   const showWindowGlow =
@@ -437,6 +443,23 @@ function DistrictStructureMesh({
                 </>
               )}
 
+              {isDetail && s.kind==='shop' && s.id.startsWith('chk_') && (
+                <group position={[0,0,s.depth*.5+.21]}>
+                  <mesh geometry={assets.boxGeo} scale={[4.6,2.15,.18]} position={[0,1.12,0]}>
+                    <meshStandardMaterial color="#25282a"/>
+                  </mesh>
+                  <mesh geometry={assets.boxGeo} material={trimMat} scale={[4.48,.73,.68]} position={[0,.42,.37]}/>
+                  {[-1,0,1].map(i=><group key={i} position={[i*1.4,.8,.39]}>
+                    <mesh geometry={assets.boxGeo} scale={[1.31,.09,.71]} material={trimMat}/>
+                    {[0,1,2,3].map(j=>{
+                      const height=.13+roll(15+j+i*4)*.44;
+                      return <mesh key={j} position={[j*.31-.46,height/2+.05,0]} geometry={assets.boxGeo} scale={[.26,height,.35]}>
+                        <meshStandardMaterial color={[signSpec.bg,'#e2b555','#91ab82','#eee2cd'][(j+i+4)%4]}/>
+                      </mesh>
+                    })}
+                  </group>)}
+                </group>
+              )}
               {/* Ground-floor rolling shutter for shops, garages & industrial godowns */}
               {isDetail && (s.kind === 'warehouse' || s.kind === 'garage') && (
                 <mesh

@@ -134,7 +134,7 @@ export const useGameStore = create<GameStore>((set, get, api) => {
         fuel: 100,
       };
       const inVehicle = Boolean(save.activeVehicleId);
-      const hydratedFleet = createInitialFleetMap(save.vehicles);
+      const hydratedFleet = createInitialFleetMap(save.vehicles,save.activeVehicleId);
       liveWorld.vehicles = hydratedFleet;
       const focusVehId = save.activeVehicleId && hydratedFleet[save.activeVehicleId]
         ? save.activeVehicleId

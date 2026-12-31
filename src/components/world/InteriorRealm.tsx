@@ -1,3 +1,4 @@
+import {household} from '../../systems/household';
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { CuboidCollider, RigidBody } from '@react-three/rapier';
@@ -12,6 +13,55 @@ import { CharacterMesh } from '../actors/CharacterMesh';
 import { useGameStore } from '../../store/useGameStore';
 import { liveWorld } from '../../systems/liveWorld';
 import { getShopSignTexture } from '../../systems/textures';
+
+function HouseFixtures(){
+  const meal=household(s=>s.meal);
+  const water=useRef<THREE.Group>(null);
+  const screen=useRef<THREE.MeshBasicMaterial>(null);
+  useFrame(()=>{
+    const {showerUntil,round,studied}=household.getState();
+    const now=performance.now();
+    if(water.current){
+      water.current.visible=now<showerUntil;
+      water.current.position.y=1.28-(now%120)/360;
+    }
+    if(screen.current)screen.current.color.set(!round?'#227399':now<round?'#bc3733':now<round+(studied?900:600)?'#35ff82':'#161d33');
+  });
+  const box=(x:number,y:number,z:number,w:number,h:number,d:number,color:string)=>
+    <mesh position={[x,y,z]}><boxGeometry args={[w,h,d]}/><meshStandardMaterial color={color}/></mesh>;
+  const pan=(x:number,y:number,z:number,r:number,h:number,color:string)=>
+    <mesh position={[x,y,z]}><cylinderGeometry args={[r,r*.87,h,24]}/><meshStandardMaterial color={color}/></mesh>;
+  return <>
+    {box(-4.83,1.09,.47,.085,.56,.1,'#272831')}
+    {box(-4.83,1.43,.48,1.19,.72,.09,'#131722')}
+    <mesh position={[-4.83,1.43,.53]}><planeGeometry args={[1.1,.63]}/><meshBasicMaterial ref={screen}/></mesh>
+    {box(-4.83,.84,.9,.81,.06,.28,'#252730')}
+    {box(-4.22,.85,.91,.13,.08,.2,'#454853')}
+    {[-1,1].map(i=><group key={i} position={[-3.37,.86,.74]} rotation={[0,0,i*.09]}>
+      {box(.19*i,0,0,.38,.065,.52,'#fff2cf')}
+      {[0,1,2,3].map(j=><mesh key={j} position={[i*.19,.034,j*.07-.14]}><boxGeometry args={[.24,.005,.009]}/><meshBasicMaterial color="#483932"/></mesh>)}
+    </group>)}
+    {box(1.4,.94,-4.33,1.38,.09,.73,'#161d23')}
+    {[1.05,1.76].map(x=><group key={x}>{pan(x,1,-4.33,.27,.06,'#515359')}{pan(x,1.14,-4.33,.24,.24,'#a0a6a4')}{pan(x,1.27,-4.33,.21,.03,x<1.4?'#df9125':'#f2e3ca')}</group>)}
+    {box(2.79,.94,-4.33,.88,.07,.63,'#a2aeb2')}
+    {box(2.79,.98,-4.33,.73,.02,.51,'#556978')}
+    {[1,2,3].map(x=><group key={x}>{box(x,2.28,-4.64,.96,.87,.47,'#905431')}{box(x+.34,2.16,-4.38,.04,.23,.06,'#e7ba63')}</group>)}
+    {meal&&<>{pan(3.33,.89,2.91,.38,.07,'#eee6da')}{pan(3.3,.96,2.91,.19,.1,'#faf4dc')}{pan(3.54,.96,2.91,.11,.12,'#dc8e28')}</>}
+    {box(4.78,1.5,-4.86,2.24,3,.06,'#95babe')}
+    {pan(4.8,1.57,-4.74,.037,1.87,'#b9bdbf')}
+    {box(4.8,2.5,-4.25,.063,.07,1,'#ccd2d4')}
+    {pan(4.8,2.44,-3.8,.26,.08,'#808f96')}
+    <group ref={water} visible={false}>
+      {Array.from({length:17},(_,i)=><mesh key={i} position={[Math.sin(i*4)*.17,0,Math.cos(i*4)*.17-3.8]}>
+        <cylinderGeometry args={[.006,.016,2.27,5]}/><meshBasicMaterial transparent opacity={.6} color="#b5edff"/>
+      </mesh>)}
+    </group>
+    {pan(5.51,.9,-1.13,.31,.21,'#f7f8fc')}
+    {box(5.85,1.76,-1.13,.05,1.03,.92,'#a8cddb')}
+    {box(4.75,.025,-3.73,1.93,.04,1.94,'#dfebe9')}
+    {pan(4.22,.05,-4.38,.09,.015,'#353d41')}
+  </>;
+}
 
 function HomeDetails(){
   const fan=useRef<THREE.Group>(null);
@@ -358,6 +408,7 @@ export function InteriorRealm({ interiorId }: { interiorId: InteriorId }) {
       </group>
 
       {interiorId.endsWith('_home')&&<HomeDetails/>}
+      {interiorId==='player_home'&&<HouseFixtures/>}
       {/* Furnished props */}
       {def.props.map((p) => (
         <InteriorPropMesh key={p.id} prop={p} />

@@ -1,3 +1,4 @@
+import {shopFor} from './shopfronts';
 import { venueById } from './venues';
 import { INITIAL_FLEET_VEHICLES, VEHICLE_SPECS } from '../data/vehicles';
 import type {
@@ -295,7 +296,10 @@ export function buildChunkData(cx: number, cz: number): WorldChunkData {
     let attempts = 0;
     const rowBonus = frontages.length && (palette.kind === "house" || palette.kind === "shop") ? 6 : 0;
     const targetCount = Math.max(0, palette.maxStructures + rowBonus - landmarks.length);
-    while (structures.length < landmarks.length + targetCount && attempts < 68) {
+    const urban=palette.kind==='house'||palette.kind==='shop';
+    const extra=!frontages.length?0:urban?5:palette.kind==='shed'||palette.kind==='dhaba'?3:0;
+    while (structures.length < landmarks.length + targetCount + extra && attempts < (extra?190:68)) {
+      const infill=extra>0&&(attempts>=68||structures.length>=landmarks.length+targetCount);
       attempts++;
       const w =
         palette.kind === 'warehouse'
@@ -318,7 +322,7 @@ export function buildChunkData(cx: number, cz: number): WorldChunkData {
               ? 3.8 + rand() * 1.4
               : 3.6 + rand() * 2.2;
 
-      const x = bounds.minX + 18 + rand() * (WORLD_CONFIG.chunkSize - 36);
+      const x = bounds.minX + (infill?9:18) + rand() * (WORLD_CONFIG.chunkSize - (infill?18:36));
       const lane = frontages.length ? frontages[attempts % frontages.length] : undefined;
       const facesNorth = !!lane && Math.floor(attempts / frontages.length) % 2 === 1;
       const z = lane ? lane.coord + (facesNorth ? 1 : -1) * (lane.width / 2 + d / 2 + 2.6 + rand() * 1.6)
@@ -348,7 +352,8 @@ export function buildChunkData(cx: number, cz: number): WorldChunkData {
       if (overlaps) continue;
 
       const id = `chk_${cx}_${cz}_b_${structures.length}`;
-      const label =
+      const kind=infill?(structures.length%3===0?'house':'shop'):palette.kind;
+      const label = kind==='shop'?shopFor(id)[1]:kind==='house'?'Residence':
         palette.kind === 'warehouse'
           ? 'Godown'
           : palette.kind === 'dhaba'
@@ -370,7 +375,7 @@ export function buildChunkData(cx: number, cz: number): WorldChunkData {
         height: h,
         color: palette.walls[Math.floor(rand() * palette.walls.length)],
         trimColor: palette.trim,
-        kind: palette.kind,
+        kind,
       });
 
       colliders.push({
@@ -382,7 +387,7 @@ export function buildChunkData(cx: number, cz: number): WorldChunkData {
         depth: d,
         height: h,
         chunkKey: key,
-        kind: palette.kind === 'haveli' ? 'mansion' : palette.kind === 'garage' ? 'warehouse' : palette.kind,
+        kind: kind === 'haveli' ? 'mansion' : kind === 'garage' ? 'warehouse' : kind,
       });
     }
 
