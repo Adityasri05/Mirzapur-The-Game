@@ -11,7 +11,7 @@ export function batchScenery(root: THREE.Group, cellSize = 30) {
   const fixedWorld: THREE.Object3D[] = [];
   const packed: THREE.BufferGeometry[] = [];
   const owned: THREE.MeshStandardMaterial[] = [];
-  const hidden: THREE.Mesh[] = [];
+  const hidden: THREE.Object3D[] = [];
   const position = new THREE.Vector3();
   // Camera culling may have hidden the entire tile at a detail transition.
   // Respect intentionally hidden descendants while preparing the next view.
@@ -98,11 +98,30 @@ export function batchScenery(root: THREE.Group, cellSize = 30) {
     root.add(batch);
     batches.push(batch);
   }
+  // The renderer still visits the ancestors of every hidden source mesh.
+  // Prune only static branches whose entire contents moved into batches.
+  function prune(group:THREE.Object3D){
+    for(const child of group.children){
+      if(!child.visible || !child.children.length || child.userData.animated)continue;
+      prune(child);
+      if(child instanceof THREE.Group && child.children.every(c=>!c.visible && hiddenSet.has(c))){
+        child.visible=false;
+        hiddenSet.add(child);
+        hidden.push(child);
+      }
+    }
+  }
+  const hiddenSet=new Set(hidden);
+  prune(root);
   // All descendants are rigid and already in world space. Avoid walking
   // thousands of hidden originals in each camera, shadow and reflection pass.
   for (const batch of batches) batch.updateMatrixWorld(true);
   const update = root.updateMatrixWorld;
-  if (root.name.startsWith('chunk_vis_')) root.updateMatrixWorld = () => {};
+  const moving=fixedWorld.flatMap(parent=>parent.children.filter(c=>c.userData.animated));
+  // Leave independent live rigs alone. Only rigid chunk roots may skip propagation.
+  if (root.name.startsWith('chunk_vis_')) root.updateMatrixWorld = () => {
+    for(const object of moving)object.updateMatrixWorld(true);
+  };
   return () => {
     root.updateMatrixWorld = update;
     for (const batch of batches) {

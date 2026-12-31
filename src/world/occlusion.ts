@@ -1,4 +1,5 @@
-import {RESIDENTIAL_SPECS} from '../data/worldLayout';
+import * as THREE from 'three';
+import {RESIDENTIAL_SPECS,SHOP_SPECS} from '../data/worldLayout';
 import type {Vec3} from '../types/game';
 
 // Test the projection of an entire padded block against a solid house wall.
@@ -19,4 +20,73 @@ export function behindHouse(eye:Vec3,x:number,z:number,half:number){
        Math.abs(eye.x+dx*far-house.x)+half*far<margin)return true;
   }
   return false;
+}
+
+
+// Use only the opaque rear volume of the recessed market shops. Test both
+// depth extremes of a world box against a single wall to avoid hiding corners.
+const walls=[...RESIDENTIAL_SPECS,...SHOP_SPECS.map(s=>({...s,depth:s.depth-2}))];
+const nearby:typeof walls=[];
+export function selectWalls(eye:Vec3){
+  nearby.length=0;
+  for(const wall of walls)if(Math.abs(wall.z-eye.z)<40&&Math.abs(wall.x-eye.x)<36)nearby.push(wall);
+}
+export function obscured(eye:Vec3,{min,max}:THREE.Box3){
+  const side=min.z>eye.z?1:max.z<eye.z?-1:0;
+  if(!side)return false;
+  const front=side===1?min.z-eye.z:eye.z-max.z;
+  const back=side===1?max.z-eye.z:eye.z-min.z;
+  for(const w of nearby){
+    const depth=(w.z-eye.z)*side-w.depth/2+.15;
+    if(depth<=.2||depth>=front)continue;
+    const a=depth/front,b=depth/back;
+    const left=w.x-w.width/2+.12-eye.x,right=w.x+w.width/2-.12-eye.x;
+    const x0=min.x-eye.x,x1=max.x-eye.x;
+    if(Math.min(x0*a,x0*b)<left||Math.max(x1*a,x1*b)>right)continue;
+    const y0=min.y-eye.y,y1=max.y-eye.y;
+    if(eye.y+Math.min(y0*a,y0*b)>.08&&eye.y+Math.max(y1*a,y1*b)<w.height-.15)return true;
+  }
+  return false;
+}
+
+const tiles=new WeakMap<THREE.Group,{
+  items:{mesh:THREE.Mesh;box:THREE.Box3}[];
+  previous:THREE.Plane[];
+  eye:THREE.Vector3;
+  shadows:boolean;
+}>();
+export function indexTile(group:THREE.Group){
+  const list:{mesh:THREE.Mesh;box:THREE.Box3}[]=[];
+  const shown=group.visible;
+  group.visible=true;
+  group.traverseVisible(mesh=>{
+    if(!(mesh instanceof THREE.Mesh)||mesh.children.length||mesh.userData.animated||mesh instanceof THREE.SkinnedMesh)return;
+    if(mesh instanceof THREE.InstancedMesh){
+      mesh.computeBoundingBox();
+      if(mesh.boundingBox)list.push({mesh,box:mesh.boundingBox.clone().applyMatrix4(mesh.matrixWorld).expandByScalar(1)});
+    }else{
+      const g=mesh.geometry;
+      if(!g.boundingBox)g.computeBoundingBox();
+      if(g.boundingBox)list.push({mesh,box:g.boundingBox.clone().applyMatrix4(mesh.matrixWorld).expandByScalar(.25)});
+    }
+  });
+  group.visible=shown;
+  tiles.set(group,{items:list,previous:[],eye:new THREE.Vector3(),shadows:false});
+  return ()=>{
+    for(const item of list)item.mesh.visible=true;
+    tiles.delete(group);
+  };
+}
+export function cullTile(group:THREE.Group,eye:Vec3,view:THREE.Frustum,shadows:boolean){
+  const tile=tiles.get(group);
+  if(!tile)return;
+  if(tile.previous.length&&tile.shadows===shadows&&tile.eye.equals(eye as THREE.Vector3)&&
+    tile.previous.every((plane,i)=>plane.equals(view.planes[i])))return;
+  if(!tile.previous.length)tile.previous=view.planes.map(p=>p.clone());
+  else tile.previous.forEach((plane,i)=>plane.copy(view.planes[i]));
+  tile.eye.set(eye.x,eye.y,eye.z);
+  tile.shadows=shadows;
+  for(const {mesh,box} of tile.items){
+    mesh.visible=(shadows&&mesh.castShadow)||(view.intersectsBox(box)&&!obscured(eye,box));
+  }
 }

@@ -1,3 +1,4 @@
+import {obscured} from '../../world/occlusion';
 import { memo,useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { CapsuleCollider, RigidBody, type RapierRigidBody } from '@react-three/rapier';
@@ -141,6 +142,7 @@ export function NpcSystem({ shadowsEnabled }: { shadowsEnabled: boolean }) {
       animStateRefs.current[OPEN_WORLD_NPCS[i].id] = { current: { mode: 'idle', lod: 'static' } };
     }
   }
+  const bodyBox=useRef(new THREE.Box3());
   const visibleRef = useRef<Record<string, boolean>>({});
   const zoneStateRef = useRef<Record<string, boolean>>({});
   const weaponStateRef = useRef<Record<string, string>>({});
@@ -269,7 +271,9 @@ export function NpcSystem({ shadowsEnabled }: { shadowsEnabled: boolean }) {
 
       const grp = groupRefs.current[rec.def.id];
       if (grp) {
-        grp.visible = rec.visible;
+        bodyBox.current.min.set(rec.x-1.6,rec.y-.4,rec.z-1.6);
+        bodyBox.current.max.set(rec.x+1.6,rec.y+2.8,rec.z+1.6);
+        grp.visible = rec.visible && (shadowsEnabled||!obscured(camera.position,bodyBox.current));
         if (rec.visible) {
           grp.rotation.y = rec.yaw;
           grp.position.set(0, 0, 0);

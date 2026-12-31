@@ -2,7 +2,7 @@ import {useGameStore} from '../store/useGameStore';
 import {create} from 'zustand';
 
 export const household=create(()=>({meal:false,showerUntil:0,round:0,score:0,studied:false}));
-const stations=[
+export const stations=[
   ['cook','Cook dal and rice',1.87,-3.16],
   ['eat','Eat at the table',1.88,2.94],
   ['sleep','Sleep • 8 hours',-2.04,-3.1],

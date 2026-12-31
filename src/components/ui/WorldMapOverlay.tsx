@@ -1,3 +1,4 @@
+import {drawPlaces} from './placePins';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Compass,
@@ -435,7 +436,7 @@ export function WorldMapOverlay() {
           ctx.stroke();
         }
         for (const act of OPEN_WORLD_ACTIVITIES) {
-          if (!unlockedActivities.includes(act.id)) continue;
+          if (act.id.startsWith('venue_') || !unlockedActivities.includes(act.id)) continue;
           const p = toScreen(act.pos.x, act.pos.z);
           ctx.fillStyle = act.color;
           ctx.strokeStyle = '#12100e';
@@ -490,6 +491,7 @@ export function WorldMapOverlay() {
         }
       }
 
+      drawPlaces(ctx,toScreen,scale,false,layers.activities);
       // Player-placed custom local waypoint marker + dashed route line
       if (liveWorld.customWaypoint) {
         const playerPt = toScreen(liveWorld.playerPos.x, liveWorld.playerPos.z);

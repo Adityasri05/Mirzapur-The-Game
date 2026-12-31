@@ -46,3 +46,14 @@ assert(rider.riderFall&&rider.posCoord===before);
 advance(2);
 assert(!rider.riderFall&&rider.driver===person);
 console.log('Rider knockdown, stop and remount passed');
+
+import {selectWalls,obscured} from './src/world/occlusion';
+import {Box3,Vector3} from 'three';
+const porchEye=new Vector3(-24,2,11);
+const blocked=new Box3(new Vector3(-26,0,32),new Vector3(-22,4,36));
+selectWalls(porchEye);
+assert(obscured(porchEye,blocked));
+assert(!obscured(porchEye,new Box3(new Vector3(-26,0,15),new Vector3(-22,4,20))));
+assert(!obscured(porchEye,new Box3(new Vector3(-26,0,32),new Vector3(-22,40,36))));
+assert(!obscured(porchEye,new Box3(new Vector3(-44,0,32),new Vector3(-22,4,36))));
+console.log('Porch wall culls only fully obscured bounds');

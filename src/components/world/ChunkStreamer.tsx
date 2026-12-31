@@ -1,5 +1,5 @@
 import {shopFor} from '../../world/shopfronts';
-import {behindHouse} from '../../world/occlusion';
+import {behindHouse,indexTile,selectWalls,cullTile} from '../../world/occlusion';
 import {venueById} from '../../world/venues';
 import {CharacterMesh} from '../actors/CharacterMesh';
 import {Venue} from './Venue';
@@ -815,7 +815,7 @@ const StreamedChunkNode = memo(function StreamedChunkNode({
     return total;
   }, [data.junctions, isFar]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (isFar || crosswalkCount === 0 || !crosswalkRef.current) return;
     const dummy = new THREE.Object3D();
     const offsets = [-3.2, -1.6, 0, 1.6, 3.2];
@@ -852,7 +852,7 @@ const StreamedChunkNode = memo(function StreamedChunkNode({
     crosswalkRef.current.computeBoundingSphere();
   }, [data.junctions, isFar, crosswalkCount]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (isFar || data.trees.length === 0) return;
     const dummy = new THREE.Object3D();
     const color = new THREE.Color();
@@ -882,7 +882,10 @@ const StreamedChunkNode = memo(function StreamedChunkNode({
 
   const scenery = useRef<THREE.Group>(null);
   useLayoutEffect(() => {
-    if (scenery.current) return batchScenery(scenery.current, isDetail ? 48 : WORLD_CONFIG.chunkSize);
+    if(!scenery.current)return;
+    const undo=batchScenery(scenery.current,isDetail?48:WORLD_CONFIG.chunkSize);
+    const clear=indexTile(scenery.current);
+    return ()=>{clear();undo()};
   }, [data, lod, lightsOn, shadowsEnabled, assets]);
 
 
@@ -1466,21 +1469,24 @@ export function ChunkStreamer({ shadowsEnabled }: { shadowsEnabled: boolean }) {
     camera.updateMatrixWorld();
     _projScreenMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     _frustum.setFromProjectionMatrix(_projScreenMatrix);
+    selectWalls(camera.position);
     const half = WORLD_CONFIG.chunkSize * 0.5 + 14;
     for (let i = 0; i < entries.length; i++) {
       const e = entries[i];
-      if (e.data.isCoreChunk) continue;
+
       const vis = chunkVisualRefs.current[e.data.key];
       if (!vis) continue;
-      if (e.lod === 'detail') {
+      if (e.lod === 'detail' && shadowsEnabled) {
         vis.visible = true;
+        cullTile(vis,camera.position,_frustum,true);
         continue;
       }
       _minV.set(e.data.centerX - half, -4, e.data.centerZ - half);
       _maxV.set(e.data.centerX + half, 42, e.data.centerZ + half);
       _chunkBox.set(_minV, _maxV);
       vis.visible = _frustum.intersectsBox(_chunkBox) &&
-        !behindHouse(camera.position,e.data.centerX,e.data.centerZ,half);
+        (e.lod==='detail'||!behindHouse(camera.position,e.data.centerX,e.data.centerZ,half));
+      if(vis.visible)cullTile(vis,camera.position,_frustum,shadowsEnabled);
     }
 
     const updateVisuals=()=>{

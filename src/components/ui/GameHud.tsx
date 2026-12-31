@@ -1,3 +1,4 @@
+import {drawPlaces} from './placePins';
 import { useEffect, useRef } from 'react';
 import {
   BookOpen,
@@ -14,7 +15,7 @@ import {
 } from 'lucide-react';
 import { useGameStore } from '../../store/useGameStore';
 import { MISSIONS } from '../../data/missions';
-import { BUILDING_COLLIDERS, LANDMARK_LOCATIONS } from '../../data/worldLayout';
+import { BUILDING_COLLIDERS } from '../../data/worldLayout';
 import { INTERIORS } from '../../data/interiors';
 import { ROAD_LINES, WATER_BODIES } from '../../world/roadNetwork';
 import { NPC_ROSTER } from '../../data/characters';
@@ -209,14 +210,7 @@ function RadarMinimap() {
 
       ctx.restore(); // end rotated world geometry layer
 
-      // Upright landmark initials subtly inside map
-      ctx.fillStyle = 'rgba(242,232,213,0.7)';
-      ctx.font = 'bold 8px "JetBrains Mono", monospace';
-      ctx.textAlign = 'center';
-      const haveliPt = toRotatedScreen(LANDMARK_LOCATIONS.haveliCenter.x, LANDMARK_LOCATIONS.haveliCenter.z);
-      ctx.fillText('H', haveliPt.x, haveliPt.y + 3);
-      const thanaPt = toRotatedScreen(LANDMARK_LOCATIONS.policeStation.x, LANDMARK_LOCATIONS.policeStation.z);
-      ctx.fillText('T', thanaPt.x, thanaPt.y + 3);
+      drawPlaces(ctx,toRotatedScreen,scale,true);
 
       // Custom player-placed local waypoint diamond (clamped to radar edge if off-range)
       if (liveWorld.customWaypoint) {

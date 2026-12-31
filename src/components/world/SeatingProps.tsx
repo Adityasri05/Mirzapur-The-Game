@@ -1,4 +1,5 @@
-import { useMemo, useRef, useState } from 'react';
+import {batchScenery} from '../../engine/batchScenery';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { CuboidCollider, RigidBody } from '@react-three/rapier';
 import * as THREE from 'three';
@@ -225,6 +226,10 @@ export function SeatingProps({ shadowsEnabled = true }: { shadowsEnabled?: boole
     seatRegistry.getExteriorFurnitureInRange(liveWorld.playerPos.x, liveWorld.playerPos.z, 105),
   );
   const accRef = useRef(0);
+  const seats=useRef<THREE.Group>(null);
+  useLayoutEffect(()=>{
+    if(seats.current)return batchScenery(seats.current,24);
+  },[visibleList,shadowsEnabled]);
   const lastKeyRef = useRef('');
 
   useFrame((_, rawDelta) => {
@@ -246,6 +251,10 @@ export function SeatingProps({ shadowsEnabled = true }: { shadowsEnabled?: boole
 
   return (
     <group name="mirzapur_seating_furniture">
+      <group ref={seats}>
+        {visibleList.filter(f=>f.kind!=='stool').map(f=>
+          <SeatFurnitureMesh key={f.id} def={f} shadowsEnabled={shadowsEnabled}/>)}
+      </group>
       {visibleList.map((f) => {
         const [hw, hh, hd] = seatColliderHalfExtents(f.kind, f.seatHeight);
         return (
@@ -259,7 +268,7 @@ export function SeatingProps({ shadowsEnabled = true }: { shadowsEnabled?: boole
             >
               <CuboidCollider args={[hw, hh, hd]} position={[0, hh, 0]} />
             </RigidBody>
-            <SeatFurnitureMesh def={f} shadowsEnabled={shadowsEnabled} />
+            {f.kind==='stool'&&<SeatFurnitureMesh def={f} shadowsEnabled={shadowsEnabled} />}
           </group>
         );
       })}

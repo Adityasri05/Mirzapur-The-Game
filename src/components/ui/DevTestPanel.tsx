@@ -1,3 +1,4 @@
+import {stations} from '../../systems/household';
 import { useEffect, useState } from 'react';
 import { Bug, Car, Clock, MapPin, RotateCcw, Shield, Users, X, Zap } from 'lucide-react';
 import { useGameStore } from '../../store/useGameStore';
@@ -242,6 +243,7 @@ export function DevTestPanel() {
   const setGameClock = useGameStore((s) => s.setGameClock);
   const advanceGameClock = useGameStore((s) => s.advanceGameClock);
   const updateSettings = useGameStore((s) => s.updateSettings);
+  const insideHome=useGameStore(s=>s.activeInteriorId==='player_home');
   const teleportPlayer = useGameStore((s) => s.teleportPlayer);
   const restartMission = useGameStore((s) => s.restartMission);
 
@@ -1128,6 +1130,8 @@ export function DevTestPanel() {
           SAFE TELEPORT
         </div>
         <div className="grid grid-cols-2 gap-1.5">
+          {insideHome&&[...stations,['exit','Exit',0,3] as const].map(([id,,x,z])=>
+            <button key={id} onClick={()=>{liveWorld.pendingPlayerTeleport={pos:{x,y:0,z},yaw:0}}}>Home QA {id}</button>)}
           {DEV_TELEPORT_SPOTS.map((spot) => (
             <button
               key={spot.id}

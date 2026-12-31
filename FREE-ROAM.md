@@ -40,3 +40,9 @@ To investigate the longest stall, follow the same route and record a Chrome Perf
 From the tea stall head west to the first Old Quarters house at x −24, z 16.2. Use E at the Chowk House sign. Walk up to the stove to cook and then to the dining table to eat. Use E by the bed to sleep eight hours or under the shower to bathe. At the living-room desk, study beside the book or start the reflex game at the monitor. Press E again when it turns green. Meals, study and PC points are session-only. Shops along the lanes are exterior scenery.
 
 Run `node_modules/.bin/tsx.cmd check-house.ts` to test home actions and recovery of vehicles parked on the Chowk road.
+
+### Chrome route and Unreal layout
+
+Run `node check-chrome.mjs` for local production assets or `node check-route.mjs` for the Vercel deployment. The latter needs network access. Both use a fresh Chrome profile and the same test routine. It opens the map and checks the gold house marker, samples Chowk House outdoors and indoors, and uses F2 station positioning plus normal E interactions for the six activities. The browser PC check exercises an early press. The separate check-house test also exercises a successful press. Frame samples exclude most of the loading and travel transitions.
+
+See [UE5 layout preview](unreal/README.md) for the optional development export. Changes in the Unreal preview do not alter the deployed game.

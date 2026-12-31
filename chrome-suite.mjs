@@ -1,0 +1,92 @@
+export async function suite(remote=false){
+  const report=msg=>remote?console.log(msg):fetch('/report',{method:'POST',body:String(msg).slice(0,240)});
+  addEventListener('error',e=>report('ERROR '+e.message));
+  addEventListener('unhandledrejection',e=>report('ERROR '+e.reason));
+  const button=label=>[...document.querySelectorAll('button')].find(b=>b.textContent.trim().startsWith(label)&&!b.disabled);
+  const delay=ms=>new Promise(r=>setTimeout(r,ms));
+  const wait=async(fn,label)=>{
+    for(let i=0;i<160;i++){if(fn())return;await delay(180)}
+    throw Error(label+' timed out: '+document.body.innerText.slice(0,140));
+  };
+  const press=async(code,duration=150)=>{
+    for(const kind of ['keydown','keyup']){
+      window.dispatchEvent(new KeyboardEvent(kind,{code,key:code.replace('Key',''),bubbles:true}));
+      await delay(duration);
+    }
+  };
+  const sample=async(walk=false)=>{
+    const gaps=[];
+    await new Promise(requestAnimationFrame);
+    const start=performance.now();
+    const movement=walk?press('KeyW',1200):null;
+    let last=start;
+    do{
+      await new Promise(requestAnimationFrame);
+      const now=performance.now();
+      gaps.push(now-last);last=now;
+    }while(last-start<4000);
+    await movement;
+    gaps.sort((a,b)=>a-b);
+    const p95=gaps[Math.ceil(.95*gaps.length)-1];
+    return [
+      Math.round(1000*gaps.length/(last-start))+' fps',
+      gaps.length+' frames',
+      'P95 '+Math.round(p95)+' ms',
+      'max '+Math.round(gaps.at(-1))+' ms',
+      gaps.filter(ms=>ms>1000/30).length+' over 30 fps budget',
+      gaps.filter(ms=>ms>=250).length+' stalls >=250 ms',
+    ].join(', ');
+  };
+  const read=()=>document.body.innerText.replace(/\s+/g,' ');
+  try{
+    await wait(()=>button('New Game'),'title');
+    await report('Title ready');
+    await press('Enter');await delay(800);await press('Enter');await delay(1500);await press('F2');
+    await wait(()=>button('Tea Stall Spawn'),'start');
+    for(const place of ['Tea Stall Spawn','Ganga Ghat','Public School','Mohalla Door','Forest Trail']){
+      button(place).click();await delay(3400);
+      const walk=place==='Tea Stall Spawn'||place==='Ganga Ghat';
+      if(place!=='Forest Trail')await report(place+(walk?' walk + stop ':' idle ')+await sample(walk));
+      const metrics=read().match(/Draws \/ Tris.{0,65}/)?.[0];
+      await report(place+' '+metrics);
+      if(place==='Tea Stall Spawn'){
+        await press('F2');await press('KeyM');
+        await wait(()=>button('Jobs & Spots'),'world map');
+        await delay(800);
+        const map=document.querySelector('canvas.touch-none');
+        if(!map)throw Error('Missing map canvas');
+        const pixels=map.getContext('2d').getImageData(0,0,map.width,map.height).data;
+        let home=0;
+        for(let i=0;i<pixels.length;i+=4)if(pixels[i]===255&&pixels[i+1]===206&&pixels[i+2]===106)home++;
+        if(home<8)throw Error('Missing gold home pin');
+        await report('World map and home pin checked');
+        await press('KeyM');await press('F2');
+      }
+      if(place==='Mohalla Door'){
+        await press('F2');await press('KeyE');
+        await wait(()=>/Chowk House|Indigo House|Living room|Mohalla House/.test(read()),'house entry');
+        await report('Entered house');await delay(750);
+        await report('Interior '+await sample());
+        await press('F2');
+        await wait(()=>button('Home QA cook'),'home controls');
+        for(const [id,result] of [['cook','Dal and rice served'],['eat','Dinner finished'],['bath','Freshened up'],['study','Studied for one hour'],['play','Press E again'],['sleep','Eight hours of rest']]){
+          button('Home QA '+id).click();await delay(600);
+          await press('KeyE');
+          await wait(()=>read().includes(result),id);
+          if(id==='play'){
+            await press('KeyE');
+            await wait(()=>read().includes('Score'),'PC result');
+          }
+          await report('Checked '+id);
+        }
+        button('Home QA exit').click();await delay(600);await press('F2');
+        await press('KeyE');await delay(1200);await press('F2');
+        await wait(()=>button('Forest Trail')&&!read().includes('Exit Chowk House'),'house exit');
+      }
+    }
+    await wait(()=>button('Respawn at Jan Seva Hospital'),'animal death');
+    button('Respawn at Jan Seva Hospital').click();await delay(2000);
+    await wait(()=>!button('Respawn at Jan Seva Hospital')&&read().includes('Jan Seva Hospital'),'respawn');
+    await report('PASS');
+  }catch(e){await report('FAIL '+e.message)}
+}

@@ -1,3 +1,4 @@
+import {obscured} from '../../world/occlusion';
 import {CharacterMesh} from './CharacterMesh';
 import { memo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
@@ -90,6 +91,7 @@ const TrafficSlot=memo(function TrafficSlot({idx,meta,rbRefs,slotRefs,rigRefs}:{
         </RigidBody>
   );
 });
+const vehicleBox=new THREE.Box3();
 const SIGNAL_JUNCTIONS = ROAD_JUNCTIONS.filter((j) => j.hasSignal);
 
 const poleMat = new THREE.MeshStandardMaterial({ color: '#2b2d30', metalness: 0.7, roughness: 0.45 });
@@ -136,7 +138,7 @@ export function TrafficSystem({ timeOfDay }: { timeOfDay: TimeOfDay }) {
   const currentSlots = useRef(metas);
 
 
-  useFrame(({ clock }, rawDelta) => {
+  useFrame(({ clock,camera }, rawDelta) => {
     const dt = Math.min(rawDelta, 0.05);
     if (phase === 'playing' || phase === 'dialogue' || phase === 'briefing') {
       trafficEngine.step(dt, liveWorld.playerPos.x, liveWorld.playerPos.z);
@@ -171,7 +173,12 @@ export function TrafficSystem({ timeOfDay }: { timeOfDay: TimeOfDay }) {
 
       if (grp) {
         const inRange = a.active && dist < 88;
-        grp.visible = inRange;
+        // Keep simulation and contacts live behind buildings. Include the
+        // entire vehicle, its rider and the interpolated physics position.
+        const pad=a.category==='truck'?7:4.5;
+        vehicleBox.min.set(a.x-pad,-.6,a.z-pad);
+        vehicleBox.max.set(a.x+pad,4.8,a.z+pad);
+        grp.visible = inRange && !obscured(camera.position,vehicleBox);
         if (inRange) {
           let dyaw = a.yaw - prevYawsRef.current[i];
           while (dyaw > Math.PI) dyaw -= Math.PI * 2;
