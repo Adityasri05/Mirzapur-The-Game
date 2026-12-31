@@ -27,17 +27,28 @@ async function suite(){
       await delay(duration);
     }
   };
-  const sample=async()=>{
+  const sample=async(walk=false)=>{
     const gaps=[];
+    await new Promise(requestAnimationFrame);
     const start=performance.now();
+    const movement=walk?press('KeyW',1200):null;
     let last=start;
     do{
       await new Promise(requestAnimationFrame);
       const now=performance.now();
       gaps.push(now-last);last=now;
-    }while(last-start<2600);
+    }while(last-start<4000);
+    await movement;
     gaps.sort((a,b)=>a-b);
-    return Math.round(1000*gaps.length/(last-start))+' fps, P95 '+Math.round(gaps[Math.floor(.95*gaps.length)])+' ms, max '+Math.round(gaps.at(-1))+' ms';
+    const p95=gaps[Math.ceil(.95*gaps.length)-1];
+    return [
+      Math.round(1000*gaps.length/(last-start))+' fps',
+      gaps.length+' frames',
+      'P95 '+Math.round(p95)+' ms',
+      'max '+Math.round(gaps.at(-1))+' ms',
+      gaps.filter(ms=>ms>1000/30).length+' over 30 fps budget',
+      gaps.filter(ms=>ms>=250).length+' stalls >=250 ms',
+    ].join(', ');
   };
   const read=()=>document.body.innerText.replace(/\s+/g,' ');
   try{
@@ -47,9 +58,10 @@ async function suite(){
     await wait(()=>button('Tea Stall Spawn'),'start');
     for(const place of ['Tea Stall Spawn','Ganga Ghat','Public School','Mohalla Door','Forest Trail']){
       button(place).click();await delay(3400);
-      if(place==='Tea Stall Spawn'||place==='Ganga Ghat')await press('KeyW',1200);
+      const walk=place==='Tea Stall Spawn'||place==='Ganga Ghat';
+      if(place!=='Forest Trail')await report(place+(walk?' walk + stop ':' idle ')+await sample(walk));
       const metrics=read().match(/FPS \/ Frame.{0,110}/)?.[0];
-      await report(place+' '+metrics+' | '+(place==='Forest Trail'?'':await sample()));
+      await report(place+' '+metrics);
       if(place==='Mohalla Door'){
         await press('F2');await press('KeyE');
         await wait(()=>/Indigo House|Living room|Mohalla House/.test(read()),'house entry');

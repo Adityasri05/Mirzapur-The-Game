@@ -19,3 +19,18 @@ Use the project Node environment. Install dependencies with npm ci and run npm r
     node check-chrome.mjs
 
 The last command serves dist on a temporary loopback port and runs an isolated Chrome profile. Set CHROME_PATH if Chrome is outside its standard Windows location. It tests travel, movement, home entry and exit, animal death and hospital recovery. Its short frame samples depend on hardware, OS load and caching. They exclude most fast-travel loading time. For manual checks use **?dev=1** and **F2** to access Tea Stall Spawn, Ganga Ghat, Public School, Mohalla Door and Forest Trail.
+
+### Frame pacing baseline
+
+Run `node check-chrome.mjs` against the production build. Each sample begins after a 3.4 second travel delay and lasts at least four seconds. The first two routes hold W for 1.2 seconds during sampling. The next two stay still. PASS covers gameplay checks only. Review frames over 33.3 ms and stalls of 250 ms or longer separately.
+
+One 1280×720 headless Chrome run on game revision 4e0e4d9 gave these results.
+
+| Route | FPS | P95 ms | Worst ms | Stalls |
+| --- | ---: | ---: | ---: | ---: |
+| Tea Stall Spawn | 28 | 49 | 69 | 0 |
+| Ganga Ghat | 55 | 25 | 43 | 0 |
+| Public School | 23 | 62 | 155 | 0 |
+| Mohalla Door | 5 | 875 | 1534 | 2 |
+
+To investigate the longest stall, follow the same route and record a Chrome Performance trace at Mohalla Door before entering the house (x −24, z 16.2, yaw 180°). Compare repeated runs on the same hardware with unchanged graphics and traffic. The short sample alone cannot identify a CPU or GPU cause.
