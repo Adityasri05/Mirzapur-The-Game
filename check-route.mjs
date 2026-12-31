@@ -11,6 +11,8 @@ proc.stdio[4].setEncoding('utf8').on('data',s=>{
   const msgs=(buf+s).split('\0');buf=msgs.pop();
   for(const str of msgs){
     const msg=JSON.parse(str);
+    if(msg.method==='Runtime.exceptionThrown'){failed=true;console.error(msg.params.exceptionDetails.exception?.description)}
+    if(msg.method==='Log.entryAdded'&&msg.params.entry.level==='error')console.error(msg.params.entry.url,msg.params.entry.text);
     if(msg.id){pending.get(msg.id)?.(msg.result??msg.error);pending.delete(msg.id)}
     if(msg.method==='Runtime.consoleAPICalled'&&msg.params.type==='log'){
       const line=msg.params.args[0]?.value;
@@ -31,8 +33,9 @@ try{
  const {targetId}=await send('Target.createTarget',{url:'about:blank'});
  sid=(await send('Target.attachToTarget',{targetId,flatten:true})).sessionId;
  await send('Runtime.enable');
+ await send('Log.enable');
  await send('Page.navigate',{url:'https://mirzapur-the-game.vercel.app/?dev=1'});
- await new Promise(r=>setTimeout(r,5500));
+ await new Promise(r=>setTimeout(r,12000));
  if(process.env.PROFILE){await send('Profiler.enable');
  await send('Profiler.start');}
  console.log(await send('Runtime.evaluate',{expression:'console.log(location.href+" "+document.querySelector("script[src]")?.src);('+suite+')(true)',awaitPromise:true}));

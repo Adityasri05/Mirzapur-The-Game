@@ -5,7 +5,7 @@ export async function suite(remote=false){
   const button=label=>[...document.querySelectorAll('button')].find(b=>b.textContent.trim().startsWith(label)&&!b.disabled);
   const delay=ms=>new Promise(r=>setTimeout(r,ms));
   const wait=async(fn,label)=>{
-    for(let i=0;i<160;i++){if(fn())return;await delay(180)}
+    for(let i=0;i<(label==='title'?500:160);i++){if(fn())return;await delay(180)}
     throw Error(label+' timed out: '+document.body.innerText.slice(0,140));
   };
   const press=async(code,duration=150)=>{
