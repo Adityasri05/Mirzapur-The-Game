@@ -74,3 +74,38 @@ assert(!cube.getAttribute('surfaceFinish'));
 release();
 assert(finishes.children.length===2&&finishes.children.every(child=>child.visible));
 console.log('Per-instance roughness, metalness and geometry isolation passed');
+
+import {StreetBatches,streetSource} from './src/engine/streetBatches';
+const street=new StreetBatches();
+const releases=[];
+for(const x of [0,120]){
+  const block=new THREE.Group();
+  for(const i of [0,1]){
+    const panel=new THREE.Mesh(cube,new THREE.MeshStandardMaterial({
+      color:i?'#168882':'#b22053',roughness:i?.8:.2,metalness:x?.45:.12,
+    }));
+    panel.position.x=x+i;
+    block.add(panel);
+  }
+  releases.push(batchScenery(block));
+  const source=block.children.find(m=>m instanceof THREE.InstancedMesh) as THREE.InstancedMesh;
+  street.submit(streetSource(source)!);
+}
+street.flush();
+assert.equal(street.children.length,1);
+const joined=street.children[0] as THREE.InstancedMesh;
+assert.equal(joined.count,4);
+const joinedFinish=joined.geometry.getAttribute('surfaceFinish');
+for(let i=0;i<4;i++){
+  const color=new THREE.Color(), matrix=new THREE.Matrix4();
+  joined.getColorAt(i,color);
+  joined.getMatrixAt(i,matrix);
+  assert.equal(color.getHex(),i%2?0x168882:0xb22053);
+  assert(Math.abs(joinedFinish.getX(i)-(i%2?.8:.2))<1e-5);
+  assert(Math.abs(joinedFinish.getY(i)-(i<2?.12:.45))<1e-5);
+  assert.equal(matrix.elements[12],i<2?i:i+118);
+}
+for(const dispose of releases)dispose();
+street.dispose();
+assert(!cube.getAttribute('surfaceFinish'));
+console.log('Cross-chunk colors, surface finish and placement passed');

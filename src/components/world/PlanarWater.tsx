@@ -17,7 +17,7 @@ import { useGameStore } from '../../store/useGameStore';
  * animated PBR Fresnel sky reflection on low-end GPUs, software WebGL, or 'performance' preset.
  */
 export function PlanarWater() {
-  const { gl } = useThree();
+  const { gl, scene } = useThree();
   const [restoreTick, setRestoreTick] = useState(0);
   const graphicsQuality = useGameStore((s) => s.settings.graphicsQuality);
   const renderSettings = useRenderSettings();
@@ -124,16 +124,18 @@ export function PlanarWater() {
     const holder = holderRef.current;
     if (reflectorObj && holder) {
       holder.add(reflectorObj);
+      scene.userData.hasRiverReflection=true;
     }
     return () => {
       if (reflectorObj && holder) {
+        delete scene.userData.hasRiverReflection;
         holder.remove(reflectorObj);
         reflectorObj.geometry.dispose();
         reflectorObj.dispose();
       }
       surfaceMat.dispose();
     };
-  }, [reflectorObj, surfaceMat]);
+  }, [reflectorObj, surfaceMat, scene]);
 
   useFrame(({camera}, rawDelta) => {
     if(useGameStore.getState().activeInteriorId)return;

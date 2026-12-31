@@ -1,16 +1,21 @@
+import {paintedCells} from './batchScenery';
 import * as THREE from 'three';
 
-type Source={key:string;matrices:Float32Array;mesh:THREE.Mesh};
+type Source={
+  key:string;matrices:Float32Array;mesh:THREE.Mesh;
+  paint?:{base:THREE.BufferGeometry;colors:Float32Array;finish?:Float32Array};
+};
 type Pool={draw:THREE.InstancedMesh;items:Source[];used:number;count:number;dirty:boolean;idle:number};
 
 // Chunk transforms are frozen at mount. Retain the exact per-object matrices,
 // including rotations, rather than rebuilding them on the render thread.
 export function streetSource(mesh:THREE.Mesh):Source|undefined{
   const mat=mesh.material;
-  if(Array.isArray(mat)||mat.transparent||mat.onBeforeCompile!==THREE.Material.prototype.onBeforeCompile||
+  const cell=paintedCells.get(mesh);
+  if(Array.isArray(mat)||mat.transparent||(!cell&&mat.onBeforeCompile!==THREE.Material.prototype.onBeforeCompile)||
      mesh.morphTargetInfluences||mesh.matrixWorld.determinant()<=0)return;
   const inst=mesh instanceof THREE.InstancedMesh?mesh:null;
-  if(inst&&(inst.instanceColor||inst.morphTexture||inst.count===0))return;
+  if(inst&&((inst.instanceColor&&!cell)||inst.morphTexture||inst.count===0))return;
   const matrices=new Float32Array(16*(inst?.count??1));
   if(inst){
     const m=new THREE.Matrix4();
@@ -19,6 +24,12 @@ export function streetSource(mesh:THREE.Mesh):Source|undefined{
       m.premultiply(inst.matrixWorld).toArray(matrices,i*16);
     }
   }else mesh.matrixWorld.toArray(matrices);
+  if(cell&&inst?.instanceColor){
+    return {mesh,matrices,key:cell.key+'/'+mesh.layers.mask,paint:{
+      base:cell.geometry,colors:inst.instanceColor.array as Float32Array,
+      finish:inst.geometry.getAttribute('surfaceFinish')?.array as Float32Array|undefined,
+    }};
+  }
   return {mesh,matrices,key:[mesh.geometry.id,mat.id,mesh.renderOrder,+mesh.castShadow,+mesh.receiveShadow,mesh.layers.mask].join('/')};
 }
 
@@ -26,8 +37,29 @@ export function streetSource(mesh:THREE.Mesh):Source|undefined{
 // decided per source by the frustum and wall tests, before adding instances.
 export class StreetBatches extends THREE.Group{
   private pools=new Map<string,Pool>();
-  private allocate(mesh:THREE.Mesh,n:number){
-    const draw=new THREE.InstancedMesh(mesh.geometry,mesh.material,Math.max(8,THREE.MathUtils.ceilPowerOfTwo(n)));
+  private release(draw:THREE.InstancedMesh){
+    this.remove(draw);
+    draw.dispose();
+    if(draw.userData.ownedFinish){
+      draw.geometry.dispose();
+      (draw.material as THREE.Material).dispose();
+    }
+  }
+  private allocate({mesh,paint}:Source,n:number){
+    const size=Math.max(8,THREE.MathUtils.ceilPowerOfTwo(n));
+    const geometry=paint?paint.base.clone():mesh.geometry;
+    let material=mesh.material;
+    if(paint){
+      material=(mesh.material as THREE.Material).clone();
+      material.onBeforeCompile=(mesh.material as THREE.Material).onBeforeCompile;
+      if(paint.finish)geometry.setAttribute('surfaceFinish',
+        new THREE.InstancedBufferAttribute(new Float32Array(size*2),2).setUsage(THREE.DynamicDrawUsage));
+    }
+    const draw=new THREE.InstancedMesh(geometry,material,size);
+    if(paint){
+      draw.userData.ownedFinish=true;
+      draw.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(size*3),3).setUsage(THREE.DynamicDrawUsage);
+    }
     draw.castShadow=mesh.castShadow;
     draw.receiveShadow=mesh.receiveShadow;
     draw.layers.mask=mesh.layers.mask;
@@ -37,10 +69,10 @@ export class StreetBatches extends THREE.Group{
     return draw;
   }
   submit(source:Source){
-    const {key,mesh,matrices}=source;
+    const {key,matrices}=source;
     let pool=this.pools.get(key);
     if(!pool){
-      pool={draw:this.allocate(mesh,matrices.length/16),items:[],used:0,count:0,dirty:true,idle:0};
+      pool={draw:this.allocate(source,matrices.length/16),items:[],used:0,count:0,dirty:true,idle:0};
       this.pools.set(key,pool);
     }
     if(pool.items[pool.used]!==source){
@@ -56,25 +88,31 @@ export class StreetBatches extends THREE.Group{
         p.draw.visible=false;
         p.items.length=0;
         if(++p.idle>120){
-          this.remove(p.draw);
-          p.draw.dispose();
+          this.release(p.draw);
           this.pools.delete(key);
         }
         continue;
       }
       if(p.count>p.draw.instanceMatrix.count){
-        this.remove(p.draw);p.draw.dispose();
-        p.draw=this.allocate(p.items[0].mesh,p.count);
+        this.release(p.draw);
+        p.draw=this.allocate(p.items[0],p.count);
         p.dirty=true;
       }
       p.draw.visible=true;
       if(p.dirty||p.items.length!==p.used){
         p.items.length=p.used;
+        const finish=p.draw.geometry.getAttribute('surfaceFinish');
         let offset=0;
         for(const s of p.items){
           p.draw.instanceMatrix.array.set(s.matrices,offset);
+          if(s.paint){
+            p.draw.instanceColor!.array.set(s.paint.colors,offset/16*3);
+            if(s.paint.finish)finish.array.set(s.paint.finish,offset/16*2);
+          }
           offset+=s.matrices.length;
         }
+        if(p.draw.instanceColor)p.draw.instanceColor.needsUpdate=true;
+        if(finish)finish.needsUpdate=true;
         p.draw.count=p.count;
         // A previously visible group can move entirely behind the camera.
         // Refit only when membership changes, including shadow-only casters.
@@ -85,7 +123,7 @@ export class StreetBatches extends THREE.Group{
     }
   }
   dispose(){
-    for(const p of this.pools.values())p.draw.dispose();
+    for(const p of this.pools.values())this.release(p.draw);
     this.clear();
     this.pools.clear();
   }

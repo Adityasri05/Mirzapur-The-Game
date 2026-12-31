@@ -1,3 +1,5 @@
+import {registerVehicle} from '../../engine/fleetDraws';
+import {useThree} from '@react-three/fiber';
 import { beaconLens, vehicleTemplate } from '../../engine/vehicleTemplate';
 import { forwardRef, memo, useEffect, useImperativeHandle, useMemo, useRef, type Ref } from 'react';
 import * as THREE from 'three';
@@ -59,6 +61,7 @@ function ImportedVehicle({ asset, bikeId, category, color, variant, rigRef, ligh
   asset: GLTF;
   rigRef: Ref<VehicleRigHandle>;
 }) {
+  const world=useThree(state=>state.scene);
   const layout = VEHICLE_MODELS[category];
   const spec = VEHICLE_SPECS[category];
   const liveMotion = useRef({ speed: 0, steer: 0 });
@@ -152,6 +155,8 @@ function ImportedVehicle({ asset, bikeId, category, color, variant, rigRef, ligh
     for (const lamp of rig.lamps) lamp.emissiveIntensity = lightsOn ? 1.65 : 0;
     for (const lamp of rig.brakeLamps) lamp.emissiveIntensity = lightsOn ? 0.75 : 0;
   }, [rig, lightsOn, driver, shadowsEnabled]);
+
+  useEffect(()=>registerVehicle(world,rig.scene,new Set(rig.replacements.values())),[world,rig,shadowsEnabled]);
 
   useImperativeHandle(rigRef, () => ({
     setState(speed, spin, steer, braking, headlightsOn, sirenPhase = 0, _accel = 0, _lean = 0, doorOpen = 0) {

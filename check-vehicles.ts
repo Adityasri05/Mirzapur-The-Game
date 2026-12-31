@@ -74,3 +74,56 @@ async function check(){
  }
 }
 check();
+
+import {registerVehicle} from './src/engine/fleetDraws';
+import {Group,Scene,PerspectiveCamera,Mesh as TestMesh,BoxGeometry,MeshStandardMaterial,InstancedMesh,Matrix4} from 'three';
+import type {WebGLRenderer} from 'three';
+function fleetCheck(mirror:boolean){
+  const scene=new Scene(),owner=new Group(),camera=new PerspectiveCamera(70,1,.1,90);
+  const initial=scene.onBeforeRender;
+  owner.name='traffic_simulation_system';
+  scene.add(owner);
+  const metal=new MeshStandardMaterial(), glass=new MeshStandardMaterial({transparent:true});
+  const geo=new BoxGeometry();
+  const rigs=[-2,2].map(x=>{
+    const rig=new Group();
+    rig.position.set(x,0,-10);
+    rig.scale.x=mirror?-1:1;
+    owner.add(rig);
+    const wheel=new TestMesh(geo,metal),windowPane=new TestMesh(geo,glass);
+    rig.add(wheel,windowPane);
+    wheel.position.x=.72;
+    const release=registerVehicle(scene,rig,new Set())!;
+    return {rig,wheel,windowPane,release};
+  });
+  function frame(){
+    scene.updateMatrixWorld(true);
+    scene.onBeforeRender({} as WebGLRenderer,scene,camera,geo,metal,null as never);
+  }
+  frame();
+  const draw=scene.children.find(c=>c instanceof InstancedMesh) as InstancedMesh;
+  assert.equal(draw.count,2);
+  rigs[0].wheel.rotation.z=.92;
+  rigs[0].rig.position.z=-16;
+  frame();
+  for(const [index,{wheel,windowPane}] of rigs.entries()){
+    assert(!wheel.visible&&windowPane.visible);
+    const matrix=new Matrix4();
+    draw.getMatrixAt(index,matrix);
+    assert(matrix.determinant()>0);
+    matrix.premultiply(draw.matrixWorld);
+    matrix.elements.forEach((v,i)=>assert(Math.abs(v-wheel.matrixWorld.elements[i])<1e-5));
+  }
+  rigs[0].rig.position.x=200;rigs[0].wheel.castShadow=true;
+  frame();assert.equal(draw.count,1);assert(rigs[0].wheel.visible);
+  rigs[0].rig.visible=false;
+  frame();assert.equal(draw.count,1);
+  rigs[0].release();frame();
+  assert(rigs[1].wheel.visible&&!draw.visible);
+  rigs[1].release();
+  assert.equal(scene.children.length,1);
+  assert.equal(scene.onBeforeRender,initial);
+  geo.dispose();metal.dispose();glass.dispose();
+}
+fleetCheck(true);fleetCheck(false);
+console.log('Vehicle wheel, mirror, visibility, glass and cleanup checks passed');

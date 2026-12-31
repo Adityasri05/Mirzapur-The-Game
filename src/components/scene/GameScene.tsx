@@ -1,4 +1,4 @@
-import {primeChowk} from '../../engine/modelAssets';
+import {primeChowk,useGameModel} from '../../engine/modelAssets';
 import { OuterWorld } from '../world/OuterWorld';
 import { Component, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
@@ -266,6 +266,24 @@ function CanvasResizeGuard() {
     };
   }, [gl, camera, size.width, size.height]);
 
+  return null;
+}
+
+// Prepare the two wheel variants while the opening scene is loading.
+// Waiting for the first visible jeep otherwise stalls the render thread twice.
+function FleetWarmup(){
+  const jeep=useGameModel('jeep');
+  const prepared=useRef<unknown>(null);
+  useFrame(({gl,scene,camera})=>{
+    if(!jeep||prepared.current===jeep||!scene.environment||!scene.getObjectByName('vehicle_fleet_system'))return;
+    prepared.current=jeep;
+    const variants=new THREE.Group();
+    jeep.scene.traverse(node=>{
+      if(variants.children.length||!(node instanceof THREE.Mesh)||node.material.name!=='tyre')return;
+      variants.add(new THREE.Mesh(node.geometry,node.material),new THREE.InstancedMesh(node.geometry,node.material,1));
+    });
+    if(variants.children.length)gl.compile(variants,camera,scene);
+  });
   return null;
 }
 
@@ -671,6 +689,7 @@ export function GameScene({
         <GameClockDriver />
         <WeatherCycleDriver />
         <TitleCameraDirector />
+        <FleetWarmup/>
         <MissionWatcher />
 
         {!activeInteriorId && (

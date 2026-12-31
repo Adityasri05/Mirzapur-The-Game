@@ -1,5 +1,9 @@
 import * as THREE from 'three';
 
+// Keep the base geometry and finish identity for cross-tile batching.
+// The local clones can be released as soon as a streaming cell changes LOD.
+export const paintedCells=new WeakMap<THREE.Mesh,{geometry:THREE.BufferGeometry;key:string}>();
+
 // Only use on rigid scenery. Keep React's meshes mounted so changing the
 // district LOD or lighting can restore the originals and rebuild the batches.
 export function batchScenery(root: THREE.Group, cellSize = 30) {
@@ -53,7 +57,7 @@ export function batchScenery(root: THREE.Group, cellSize = 30) {
   });
   root.visible=wasVisible;
   const transform = new THREE.Matrix4();
-  for (const meshes of buckets.values()) {
+  for (const [key,meshes] of buckets) {
     if (meshes.length < 2) continue;
     const first = meshes[0];
     const colored = meshes.some(mesh => mesh.material !== first.material);
@@ -86,6 +90,14 @@ export function batchScenery(root: THREE.Group, cellSize = 30) {
       material = neutral;
     }
     const batch = new THREE.InstancedMesh(geometry, material, meshes.length);
+    if(colored){
+      const groupKey=key.split('/').slice(0,-2).join('/');
+      // Shaders without per-instance surfaceFinish still use uniform roughness.
+      const surface=first.material as THREE.MeshStandardMaterial;
+      const finish=geometry.hasAttribute('surfaceFinish')?'packed':
+        [surface.roughness,surface.metalness].join(':');
+      paintedCells.set(batch,{geometry:first.geometry,key:groupKey+'/'+finish});
+    }
     batch.castShadow = first.castShadow;
     batch.receiveShadow = first.receiveShadow;
     batch.renderOrder = first.renderOrder;
