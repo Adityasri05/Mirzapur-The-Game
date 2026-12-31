@@ -38,7 +38,7 @@ try{
  await new Promise(r=>setTimeout(r,12000));
  if(process.env.PROFILE){await send('Profiler.enable');
  await send('Profiler.start');}
- console.log(await send('Runtime.evaluate',{expression:'console.log(location.href+" "+document.querySelector("script[src]")?.src);('+suite+')(true)',awaitPromise:true}));
+ console.log(await send('Runtime.evaluate',{expression:'console.log(location.href+" "+document.querySelector("script[src]")?.src);('+suite+')(true,'+JSON.stringify(process.env.BENCH==="play"?"play":process.env.BENCH?'perf':false)+')',awaitPromise:true}));
  if(process.env.PROFILE){const {profile}=await send('Profiler.stop');
  console.log(profile.nodes.sort((a,b)=>b.hitCount-a.hitCount).slice(0,22).map(n=>[n.callFrame.functionName,n.hitCount,n.callFrame.lineNumber,n.callFrame.columnNumber]));}
 }finally{clearTimeout(timer);proc.kill();process.exitCode=passed&&!failed?0:1}

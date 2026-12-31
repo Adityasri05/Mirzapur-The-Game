@@ -109,3 +109,33 @@ for(const dispose of releases)dispose();
 street.dispose();
 assert(!cube.getAttribute('surfaceFinish'));
 console.log('Cross-chunk colors, surface finish and placement passed');
+
+import {batchTown,submitTown,setShadowView} from './src/world/occlusion';
+{
+  const root=new THREE.Group(), batches=new StreetBatches();
+  root.position.set(12,0,0);
+  for(const [x,color] of [[0,0xcc2233],[60,0x33cc22],[120,0x2233cc]]){
+    const mesh=new THREE.Mesh(cube,new THREE.MeshStandardMaterial({color}));
+    mesh.position.x=x;mesh.castShadow=true;root.add(mesh);
+  }
+  const undo=batchTown(root);
+  const view=(x:number)=>{
+    const camera=new THREE.OrthographicCamera(-4,4,4,-4,.1,40);
+    camera.position.set(x,0,10);camera.updateMatrixWorld();
+    return new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+  };
+  const eye=new THREE.Vector3(12,0,10);
+  setShadowView(view(72));submitTown(eye,view(12),true,batches);batches.flush();
+  assert.equal(batches.children.length,1);
+  const draw=batches.children[0] as THREE.InstancedMesh;
+  assert.equal(draw.count,2);
+  const c=new THREE.Color(),m=new THREE.Matrix4();
+  draw.getColorAt(1,c);draw.getMatrixAt(1,m);
+  assert.equal(c.getHex(),0x33cc22);
+  assert.equal(m.elements[12],72);
+  setShadowView(view(132));submitTown(eye,view(12),true,batches);batches.flush();
+  draw.getColorAt(1,c);assert.equal(c.getHex(),0x2233cc);
+  setShadowView();undo();batches.dispose();
+  assert(root.children.every(child=>child.visible));
+  console.log('Town transforms, singleton paint and moving shadow camera passed');
+}

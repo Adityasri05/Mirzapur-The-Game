@@ -37,6 +37,17 @@ function useCharacterRig(asset: GLTF, color: string, shadowsEnabled = false, pan
   const rig = useMemo(() => {
     const scene = clone(asset.scene);
     scene.updateMatrixWorld(true);
+    // Three walks hidden skeletons even though animation playback is paused.
+    // Skip only the renderer traversal. Explicit pose and IK updates still run.
+    const propagate=scene.updateMatrixWorld;
+    let skipped=false;
+    scene.updateMatrixWorld=function(force){
+      for(let p:THREE.Object3D|null=this;p;p=p.parent){
+        if(!p.visible){skipped=true;return}
+      }
+      propagate.call(this,skipped||force);
+      skipped=false;
+    };
     const materials: THREE.MeshStandardMaterial[] = [];
     const meshes: THREE.SkinnedMesh[] = [];
     scene.traverse((part) => {

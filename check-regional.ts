@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import assert from 'node:assert/strict';
 import {air,commuter,houses,point,service,period,dwell,visiting,radius,family} from './src/world/transit';
 import {nearbyHome} from './src/world/homeDoors';
@@ -43,3 +44,17 @@ for(const h of houses){
 }
 assert.equal(FAST_TRAVEL_POINTS.filter(p=>p.id.startsWith('rail_')).length,4);
 console.log('Rail continuity, air separation, household access and regional map anchors passed');
+
+import {selectWalls,obscured} from './src/world/occlusion';
+for(let i=0;i<4;i++){
+  const eye={...point(i,3,12),y:3};
+  selectWalls(eye);
+  const box=(x:number,y:number)=>{
+    const p=point(i,x,-450);
+    return new THREE.Box3(new THREE.Vector3(p.x-1,0,p.z-1),new THREE.Vector3(p.x+1,y,p.z+1));
+  };
+  assert(obscured(eye,box(3,10)));
+  assert(!obscured(eye,box(3,50)));
+  assert(!obscured(eye,box(104,10)));
+}
+console.log('Regional house occlusion, skyline and gaps passed');

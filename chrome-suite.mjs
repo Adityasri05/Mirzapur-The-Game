@@ -43,6 +43,16 @@ export async function suite(remote=false,regional=false){
     await report('Title ready');
     await press('Enter');await delay(800);await press('Enter');await delay(1500);await press('F2');
     await wait(()=>button('Tea Stall Spawn'),'start');
+    if(regional==='perf'||regional==='play'){
+      for(const place of ['Tea Stall Spawn','South Platform','East Airport','South Helipad','Mohalla Door']){
+        button(place).click();await delay(3600);
+        const stats=read().match(/Draws \/ Tris.{0,25}/)?.[0];
+        if(regional==='play')await press('F2');
+        await report(place+' '+await sample(true)+' '+stats);
+        if(regional==='play')await press('F2');
+      }
+      await report('PASS');return;
+    }
     if(regional){
       for(const place of ['South Helipad','East Airport','South Platform']){
         await wait(()=>button(place),place);

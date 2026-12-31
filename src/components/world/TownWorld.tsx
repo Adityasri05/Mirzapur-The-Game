@@ -1,4 +1,4 @@
-import { batchScenery } from '../../engine/batchScenery';
+import { batchTown } from '../../world/occlusion';
 import { useEffect, useMemo, useRef, useLayoutEffect } from 'react';
 import { CuboidCollider, RigidBody } from '@react-three/rapier';
 import * as THREE from 'three';
@@ -90,7 +90,7 @@ function GhantaGharMonument({
     roughness: 0.35,
   });
   const monument=useRef<THREE.Group>(null);
-  useLayoutEffect(()=>{if(monument.current)return batchScenery(monument.current,64)},[shadowsEnabled,lampOn,pavingMat]);
+  useLayoutEffect(()=>{if(monument.current)return batchTown(monument.current,64)},[shadowsEnabled,lampOn,pavingMat]);
   const handMat = getSharedStandardMaterial({ color: '#1b1d20', roughness: 0.5 });
 
   return (
@@ -385,7 +385,7 @@ export function TownWorld({ shadowsEnabled, timeOfDay }: TownWorldProps) {
 
   const street = useRef<THREE.Group>(null);
   useLayoutEffect(() => {
-    if (street.current) return batchScenery(street.current, 48);
+    if (street.current) return batchTown(street.current, 48);
   }, [mats]);
 
   return (

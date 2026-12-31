@@ -24,6 +24,12 @@ export function streetSource(mesh:THREE.Mesh):Source|undefined{
       m.premultiply(inst.matrixWorld).toArray(matrices,i*16);
     }
   }else mesh.matrixWorld.toArray(matrices);
+  if(cell&&!inst){
+    const color=(mat as THREE.MeshStandardMaterial).color;
+    return {mesh,matrices,key:cell.key+'/'+mesh.layers.mask,paint:{
+      base:cell.geometry,colors:new Float32Array([color.r,color.g,color.b])
+    }};
+  }
   if(cell&&inst?.instanceColor){
     return {mesh,matrices,key:cell.key+'/'+mesh.layers.mask,paint:{
       base:cell.geometry,colors:inst.instanceColor.array as Float32Array,
@@ -51,6 +57,7 @@ export class StreetBatches extends THREE.Group{
     let material=mesh.material;
     if(paint){
       material=(mesh.material as THREE.Material).clone();
+      (material as THREE.MeshStandardMaterial).color.set(0xffffff);
       material.onBeforeCompile=(mesh.material as THREE.Material).onBeforeCompile;
       if(paint.finish)geometry.setAttribute('surfaceFinish',
         new THREE.InstancedBufferAttribute(new Float32Array(size*2),2).setUsage(THREE.DynamicDrawUsage));

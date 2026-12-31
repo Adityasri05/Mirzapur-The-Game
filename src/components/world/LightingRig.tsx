@@ -1,3 +1,4 @@
+import {setShadowView} from '../../world/occlusion';
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -258,6 +259,13 @@ export function LightingRig({
       }
     }
 
+    const sun=keyRef.current;
+    if(shadowsEnabled&&sun){
+      sun.updateWorldMatrix(true,false);
+      sun.target.updateWorldMatrix(true,false);
+      sun.shadow.updateMatrices(sun);
+      setShadowView(sun.shadow.getFrustum());
+    }else setShadowView();
     sharedAtmosphereUniforms.uSunColor.value.copy(_cKeyOut);
 
     if (hemiRef.current) {

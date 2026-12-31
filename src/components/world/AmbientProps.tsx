@@ -1,4 +1,4 @@
-import {batchScenery} from '../../engine/batchScenery';
+import {batchTown} from '../../world/occlusion';
 import { isPointOnRoad } from '../../world/roadNetwork';
 import { buildChunkData } from '../../world/chunkData';
 import { worldToChunk } from '../../world/worldConfig';
@@ -176,7 +176,7 @@ const GRASS_TUFT_COUNT = 820;
 
 export function AmbientProps({ shadowsEnabled }: AmbientPropsConfig) {
   const fixtures=useRef<THREE.Group>(null);
-  useLayoutEffect(()=>{if(fixtures.current)return batchScenery(fixtures.current,64)},[shadowsEnabled]);
+  useLayoutEffect(()=>{if(fixtures.current)return batchTown(fixtures.current,64)},[shadowsEnabled]);
   const trunkRef = useRef<THREE.InstancedMesh>(null);
   const branchRef = useRef<THREE.InstancedMesh>(null);
   const foliageARef = useRef<THREE.InstancedMesh>(null);

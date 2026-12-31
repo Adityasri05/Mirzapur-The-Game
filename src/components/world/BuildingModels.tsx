@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { batchScenery } from '../../engine/batchScenery';
+import { batchTown } from '../../world/occlusion';
 import { useLayoutEffect } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -1168,7 +1168,7 @@ export function BuildingModels({ shadowsEnabled, timeOfDay }: BuildingProps) {
   const lightsOn = timeOfDay === 'dusk' || timeOfDay === 'night';
   const market = useRef<THREE.Group>(null);
   useLayoutEffect(() => {
-    if (market.current) return batchScenery(market.current);
+    if (market.current) return batchTown(market.current);
   }, [lightsOn, shadowsEnabled]);
   return (
     <group>

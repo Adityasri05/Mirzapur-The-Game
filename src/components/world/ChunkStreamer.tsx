@@ -1,6 +1,6 @@
 import {StreetBatches} from '../../engine/streetBatches';
 import {shopFor} from '../../world/shopfronts';
-import {behindHouse,indexTile,selectWalls,cullTile} from '../../world/occlusion';
+import {submitTown,behindHouse,indexTile,selectWalls,cullTile} from '../../world/occlusion';
 import {venueById} from '../../world/venues';
 import {CharacterMesh} from '../actors/CharacterMesh';
 import {Venue} from './Venue';
@@ -1492,6 +1492,7 @@ export function ChunkStreamer({ shadowsEnabled }: { shadowsEnabled: boolean }) {
       if(vis.visible)cullTile(vis,camera.position,_frustum,shadowsEnabled,streetBatches);
     }
 
+    submitTown(camera.position,_frustum,shadowsEnabled,streetBatches);
     streetBatches.flush();
     const updateVisuals=()=>{
       if(!pending.current.length)return;

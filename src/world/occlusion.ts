@@ -1,3 +1,5 @@
+import {houses,point} from './transit';
+import {batchScenery} from '../engine/batchScenery';
 import {streetSource,StreetBatches} from '../engine/streetBatches';
 import * as THREE from 'three';
 import {RESIDENTIAL_SPECS,SHOP_SPECS} from '../data/worldLayout';
@@ -28,11 +30,39 @@ export function behindHouse(eye:Vec3,x:number,z:number,half:number){
 // depth extremes of a world box against a single wall to avoid hiding corners.
 const walls=[...RESIDENTIAL_SPECS,...SHOP_SPECS.map(s=>({...s,depth:s.depth-2}))];
 const nearby:typeof walls=[];
+// Regional homes have an opaque 13 x 5 x 12 shell. Work in a
+// forward/lateral basis so every quarter-turn uses the same projection.
+const rows=Array.from({length:4},(_,i)=>houses.filter(h=>h.i===i).map(h=>point(i,h.x,h.z)));
+let row=-1;
 export function selectWalls(eye:Vec3){
+  row=-1;
+  if(eye.y<7&&Math.max(Math.abs(eye.x),Math.abs(eye.z))>1270){
+    const i=Math.round(Math.atan2(eye.x,eye.z)*2/Math.PI+4)%4;
+    const center=point(i);
+    if(Math.hypot(center.x-eye.x,center.z-eye.z)<175)row=i;
+  }
   nearby.length=0;
   for(const wall of walls)if(Math.abs(wall.z-eye.z)<40&&Math.abs(wall.x-eye.x)<36)nearby.push(wall);
 }
 export function obscured(eye:Vec3,{min,max}:THREE.Box3){
+  if(row>=0){
+    const swap=row%2===1;
+    const lateral=swap?eye.z:eye.x,origin=swap?eye.x:eye.z;
+    const lo=swap?min.x:min.z,hi=swap?max.x:max.z;
+    const direction=lo>origin?1:hi<origin?-1:0;
+    if(!direction)return false;
+    const near=direction>0?lo-origin:origin-hi;
+    const far=direction>0?hi-origin:origin-lo;
+    const depth=((swap?rows[row][0].x:rows[row][0].z)-origin)*direction-5.9;
+    if(depth<=.2||depth>=near)return false;
+    const a=depth/near,b=depth/far;
+    const dy=min.y-eye.y,ty=max.y-eye.y;
+    if(eye.y+Math.min(dy*a,dy*b)<.06||eye.y+Math.max(ty*a,ty*b)>4.94)return false;
+    const left=(swap?min.z:min.x)-lateral,right=(swap?max.z:max.x)-lateral;
+    const l=lateral+Math.min(left*a,left*b),r=lateral+Math.max(right*a,right*b);
+    if(r-l>=12.8)return false;
+    return rows[row].some(p=>l>(swap?p.z:p.x)-6.4&&r<(swap?p.z:p.x)+6.4);
+  }
   const side=min.z>eye.z?1:max.z<eye.z?-1:0;
   if(!side)return false;
   const front=side===1?min.z-eye.z:eye.z-max.z;
@@ -49,6 +79,11 @@ export function obscured(eye:Vec3,{min,max}:THREE.Box3){
   }
   return false;
 }
+
+// The directional shadow camera is much smaller than the play area.
+// Use its actual clipping planes even for batches spanning multiple districts.
+let shadowView:THREE.Frustum|undefined;
+export function setShadowView(view?:THREE.Frustum){shadowView=view}
 
 type TileItem={mesh:THREE.Mesh;box:THREE.Box3;source?:ReturnType<typeof streetSource>;shown?:boolean};
 const tiles=new WeakMap<THREE.Group,{
@@ -86,7 +121,7 @@ export function indexTile(group:THREE.Group){
 export function cullTile(group:THREE.Group,eye:Vec3,view:THREE.Frustum,shadows:boolean,batches:StreetBatches){
   const tile=tiles.get(group);
   if(!tile)return;
-  if(tile.previous.length&&tile.shadows===shadows&&tile.eye.equals(eye as THREE.Vector3)&&
+  if(!(shadows&&shadowView)&&tile.previous.length&&tile.shadows===shadows&&tile.eye.equals(eye as THREE.Vector3)&&
     tile.previous.every((plane,i)=>plane.equals(view.planes[i]))){
     for(const item of tile.items)if(item.shown&&item.source)batches.submit(item.source);
     return;
@@ -97,8 +132,22 @@ export function cullTile(group:THREE.Group,eye:Vec3,view:THREE.Frustum,shadows:b
   tile.shadows=shadows;
   for(const item of tile.items){
     const {mesh,box,source}=item;
-    item.shown=(shadows&&mesh.castShadow)||(view.intersectsBox(box)&&!obscured(eye,box));
+    item.shown=(shadows&&mesh.castShadow&&(!shadowView||shadowView.intersectsBox(box)))||(view.intersectsBox(box)&&!obscured(eye,box));
     if(!source)mesh.visible=item.shown;
     else if(item.shown)batches.submit(source);
   }
+}
+
+// Town groups remain in their local React trees for animation and lighting.
+// Submit rigid meshes through the same world-space buffer as streamed streets.
+const townRoots=new Set<THREE.Group>();
+export function batchTown(group:THREE.Group,size=30){
+  const restore=batchScenery(group,size);
+  group.updateWorldMatrix(true,true);
+  const clear=indexTile(group);
+  townRoots.add(group);
+  return ()=>{townRoots.delete(group);clear();restore()};
+}
+export function submitTown(eye:THREE.Vector3,view:THREE.Frustum,shadows:boolean,batches:StreetBatches){
+  for(const root of townRoots)cullTile(root,eye,view,shadows,batches);
 }

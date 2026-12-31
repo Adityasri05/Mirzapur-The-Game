@@ -58,7 +58,15 @@ export function batchScenery(root: THREE.Group, cellSize = 30) {
   root.visible=wasVisible;
   const transform = new THREE.Matrix4();
   for (const [key,meshes] of buckets) {
-    if (meshes.length < 2) continue;
+    // Keep singletons cheap. Pass their original paint to the cross-cell
+    // renderer so one-off colours do not force separate draws per block.
+    if (meshes.length < 2) {
+      if(key.includes('/paint:')){
+        const mesh=meshes[0],m=mesh.material as THREE.MeshStandardMaterial;
+        paintedCells.set(mesh,{geometry:mesh.geometry,key:key.split('/').slice(0,-2).join('/')+'/'+m.roughness+':'+m.metalness});
+      }
+      continue;
+    }
     const first = meshes[0];
     const colored = meshes.some(mesh => mesh.material !== first.material);
     let material = first.material;
@@ -135,6 +143,7 @@ export function batchScenery(root: THREE.Group, cellSize = 30) {
     for(const object of moving)object.updateMatrixWorld(true);
   };
   return () => {
+    for(const group of buckets.values())if(group.length===1)paintedCells.delete(group[0]);
     root.updateMatrixWorld = update;
     for (const batch of batches) {
       batch.removeFromParent();
