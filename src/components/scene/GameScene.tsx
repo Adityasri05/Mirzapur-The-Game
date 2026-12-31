@@ -1,3 +1,4 @@
+import {primeChowk} from '../../engine/modelAssets';
 import { OuterWorld } from '../world/OuterWorld';
 import { Component, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
@@ -637,6 +638,7 @@ export function GameScene({
         }}
         frameloop="always"
         onCreated={({ gl }) => {
+          primeChowk(gl);
           setClearcoatEnabled(tierConfig.clearcoatEnabled);
           applyRendererConfig(gl, tierConfig, false);
           worldBudget.resetForConfig(tierConfig, gl.getPixelRatio());

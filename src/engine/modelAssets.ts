@@ -39,18 +39,57 @@ function requestModel(renderer: WebGLRenderer, model: GameModel): Asset {
   return entry;
 }
 
+// Start decoding the opening cast while the title scene is being prepared.
+// Requests share the same renderer-bound loader as the actor components.
+export function primeChowk(renderer: WebGLRenderer) {
+  for(const model of ['crowd','walker','elder','hiker','cruiser','scooter','auto'] as const){
+    requestModel(renderer,model);
+  }
+}
+
+// A single crowd file can resolve dozens of character subscriptions at once.
+// Stagger replacement of live fallback rigs without changing simulation timing.
+const upgrades=new Set<()=>void>();
+let scheduled=false;
+function flushUpgrades(){
+  let count=0;
+  for(const apply of upgrades){
+    upgrades.delete(apply);
+    apply();
+    if(++count===3)break;
+  }
+  scheduled=upgrades.size>0;
+  if(scheduled)requestAnimationFrame(flushUpgrades);
+}
+
 export function useGameModel(model: GameModel, enabled = true): GLTF | undefined {
   const renderer = useThree((state) => state.gl);
-  const [result, setResult] = useState<{ model: GameModel; gltf: GLTF }>();
-  useEffect(() => {
-    if (!enabled) return;
-    let active = true;
-    void requestModel(renderer, model).load.then((gltf) => {
-      if (active && gltf) setResult({ model, gltf });
+  const [result,setResult]=useState<{model:GameModel;renderer:WebGLRenderer;gltf:GLTF}|undefined>(()=>{
+    const ready=enabled&&renderers.get(renderer)?.assets.get(model)?.ready;
+    return ready?{model,renderer,gltf:ready}:undefined;
+  });
+  useEffect(()=>{
+    if(!enabled||result?.model===model&&result.renderer===renderer)return;
+    const entry=requestModel(renderer,model);
+    let active=true;
+    const apply=()=>{
+      if(active&&entry.ready)setResult({model,renderer,gltf:entry.ready});
+    };
+    if(entry.ready)apply();
+    else void entry.load.then(gltf=>{
+      if(!active||!gltf)return;
+      if(model==='walker')return apply();
+      upgrades.add(apply);
+      if(!scheduled){
+        scheduled=true;
+        requestAnimationFrame(flushUpgrades);
+      }
     });
-    return () => { active = false; };
-  }, [enabled, model, renderer]);
-  if (!enabled) return undefined;
-  return renderers.get(renderer)?.assets.get(model)?.ready ??
-    (result?.model === model ? result.gltf : undefined);
+    return ()=>{active=false;upgrades.delete(apply)};
+  },[enabled,model,renderer,result]);
+  if(!enabled)return undefined;
+  // A recycled traffic slot may switch to an already cached model. Avoid
+  // constructing a temporary procedural rig for that single render.
+  if(result?.model===model&&result.renderer===renderer)return result.gltf;
+  return result?renderers.get(renderer)?.assets.get(model)?.ready:undefined;
 }

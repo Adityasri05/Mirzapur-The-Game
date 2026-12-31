@@ -50,6 +50,8 @@ export async function suite(remote=false){
       const metrics=read().match(/Draws \/ Tris.{0,65}/)?.[0];
       await report(place+' '+metrics);
       if(place==='Tea Stall Spawn'){
+        await report(read().match(/GL: .{0,115}/)?.[0]??'Renderer unavailable');
+        await report('Main Chowk settled '+await sample());
         await press('F2');await press('KeyM');
         await wait(()=>button('Jobs & Spots'),'world map');
         await delay(800);
