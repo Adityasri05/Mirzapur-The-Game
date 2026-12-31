@@ -1,3 +1,4 @@
+import {trafficEngine} from '../../systems/trafficAi';
 import { useEffect, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { CuboidCollider, RigidBody, type RapierRigidBody } from '@react-three/rapier';
@@ -221,6 +222,7 @@ function ParkedFleetLayer({
               }}
             >
               <VehicleMesh
+                bikeId={vid}
                 category={category}
                 color={color}
                 accentColor={accentColor}
@@ -557,6 +559,7 @@ function ActiveVehicleRig({
                   crimeSystem.reportCrime('vehicle_ram', pos.x, pos.z, npcSimEngine.getWitnessCandidates());
                 }
               }
+              trafficEngine.knockOffRider(tv.id,Math.abs(speed));
               speed *= -0.22;
               bounced = true;
               break;
@@ -868,6 +871,7 @@ function ActiveVehicleRig({
         <group ref={visualHolderRef}>
           <VehicleMesh
             ref={rigRef}
+            bikeId={vehicleMeta.id}
             category={spec.category}
             color={liveInit?.color ?? vehicleMeta.color}
             accentColor={liveInit?.accentColor ?? vehicleMeta.accentColor}

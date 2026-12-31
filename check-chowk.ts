@@ -32,3 +32,17 @@ liveWorld.vehicles=createInitialFleetMap();
 assert.equal(parkedVehicleAt(-24,7.46)?.id,'veh_chowk_sedan_1');
 for (const n of OPEN_WORLD_NPCS) assert(!parkedVehicleAt(n.position.x,n.position.z),n.id+' starts in a parked vehicle');
 console.log('Checked pedestrian spawns against the initial fleet');
+
+const rider=traffic.pool.find(a=>a.active&&a.driver&&(a.category==='motorcycle'||a.category==='scooter'));
+assert(rider);
+const person=rider.driver;
+traffic.knockOffRider(rider.id,1);
+assert(!rider.riderFall);
+traffic.knockOffRider(rider.id,7);
+assert.equal(rider.speed,0);
+const before=rider.posCoord;
+advance(1);
+assert(rider.riderFall&&rider.posCoord===before);
+advance(2);
+assert(!rider.riderFall&&rider.driver===person);
+console.log('Rider knockdown, stop and remount passed');

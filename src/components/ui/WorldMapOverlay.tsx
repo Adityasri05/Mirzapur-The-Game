@@ -979,12 +979,12 @@ export function WorldMapOverlay() {
           {/* All 8 Districts Directory */}
           <div className="flex-1 overflow-y-auto px-3 py-2.5 space-y-1">
             <div className="px-1.5 pb-1 text-[10px] font-mono tracking-widest text-[#9e917b]">
-              8 DISTRICTS · DOUBLE-CLICK PIN TO TRAVEL
+              DISTRICTS & SERVICES · DOUBLE-CLICK TO TRAVEL
             </div>
             {FAST_TRAVEL_POINTS.map((pt) => {
               const dist = DISTRICTS.find((d) => d.id === pt.districtId);
               const isSel = pt.id === selectedPointId;
-              const isHere = playerCoords.districtId === pt.districtId;
+              const isHere = Math.hypot(pt.pos.x-playerCoords.x,pt.pos.z-playerCoords.z)<15;
               const isDisc = discoveredDistricts.includes(pt.districtId);
               const meters = Math.round(
                 Math.hypot(pt.pos.x - playerCoords.x, pt.pos.z - playerCoords.z),

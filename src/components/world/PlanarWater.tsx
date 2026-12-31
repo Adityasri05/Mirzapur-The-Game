@@ -136,6 +136,7 @@ export function PlanarWater() {
   }, [reflectorObj, surfaceMat]);
 
   useFrame(({camera}, rawDelta) => {
+    if(useGameStore.getState().activeInteriorId)return;
     camera.updateMatrixWorld();
     view.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     if (holderRef.current) holderRef.current.visible = view.intersectsBox(riverBounds);

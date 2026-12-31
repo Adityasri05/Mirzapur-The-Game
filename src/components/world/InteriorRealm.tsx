@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { CuboidCollider, RigidBody } from '@react-three/rapier';
 import * as THREE from 'three';
@@ -13,9 +13,37 @@ import { useGameStore } from '../../store/useGameStore';
 import { liveWorld } from '../../systems/liveWorld';
 import { getShopSignTexture } from '../../systems/textures';
 
+function HomeDetails(){
+  const fan=useRef<THREE.Group>(null);
+  useFrame((_,dt)=>{if(fan.current)fan.current.rotation.y+=Math.min(dt,.08)*5.4});
+  return <>
+    <group position={[0,3.09,2.32]}>
+      <mesh position={[0,.24,0]}><cylinderGeometry args={[.035,.035,.55,10]}/><meshStandardMaterial color="#4b372b"/></mesh>
+      <group ref={fan}>
+        <mesh><cylinderGeometry args={[.17,.14,.18,16]}/><meshStandardMaterial color="#765438"/></mesh>
+        {[0,1,2].map(i=><group key={i} rotation={[0,i*2*Math.PI/3,0]}>
+          <mesh position={[.61,0,0]} rotation={[.12,0,0]}><boxGeometry args={[.96,.035,.18]}/><meshStandardMaterial color="#644030"/></mesh>
+        </group>)}
+      </group>
+    </group>
+    {[-1,1].map(s=><group key={s} position={[s*5.86,1.98,2.24]} rotation={[0,-s*Math.PI/2,0]}>
+      <mesh><boxGeometry args={[2.28,1.69,.085]}/><meshStandardMaterial color="#a5c4db" emissive="#6e807e"/></mesh>
+      {[-1,0,1].map(i=><mesh key={i} position={[i*1.15,0,.066]}><boxGeometry args={[.082,1.88,.14]}/><meshStandardMaterial color="#623e26"/></mesh>)}
+      {[-1,1].map(i=><mesh key={i} position={[0,i*.88,.06]}><boxGeometry args={[2.56,.12,.23]}/><meshStandardMaterial color="#674735"/></mesh>)}
+      {[-1,1].map(i=><group key={i}>{[0,1,2,3].map(j=><mesh key={j} position={[i*(1+j*.11),-.25,.19+.045*(j%2)]}><cylinderGeometry args={[.075,.103,2.46,9]}/><meshStandardMaterial color="#ae7446"/></mesh>)}</group>)}
+    </group>)}
+  </>;
+}
 function InteriorPropMesh({ prop }: { prop: InteriorPropDef }) {
   const { x, y = 0, z, w, h, d, color, accent, kind, rotY = 0 } = prop;
 
+  if(kind==='bed')return <group position={[x,0,z]}>
+    <mesh position={[0,h*.36,0]} castShadow><boxGeometry args={[w,h*.72,d]}/><meshStandardMaterial color={color}/></mesh>
+    <mesh position={[0,.67,-d/2]}><boxGeometry args={[w,1.34,.12]}/><meshStandardMaterial color={color}/></mesh>
+    <mesh position={[0,h,0]} receiveShadow><boxGeometry args={[w-.07,.31,d-.08]}/><meshStandardMaterial color="#fff2ce"/></mesh>
+    <mesh position={[0,h+.11,.43]}><boxGeometry args={[w,.16,d-.95]}/><meshStandardMaterial color={accent}/></mesh>
+    {[-1,1].map(i=><mesh key={i} position={[i*.55,h+.24,-1.09]} scale={[.56,.15,.35]}><sphereGeometry args={[1,16,10]}/><meshStandardMaterial color="#f6edd6"/></mesh>)}
+  </group>;
   if (kind === 'rug') {
     return (
       <group position={[x, 0.025, z]} rotation={[0, rotY, 0]}>
@@ -329,6 +357,7 @@ export function InteriorRealm({ interiorId }: { interiorId: InteriorId }) {
         </mesh>
       </group>
 
+      {interiorId.endsWith('_home')&&<HomeDetails/>}
       {/* Furnished props */}
       {def.props.map((p) => (
         <InteriorPropMesh key={p.id} prop={p} />

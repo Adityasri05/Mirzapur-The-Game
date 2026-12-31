@@ -59,3 +59,18 @@ assert.equal(tile.children.filter(c=>c instanceof THREE.InstancedMesh).length,1)
 restore();
 assert(panel.visible&&panel.matrixAutoUpdate&&tile.children.length===3);
 console.log('Hidden tile batching, animated flags and cleanup passed');
+
+const finishes=new THREE.Group();
+const cube=new THREE.BoxGeometry();
+for(const value of [.17,.84]){
+  finishes.add(new THREE.Mesh(cube,new THREE.MeshStandardMaterial({roughness:value,metalness:1-value})));
+}
+const release=batchScenery(finishes);
+const group=finishes.children.find(c=>c instanceof THREE.InstancedMesh) as THREE.InstancedMesh;
+assert(group&&group.count===2);
+const surface=group.geometry.getAttribute('surfaceFinish');
+assert(Math.abs(surface.getX(0)-.17)<1e-5&&Math.abs(surface.getY(1)-.16)<1e-5);
+assert(!cube.getAttribute('surfaceFinish'));
+release();
+assert(finishes.children.length===2&&finishes.children.every(child=>child.visible));
+console.log('Per-instance roughness, metalness and geometry isolation passed');

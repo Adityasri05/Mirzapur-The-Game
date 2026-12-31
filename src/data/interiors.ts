@@ -1,6 +1,6 @@
 import type { BuildingCollider, DistrictId, Vec3 } from '../types/game';
 
-export type InteriorId =
+export type InteriorId = 'courtyard_home'|'indigo_home'
   | 'tripathi_haveli'
   | 'police_station'
   | 'highway_garage'
@@ -114,7 +114,40 @@ export interface InteriorPortalDef {
  * Handcrafted multi-room interiors mounted cleanly at origin (0,0,0) when active.
  * Exterior chunks and colliders suspend rendering while indoors to keep Intel iGPU frame times low.
  */
+function home(mirror:boolean):InteriorDefinition{
+  const sign=mirror?-1:1;
+  const wood=mirror?'#56372b':'#804b35',color=mirror?'#bbd4cf':'#ecd8aa',accent=mirror?'#26576b':'#a7462b';
+  const props:InteriorPropDef[]=[];
+  function furnish(kind:InteriorPropDef['kind'],x:number,z:number,w:number,h:number,d:number,tint:string,solid=true){
+    props.push({kind,id:kind+props.length,x:x*sign,z,w,h,d,color:tint,accent,solid});
+  }
+  furnish('sofa',-3.65,3.71,3.3,1,1.15,accent);
+  furnish('table',-3.6,2,1.65,.47,.78,wood);
+  furnish('rug',-3.6,2,4,.03,2.75,'#dea758',false);
+  furnish('plant',-5.3,.92,.6,1,.6,wood);
+  furnish('shelf',4.92,1,1.55,2.15,.52,wood);
+  furnish('table',3.33,2.91,1.75,.85,.96,wood);
+  for(const z of [1.9,3.95])furnish('chair',3.33,z,.56,1,.56,wood);
+  furnish('bed',-4,-3,2.49,.56,3.26,wood);
+  furnish('cabinet',-.72,-3.7,.7,2.5,1.85,wood);
+  furnish('counter',3.3,-4.32,4.92,.91,.98,'#394e4b');
+  furnish('cabinet',5.21,-2.33,1.08,2.24,1.19,'#bfc8bd');
+  if(mirror)furnish('desk',1.12,1.03,1.45,.84,.66,wood);
+  return {id:mirror?'indigo_home':'courtyard_home',name:mirror?'Indigo House':'Mohalla House',
+    subtitle:'Family residence',width:12,depth:10,height:3.65,wallColor:color,ceilingColor:'#fff5db',trimColor:wood,
+    spawnPos:{x:0,y:0,z:3},spawnYaw:0,exitDoorPos:{x:0,y:0,z:4.45},
+    rooms:[['Living room',-6,6,0,5],['Bedroom',-6,0,-5,0],['Kitchen',0,6,-5,0]].map(([label,a,b,c,d],i)=>{
+      const left=Number(a)*sign,right=Number(b)*sign;
+      return {id:'home_'+i,label:String(label),minX:Math.min(left,right),maxX:Math.max(left,right),minZ:+c,maxZ:+d,
+        floorColor:i===2?'#b1baba':'#d1b491',lightColor:i===2?'#fffbec':'#ffdcaa',
+        lightPos:{x:(left+right)/2,y:3.1,z:(+c+ +d)/2},lightIntensity:8};
+    }),
+    walls:[[0,5,12,.2],[0,-5,12,.2],[6,0,.2,10],[-6,0,.2,10],[0,-2.5,.16,5],
+      [-4.5,0,3,.18],[0,0,2.6,.18],[4.5,0,3,.18]].map(([x,z,w,d],i)=>({id:'wall'+i,x,z,w,d,h:3.65,color})),
+    props,npcs:[]};
+}
 export const INTERIORS: Record<InteriorId, InteriorDefinition> = {
+  courtyard_home:home(false),indigo_home:home(true),
   tripathi_haveli: {
     id: 'tripathi_haveli',
     name: 'Tripathi Niwas',

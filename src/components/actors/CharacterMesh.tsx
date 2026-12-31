@@ -30,13 +30,25 @@ const singleAction = new Set<CharacterAnimMode>([
   'hit_react', 'knockdown', 'recover', 'mount', 'dismount',
 ]);
 
+// Three otherwise skins every vertex on the CPU the first time each copy
+// enters the frustum. Compute a padded bind-pose bound once per rig geometry.
+const rigBounds=new WeakMap<THREE.BufferGeometry,THREE.Sphere>();
 function useCharacterRig(asset: GLTF, color: string, shadowsEnabled = false, pants = "#354358") {
   const rig = useMemo(() => {
     const scene = clone(asset.scene);
+    scene.updateMatrixWorld(true);
     const materials: THREE.MeshStandardMaterial[] = [];
     const meshes: THREE.SkinnedMesh[] = [];
     scene.traverse((part) => {
       if (!(part instanceof THREE.SkinnedMesh)) return;
+      let sphere=rigBounds.get(part.geometry);
+      if(!sphere){
+        part.computeBoundingSphere();
+        sphere=part.boundingSphere!.clone();
+        sphere.radius*=1.75;
+        rigBounds.set(part.geometry,sphere);
+      }
+      part.boundingSphere=sphere.clone();
       meshes.push(part);
       if (!(part.material instanceof THREE.MeshStandardMaterial)) return;
       const material = part.material.clone();
@@ -140,13 +152,15 @@ function AnimatedCharacter({ asset, mode = 'idle', shirtColor, pantsColor, appea
   }, [mixer, rig]);
 
   useFrame((_, delta) => {
-    if (rig.scene.parent?.parent?.visible === false) return;
+    for(let ancestor=rig.scene.parent;ancestor;ancestor=ancestor.parent){
+      if(!ancestor.visible)return;
+    }
     const state = animStateRef?.current;
     const targetMode = state?.mode ?? mode;
     const native = onFootClips[targetMode];
     if (targetMode !== currentMode.current || weaponId !== currentWeapon.current) {
       const clip = native
-        ? asset.animations.find((item) => item.name === native)
+        ? naturalClip(asset,native)
         : getActionClip(asset, targetMode, weaponId === 'country_pistol' || weaponId === 'revolver',
           (state?.seatHeight ?? seatHeight) / (appearance?.heightScale ?? 1));
       if (clip) {
@@ -192,10 +206,12 @@ function AnimatedCharacter({ asset, mode = 'idle', shirtColor, pantsColor, appea
     if(lod==='full'&&native){
       const [head,left,right,jaw,chest,spine]=joints;
       const t=mixer.time+phaseOffset, speaking=targetMode==='talk';
-      const gaze=.14*Math.sin(t*1.19)*Math.sin(t*.53);
+      const attentive=targetMode==='alert'||targetMode==='search';
+      const gaze=(attentive?.33:speaking?.056:.14)*Math.sin(t*(attentive?2:1.19))*Math.sin(t*.53);
+      const glance=.06*Math.tanh(6*Math.sin(t*.95))*Math.cos(t*.46);
       head.bone?.rotateY(gaze);
-      head.bone?.rotateX(speaking?.069*Math.sin(t*5):.021*Math.sin(t*2.2));
-      left.bone?.rotateY(gaze*.65);right.bone?.rotateY(gaze*.65);
+      head.bone?.rotateX(speaking?.069*Math.sin(t*5):attentive?-.065:.021*Math.sin(t*2.2));
+      left.bone?.rotateY(gaze*.65+glance);right.bone?.rotateY(gaze*.65+glance);
       jaw.bone?.rotateX(speaking?.075*(1+Math.sin(t*17)*Math.cos(t*4)):targetMode==='alert'?.066:0);
       chest.bone?.rotateX(.014*Math.sin(t*2.45));
       if(native==='walk'){
@@ -324,6 +340,46 @@ function getBiped(scene: THREE.Object3D) {
     ...leftArm, ...rightArm, ...leftLeg, ...rightLeg].map((bone) => ({ bone, rotation: bone.quaternion.clone() }));
   return { hips, spine, head, leftArm, rightArm, leftLeg, rightLeg, rest,
     target: new THREE.Vector3(), pole: new THREE.Vector3() };
+}
+
+// Solve the arm swing once per imported clip, using the opposite ankle as
+// a phase reference. NPCs share these baked tracks and keep their own clocks.
+const relaxedClips=new WeakMap<THREE.AnimationClip,THREE.AnimationClip>();
+function naturalClip(asset:GLTF,name:ClipName){
+  const source=asset.animations.find(c=>c.name===name);
+  if(!source||!(name==='walk'||name==='idle'))return source;
+  const cached=relaxedClips.get(source);
+  if(cached)return cached;
+  const scene=clone(asset.scene),rig=getBiped(scene);
+  const arms=[rig.leftArm,rig.rightArm] as const;
+  if(![...arms.flat(),...rig.leftLeg,...rig.rightLeg].every(Boolean))return source;
+  const mixer=new THREE.AnimationMixer(scene);
+  mixer.clipAction(source).play();
+  const times:number[]=[],keys=[[],[],[],[]] as number[][];
+  const ankle=new THREE.Vector3();
+  for(let i=0;i<=20;i++){
+    const time=source.duration*i/20;
+    times.push(time);
+    mixer.setTime(i===20?0:time);
+    scene.updateMatrixWorld(true);
+    arms.forEach((arm,j)=>{
+      const side=j===0?1:-1;
+      const foot=j===0?rig.rightLeg[2]:rig.leftLeg[2];
+      scene.worldToLocal(foot.getWorldPosition(ankle));
+      const swing=name==='walk'?THREE.MathUtils.clamp(ankle.z*.67,-.25,.25):.016*Math.sin(i*Math.PI/10);
+      poseLimb(scene,arm,rig.target.set(side*.242,.867+swing*swing*1.25,.055+swing),
+        rig.pole.set(side*.3,1.12,-.41));
+      for(let k=0;k<2;k++)keys[2*j+k].push(...arm[k].quaternion.toArray());
+    });
+  }
+  mixer.stopAllAction();mixer.uncacheRoot(scene);
+  const tracks=arms.flatMap((arm,j)=>arm.slice(0,2).map((bone,k)=>
+    new THREE.QuaternionKeyframeTrack(bone.name+'.quaternion',times,keys[2*j+k])));
+  const result=new THREE.AnimationClip(name,source.duration,[
+    ...source.tracks.filter(track=>!tracks.some(replacement=>replacement.name===track.name)),...tracks
+  ]);
+  relaxedClips.set(source,result);
+  return result;
 }
 
 type Point = [number, number, number];

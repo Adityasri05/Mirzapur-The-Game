@@ -1,3 +1,4 @@
+import {CharacterMesh} from './CharacterMesh';
 import { memo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { CuboidCollider, RigidBody, type RapierRigidBody } from '@react-three/rapier';
@@ -25,6 +26,7 @@ interface PoolVisualMeta {
   variant: 'standard' | 'police' | 'cargo' | 'taxi';
   driver: VehicleDriverDescriptor | null;
   farLod: boolean;
+  riderPose?:'knockdown'|'recover'|'mount';
 }
 
 const TrafficSlot=memo(function TrafficSlot({idx,meta,rbRefs,slotRefs,rigRefs}:{
@@ -32,7 +34,16 @@ const TrafficSlot=memo(function TrafficSlot({idx,meta,rbRefs,slotRefs,rigRefs}:{
   rbRefs:{current:(RapierRigidBody|null)[]};
   slotRefs:{current:(THREE.Group|null)[]};
   rigRefs:{current:(VehicleRigHandle|null)[]};
-}){
+ }){
+  const frame=useRef<THREE.Group>(null);
+  useFrame((_,delta)=>{
+    if(!frame.current)return;
+    const current=frame.current.rotation.z;
+    if(!meta.riderPose&&current===0)return;
+    const roll=THREE.MathUtils.damp(current,meta.riderPose==='knockdown'?-1.16:0,8,Math.min(.05,delta));
+    frame.current.rotation.z=Math.abs(roll)<.001?0:roll;
+    frame.current.position.y=-.15*roll;
+  });
   return (
         <RigidBody
           key={`traffic_slot_${idx}`}
@@ -57,6 +68,10 @@ const TrafficSlot=memo(function TrafficSlot({idx,meta,rbRefs,slotRefs,rigRefs}:{
             }}
             visible={meta.active}
           >
+            {meta.active&&meta.driver&&meta.riderPose&&<group position={[1.06,0,0]}>
+              <CharacterMesh {...meta.driver} mode={meta.riderPose} shadowsEnabled={false}/>
+            </group>}
+            <group ref={frame}>
             {meta.active && <VehicleMesh
               ref={(el) => {
                 rigRefs.current[idx] = el;
@@ -66,9 +81,11 @@ const TrafficSlot=memo(function TrafficSlot({idx,meta,rbRefs,slotRefs,rigRefs}:{
               variant={meta.variant}
               shadowsEnabled={false}
               lodTier={meta.farLod ? 'low' : 'high'}
+              showDriver={!meta.riderPose}
               driver={meta.driver}
               driverLod={meta.farLod ? 'driver_low' : 'mid'}
             />}
+            </group>
           </group>
         </RigidBody>
   );
@@ -137,6 +154,7 @@ export function TrafficSystem({ timeOfDay }: { timeOfDay: TimeOfDay }) {
       const rb = rbRefs.current[i];
       const dist = a.active ? Math.hypot(a.x - px, a.z - pz) : Infinity;
       const old=currentSlots.current[i];
+      const riderPose=!a.riderFall?undefined:a.riderFall>1.38?'knockdown':a.riderFall>.63?'recover':'mount';
       const active=a.active&&dist<88;
       const farLod=active&&dist>(old.farLod?38:41);
 
@@ -174,10 +192,10 @@ export function TrafficSystem({ timeOfDay }: { timeOfDay: TimeOfDay }) {
           }
         }
       }
-      if(old.active!==active||active&&(old.category!==a.category||old.variant!==a.variant||
+      if(old.active!==active||active&&(old.riderPose!==riderPose||old.category!==a.category||old.variant!==a.variant||
         old.driver?.id!==a.driver?.id||old.color!==a.color||old.farLod!==farLod)){
         changes??=currentSlots.current.slice();
-        changes[i]={active,category:a.category,color:a.color,variant:a.variant,driver:a.driver,farLod};
+        changes[i]={active,category:a.category,color:a.color,variant:a.variant,driver:a.driver,farLod,riderPose};
       }
     }
     liveWorld.contactStats.trafficCollidersActive=activeColliders;

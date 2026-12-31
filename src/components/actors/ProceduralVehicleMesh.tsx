@@ -28,6 +28,7 @@ export interface VehicleRigHandle {
 }
 
 export interface VehicleMeshProps {
+  bikeId?:string;
   category: VehicleCategory;
   color: string;
   accentColor?: string;

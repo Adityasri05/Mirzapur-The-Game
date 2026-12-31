@@ -370,7 +370,7 @@ function BoundedPhysicsStep() {
   const { step } = useRapier();
   useFrame((_, delta) => {
     const phase = useGameStore.getState().phase;
-    if (phase !== 'paused' && phase !== 'title') step(Math.min(delta, 0.05));
+    if (phase !== 'paused' && phase !== 'dead' && phase !== 'title') step(Math.min(delta, 0.05));
   }, -1);
   return null;
 }
@@ -700,12 +700,13 @@ export function GameScene({
             <Physics
               gravity={[0, -20, 0]}
               timeStep={1 / 60}
-              paused={isLowEndGpu || phase === 'paused' || phase === 'title'}
+              paused={isLowEndGpu || phase === 'dead' || phase === 'paused' || phase === 'title'}
               interpolate={!isLowEndGpu}
               debug={devEnabled && physicsDebug}
             >
               {isLowEndGpu && <BoundedPhysicsStep />}
               <PhysicsReadySignal />
+              <ChunkStreamer shadowsEnabled={shadowsEnabled} />
               {activeInteriorId ? (
                 <InteriorRealm interiorId={activeInteriorId} />
               ) : (
@@ -713,7 +714,6 @@ export function GameScene({
                   <OuterWorld/>
                   <TownWorld shadowsEnabled={shadowsEnabled} timeOfDay={timeOfDay} />
                   <SeatingProps shadowsEnabled={shadowsEnabled} />
-                  <ChunkStreamer shadowsEnabled={shadowsEnabled} />
                   <VehicleFleetSystem shadowsEnabled={shadowsEnabled} timeOfDay={timeOfDay} />
                   <TrafficSystem timeOfDay={timeOfDay} />
                   <NpcSystem shadowsEnabled={shadowsEnabled} />

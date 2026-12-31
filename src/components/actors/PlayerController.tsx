@@ -1,3 +1,4 @@
+import {nearbyHome} from '../../world/homeDoors';
 import { immersionAt } from '../../world/roadNetwork';
 import { useEffect, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
@@ -416,7 +417,7 @@ export function PlayerController({ shadowsEnabled }: PlayerControllerProps) {
         },
       );
 
-      if (impact && !impact.npcHitId) {
+      if (impact) {
         const fallen = impact.reaction === 'knockdown';
         body.setLinvel({ x: impact.pushVx, y: fallen ? 1.15 : vel.y, z: impact.pushVz }, true);
         if (fallen) liveWorld.playerYaw = Math.atan2(impact.pushVx, impact.pushVz);
@@ -465,7 +466,7 @@ export function PlayerController({ shadowsEnabled }: PlayerControllerProps) {
           }
         } else {
           // Check enterable building doors first
-          const door = findNearestPortal(pos.x, pos.z, 3.6);
+          const door = findNearestPortal(pos.x, pos.z, 3.6)??nearbyHome(pos.x,pos.z);
           if (door) {
             bestTarget = {
               type: 'door',
@@ -604,8 +605,8 @@ export function PlayerController({ shadowsEnabled }: PlayerControllerProps) {
         if (tgt?.type === 'exit_door') {
           useGameStore.getState().exitInterior();
         } else if (tgt?.type === 'door') {
-          const portal = INTERIOR_PORTALS.find((p) => p.id === tgt.id);
-          if (portal) {
+          const portal = INTERIOR_PORTALS.find((p) => p.id === tgt.id)??nearbyHome(pos.x,pos.z);
+          if (portal && portal.id===tgt.id) {
             useGameStore
               .getState()
               .enterInterior(portal.interiorId, portal.exitPos, portal.exitYaw);
@@ -708,7 +709,7 @@ export function PlayerController({ shadowsEnabled }: PlayerControllerProps) {
       landTimerRef.current,
       simClockRef.current,
     );
-    const pose = afloat ? (moveSpeed > .14 ? 'swim' : 'tread') : nextAnim;
+    const pose = phase==='dead'?'knockdown':afloat ? (moveSpeed > .14 ? 'swim' : 'tread') : nextAnim;
     animModeRef.current = pose;
     animStateRef.current.mode = pose;
     animStateRef.current.lod = 'full';
@@ -720,7 +721,7 @@ export function PlayerController({ shadowsEnabled }: PlayerControllerProps) {
       (phase === 'playing' ||
         phase === 'briefing' ||
         phase === 'dialogue' ||
-        phase === 'paused' ||
+        phase === 'paused' || phase === 'dead' ||
         phase === 'missionComplete' ||
         phase === 'missionFailed')
     ) {

@@ -83,6 +83,8 @@ export const DEV_TELEPORT_SPOTS: DevTeleportSpot[] = [
   },
   { id: 'mandir_lane', label: 'Mandir Gali', pos: { x: -48, y: 0, z: -12 }, yaw: 0 },
   { id: 'chai_lane', label: 'Chai Gali', pos: { x: -40, y: 0, z: -67 }, yaw: -Math.PI / 2 },
+  { id:'house_test',label:'Mohalla Door',pos:{x:-24,y:0,z:16.2},yaw:Math.PI },
+  { id:'school_test',label:'Public School',pos:{x:181,y:0,z:-6.8},yaw:0 },
   { id:'forest_tour',label:'Forest Trail',pos:{x:917,y:0,z:4},yaw:-2.4 },
   { id:'ghat_tour',label:'Ganga Ghat',pos:{x:676,y:0,z:-566},yaw:Math.PI },
   { id:'ridge_tour',label:'Hill Pass',pos:{x:-1000,y:0,z:-520},yaw:Math.PI/2 },

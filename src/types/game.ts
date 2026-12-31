@@ -5,6 +5,7 @@ export type GamePhase =
   | 'dialogue'
   | 'paused'
   | 'missionComplete'
+  | 'dead'
   | 'missionFailed';
 
 export type CameraMode = 'third-person' | 'first-person';
@@ -398,7 +399,7 @@ export interface OpenWorldActivityDef {
   cost: number;
   rewardMoney: number;
   reputationDelta?: Partial<Record<GangFaction, number>>;
-  kind: 'film' | 'heal' | 'repair' | 'rest' | 'intel' | 'courier' | 'skirmish' | 'law' | 'race';
+  kind: 'study' | 'film' | 'heal' | 'repair' | 'rest' | 'intel' | 'courier' | 'skirmish' | 'law' | 'race';
   color: string;
   repeatable: boolean;
 }

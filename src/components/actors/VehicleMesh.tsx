@@ -5,7 +5,7 @@ import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { VEHICLE_MODELS, VEHICLE_STEERING_LIMIT } from '../../data/vehicleModels';
 import { VEHICLE_SPECS } from '../../data/vehicles';
 import { useGameModel } from '../../engine/modelAssets';
-import { isClearcoatEnabled, getSharedContactShadowMaterial, getSharedUnitGeo } from '../../engine/materialRegistry';
+import { getSharedStandardMaterial, isClearcoatEnabled, getSharedContactShadowMaterial, getSharedUnitGeo } from '../../engine/materialRegistry';
 import { VehicleMesh as ProceduralVehicle, type VehicleMeshProps, type VehicleRigHandle } from './ProceduralVehicleMesh';
 import { VehicleDriver, chooseCharacterAsset } from './CharacterMesh';
 export type { VehicleMeshProps, VehicleRigHandle } from './ProceduralVehicleMesh';
@@ -22,7 +22,39 @@ const steeringAxis = new THREE.Vector3(0, 1, 0);
 const frontWheelName = /^(wheel_F[LR]?|tuk-tuk_wheel_f)$/i;
 const wheelName = /^(wheel_[FMR][LR]?|tuk-tuk_wheel_(f|rl|rr))$/i;
 
-function ImportedVehicle({ asset, category, color, variant, rigRef, lightsOn = false, shadowsEnabled,
+// Chassis-local parts are shared by parked and mounted bikes. The base
+// model retains its steering fork, wheel rig, rider targets and collider.
+const pannier=new THREE.BoxGeometry(1,1,1,1,1,1);
+const shield=new THREE.SphereGeometry(1,16,10,0,Math.PI);
+const glassScreen=new THREE.MeshPhysicalMaterial({color:0x678b95,transparent:true,opacity:.48,roughness:.13,side:THREE.DoubleSide});
+function BikeKit({id,color}:{id:string;color:string}){
+  const style=Number(id.slice('gali_bike_'.length))%3;
+  if(style===2)return null;
+  const enamel=getSharedStandardMaterial({color,metalness:.51,roughness:.27});
+  const steel=getSharedStandardMaterial({color:'#bec1b4',metalness:.84,roughness:.25});
+  const black=getSharedStandardMaterial({color:'#26272b',roughness:.62});
+  const oval=getSharedUnitGeo('sphere10');
+  return <group rotation={[0,Math.PI,0]} dispose={null}>
+    {style===0?<><mesh geometry={shield} position={[0,1.29,.61]} rotation={[.32,0,0]} scale={[.29,.365,.086]} material={glassScreen}/>
+      <mesh geometry={oval} position={[0,1.045,.62]} scale={[.315,.18,.195]} material={enamel}/>
+      {[-1,1].map(side=><group key={side} position={[side*.297,.615,-.706]}>
+        <mesh geometry={pannier} scale={[.23,.345,.54]} material={black}/>
+        <mesh geometry={pannier} position={[0,.17,0]} scale={[.24,.074,.55]} material={enamel}/>
+        <mesh geometry={pannier} position={[side*.119,.022,0]} scale={[.012,.036,.46]} material={steel}/>
+        <mesh geometry={oval} position={[0,.065,-.27]} scale={[.092,.035,.016]} material={getSharedStandardMaterial({color:'#b92717'})}/>
+      </group>)}
+    </>:<>
+      <mesh geometry={oval} position={[0,.84,.83]} scale={[.122,.042,.34]} material={enamel}/>
+      <mesh geometry={oval} position={[0,.85,-.746]} scale={[.175,.119,.281]} material={enamel}/>
+      {[-1,1].map(side=><group key={side}>
+        <mesh geometry={oval} position={[side*.335,1.115,.34]} scale={[.111,.065,.087]} material={enamel}/>
+        <mesh geometry={oval} position={[side*.229,.46,-.453]} rotation={[.29,0,0]} scale={[.078,.08,.519]} material={steel}/>
+        <mesh geometry={oval} position={[side*.238,.475,-.455]} rotation={[.29,0,0]} scale={[.081,.085,.348]} material={black}/>
+      </group>)}
+    </>}
+  </group>;
+}
+function ImportedVehicle({ asset, bikeId, category, color, variant, rigRef, lightsOn = false, shadowsEnabled,
   driver, showDriver = true, lodTier, driverLod, showContactShadow = true }: VehicleMeshProps & {
   asset: GLTF;
   rigRef: Ref<VehicleRigHandle>;
@@ -152,6 +184,7 @@ function ImportedVehicle({ asset, category, color, variant, rigRef, lightsOn = f
       {showContactShadow && <mesh geometry={getSharedUnitGeo('plane')} material={shadow}
         position={[0, 0.046, 0]} rotation={[-Math.PI / 2, 0, 0]} scale={[spec.width + 0.7, spec.length + 0.6, 1]} />}
       <group ref={bounce}>
+        {category==='motorcycle'&&bikeId?.startsWith('gali_bike_')&&<BikeKit id={bikeId} color={color}/>}
         <primitive object={rig.scene} rotation={[0, Math.PI, 0]}
           scale={[layout.scale[0] * (layout.mirrorCab ? -1 : 1), layout.scale[1], layout.scale[2]]} />
         {driver && showDriver && <VehicleDriver category={category} shirtColor={driver.shirtColor}

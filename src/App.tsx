@@ -155,6 +155,11 @@ export default function App() {
           <MissionBriefing />
         )}
         {phase === 'paused' && <PauseMenu />}
+        {phase==='dead'&&<div role="dialog" aria-label="You died" className="fixed inset-0 z-[9999] flex flex-col items-center justify-center bg-black/75 text-white backdrop-grayscale">
+          <h1 className="text-6xl font-black tracking-widest text-red-500">YOU DIED</h1>
+          <p className="my-5">0 HP · Your mission progress is safe.</p>
+          <button autoFocus className="rounded bg-amber-400 px-6 py-3 font-bold text-black" onClick={()=>useGameStore.getState().respawnAtHospital()}>Respawn at Jan Seva Hospital</button>
+        </div>}
         <MissionJournal />
         <WorldMapOverlay />
         <SettingsPanel />

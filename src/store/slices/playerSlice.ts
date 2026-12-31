@@ -44,8 +44,27 @@ export const createPlayerSlice: SliceCreator<PlayerSlice> = (set, get) => ({
   },
 
   damagePlayer: (amount) => {
-    const next = Math.max(15, get().health - amount);
-    set({ health: next });
+    const st=get();
+    if(st.phase==='dead'||!Number.isFinite(amount)||amount<=0)return;
+    const health=Math.max(0,st.health-amount);
+    if(health>0){set({health});return;}
+    liveWorld.inVehicle=false;
+    liveWorld.activeVehicleId=null;
+    soundEngine.updateEngine(false,0,false);
+    set({health:0,phase:'dead',inVehicle:false,activeVehicleId:null,interactionTarget:null});
+  },
+
+  respawnAtHospital:()=>{
+    const st=get();
+    if(st.phase!=='dead')return;
+    crimeSystem.clearWanted();
+    policePursuitEngine.reset();
+    liveWorld.playerKnockdownTimer=liveWorld.playerStumbleTimer=liveWorld.playerRecoverTimer=0;
+    liveWorld.playerKnockback.x=liveWorld.playerKnockback.z=0;
+    set({health:st.maxHealth,wantedLevel:0});
+    if(!get().fastTravelTo('ft_venue_2')){set({health:0});return;}
+    set({phase:'playing'});
+    get().saveGame(true);
   },
 
   handlePlayerArrest: (fine) => {

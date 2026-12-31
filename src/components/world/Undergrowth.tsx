@@ -26,6 +26,18 @@ function spray(grass:boolean){
 }
 const blades=spray(true),sprigs=spray(false);
 const mat=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});
+const wind={value:0};
+mat.onBeforeCompile=shader=>{
+  shader.uniforms.windTime=wind;
+  shader.vertexShader='uniform float windTime;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+    #include <begin_vertex>
+    #ifdef USE_INSTANCING
+      vec3 origin=instanceMatrix[3].xyz;
+      float gust=sin(windTime*1.7+dot(origin.xz,vec2(.19,.13)));
+      transformed.x+=max(0.,position.y)*gust*(origin.y>1.?.027:.13);
+    #endif
+  `);
+};
 export function Undergrowth({sectors}:{sectors:ReturnType<typeof forest>}){
   const grass=useRef<THREE.InstancedMesh>(null),leaves=useRef<THREE.InstancedMesh>(null);
   const patches=useMemo(()=>{
@@ -38,7 +50,8 @@ export function Undergrowth({sectors}:{sectors:ReturnType<typeof forest>}){
     return cells;
   },[sectors]);
   const tile=useRef(''),obj=useMemo(()=>new THREE.Object3D(),[]),color=useMemo(()=>new THREE.Color(),[]);
-  useFrame(()=>{
+  useFrame(({clock})=>{
+    wind.value=clock.elapsedTime;
     const p=liveWorld.playerPos,cx=Math.floor(p.x/10),cz=Math.floor(p.z/10);
     const key=cx+','+cz;
     if(tile.current===key)return;

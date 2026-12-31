@@ -516,7 +516,11 @@ export const createMissionSlice: SliceCreator<MissionSlice> = (set, get) => ({
     let nextWanted = st.wantedLevel;
     let message = `${activity.name} complete.`;
 
-    if (activity.kind === 'film') {
+    if(activity.kind==='study'){
+      get().advanceGameClock(1);
+      nextHealth=Math.min(st.maxHealth,st.health+25);
+      message=activity.shortLabel+' finished. One hour passed.';
+    } else if (activity.kind === 'film') {
       get().advanceGameClock(2);
       nextHealth = Math.min(st.maxHealth, nextHealth + 30);
       message = 'The credits roll. Two hours have passed.';

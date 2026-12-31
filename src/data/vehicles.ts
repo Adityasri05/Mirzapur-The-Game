@@ -311,7 +311,7 @@ export const INITIAL_FLEET_VEHICLES: FleetVehicleSpawnDef[] = [
     [66,90.7], [129,90.7], [208,156.7], [254,285.7], [333,329.7],
     [-152,334.5], [124,-104.3], [-198,-372.5], [314,-434.3], [85,458.7],
   ].map(([x, z], i): FleetVehicleSpawnDef => ({
-    id: 'gali_bike_' + i, label: 'Street Cruiser', category: 'motorcycle',
+    id: 'gali_bike_' + i, label: ['Vindhya Tourer','Ganga Scrambler','Street Cruiser'][i%3], category: 'motorcycle',
     districtId: getDistrictAt(x, z), position: { x, y: 0, z },
     yaw: (i < 4 ? 0 : Math.PI / 2) + (i % 2 ? 0.12 : -0.14),
     color: ['#842a23','#21455c','#303238','#485c43','#b76528'][i % 5],

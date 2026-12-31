@@ -17,7 +17,7 @@ export function Wildlife(){
   const part=useMemo(()=>new THREE.Object3D(),[]),color=useMemo(()=>new THREE.Color(),[]);
   useFrame((_,delta)=>{
     const mesh=ref.current!,st=useGameStore.getState();
-    if(!mesh||st.phase!=='playing')return;
+    if(!mesh||st.phase!=='playing'||st.activeInteriorId)return;
     const dt=Math.min(.05,delta),p=liveWorld.playerPos;
     const t=timer.current+=dt;
     let count=0;
@@ -46,12 +46,19 @@ export function Wildlife(){
       }
       if(hit&&Math.hypot(target.x-a.x,target.z-a.z)<1.8){
         if(victim)npcSimEngine.applyDamageToNpc(victim,hit,a.x,a.z,2);
-        else {st.damagePlayer(hit);st.pushToast('Wild '+a.kind+' attacked! Leave the forest.','danger');}
+        else {
+          st.damagePlayer(hit);
+          liveWorld.cameraShake=.22;
+          liveWorld.playerStumbleTimer=Math.max(.19,liveWorld.playerStumbleTimer);
+          st.pushToast(a.kind+' bite · −'+hit+' HP','danger');
+          if(useGameStore.getState().health===0)break;
+        }
       }
       if(d<34&&(hit||a.call<0&&t>nextSound.current)){
         soundEngine.animalCall(a.kind,1-d/36);a.call=6+Math.abs(a.hx%7);nextSound.current=t+1.7;
       }
-      const k=a.kind,c=fur[k],bird=k==='bird',cattle=k==='cow'||k==='buffalo',hoof=cattle||k==='deer'||k==='zebra';
+      const k=a.kind,c=k==='dog'?['#a36037','#c6935d','#5e4636','#e1b988'][Math.floor(a.seed*4/6.29)]:
+        k==='cat'?['#80736a','#af7441','#524943','#e8d6b1'][Math.floor(a.seed*4/6.29)]:fur[k],bird=k==='bird',cattle=k==='cow'||k==='buffalo',hoof=cattle||k==='deer'||k==='zebra';
       const scale=cattle?(a.calf?.69:k==='cow'?1.14:1.25):k==='cat'?.39:k==='dog'?.68:k==='hyena'?.9:k==='zebra'?1.22:1;
       const sin=Math.sin(a.angle),cos=Math.cos(a.angle),beat=a.moving?Math.sin(a.phase):0;
       const height=bird?10+Math.sin(a.hx)*4+Math.sin(t):Math.max(0,a.cooldown-1.85)*.7;
@@ -66,7 +73,13 @@ export function Wildlife(){
         for(const side of [-1,1])shape(side*.26,beat*.17,0,.34,.028,.115,c,0,side*beat*.75);
         continue;
       }
-      const y=(hoof?1.03:.76)+.028*Math.abs(beat);
+      const breath=Math.sin(t*2.6+a.seed);
+      const y=(hoof?1.03:.76)+.028*Math.abs(beat)+.009*breath;
+      if(d<42){
+        shape(0,y+.04,.39,.282,.325,.34,c);
+        shape(0,y+.008,-.39,.28,.32,.36,c);
+        if(k==='dog'||k==='cat')shape(0,y+.12,.535,.243,.253,.075,k==='dog'?'#ad3221':ivory,.45);
+      }
       shape(0,y,0,cattle?.39:.298,cattle?.42:.34,.77,c);
       const graze=cattle&&!a.moving?.63*(.5+.5*Math.sin(t*2+a.seed)):0;
       if(cattle){
@@ -95,7 +108,8 @@ export function Wildlife(){
         }
       }
       for(const side of [-1,1]){
-        shape(side*.14,head+.19,.79,.065,.107,.055,c,0,-side*.38);
+        const twitch=Math.sin(t*9+a.seed)*Math.max(0,Math.cos(t*1.8+a.seed)-.79);
+        shape(side*.14,head+.19,.79,.065,k==='cat'?.136:.107,.055,c,twitch,-side*(.38+twitch));
         shape(side*.126,head+.044,1.03,.025,.025,.025,dark);
         if(cattle){
           const span=k==='cow'?.22:.33;
@@ -109,19 +123,31 @@ export function Wildlife(){
           shape(side*.22,head+.44,.8,.019,.1,.02,'#503324',.35);
         }
         for(const front of [-1,1]){
-          const stride=a.moving?Math.sin(a.phase+(front<0?.87:0))*side*front:0;
-          const z=front*.48;
-          shape(side*.153,y-.17,z,.137,.268,.169,c,-stride*.37);
-          shape(side*.16,(y-.23)*.5,z+stride*.113,.065,(y-.19)*.53,.074,c,-stride*.36);
-          shape(side*.16,.066+.09*Math.max(0,stride),z+.04+stride*.21,.078,.063,.114,hoof?dark:c);
+          const phase=a.phase+(front<0?.87:0)+(side*front<0?Math.PI:0);
+          const stride=a.moving?Math.sin(phase):0;
+          const lift=a.moving?Math.max(0,Math.cos(phase)):0;
+          const z=front*.46,footZ=z+.22*stride,footY=.066+.127*lift;
+          const kneeZ=z+.105*stride-front*(.06+.072*lift),kneeY=y*.51+.04*lift;
+          const upper=Math.hypot(y-kneeY,z-kneeZ),lower=Math.hypot(kneeY-footY,kneeZ-footZ);
+          shape(side*.16,(y+kneeY)/2,(z+kneeZ)/2,.129,upper*.66,.15,c,Math.atan2(z-kneeZ,y-kneeY));
+          shape(side*.16,(kneeY+footY)/2,(kneeZ+footZ)/2,.059,lower*.62,.066,c,Math.atan2(kneeZ-footZ,kneeY-footY));
+          shape(side*.16,footY,footZ+.036,.079,.064,.114,hoof?dark:c);
         }
         if(d<55&&(k==='zebra'||k==='tiger'||k==='hyena'))for(let i=-4;i<=4;i++){
           const z=i*.143;
           shape(side*.29*Math.sqrt(1-(z/.77)**2),y+.03,z,.027,k==='hyena'?.04:.207,.042,dark,i%2?.22:-.21);
         }
       }
-      if(!cattle)shape(.11*Math.sin(t*3+a.seed),y-.1,-.85,.046,.046,.38,c,k==='cat'?1:-.63);
-      if(k==='lion')shape(.09*beat,y-.32,-1.14,.071,.072,.089,dark);
+      if(!cattle){
+        const wag=k==='dog'?7:k==='cat'?2.4:1.9;
+        const up=k==='cat'?.66:k==='dog'?.32:-.39;
+        for(let j=0;j<6;j++){
+          const u=j/5,tip=k==='lion'&&j===5;
+          const radius=tip?.079:.063-.028*u;
+          shape(.22*u*Math.sin(t*wag+a.seed-u),y+up*u,-.65-u*(k==='cat'?.31:.61),radius,radius,.106,
+            tip||k==='tiger'&&j%2?dark:c,Math.atan2(up,.61));
+        }
+      }
     }
     mesh.count=count;
     mesh.instanceMatrix.clearUpdateRanges();

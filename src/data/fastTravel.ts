@@ -1,3 +1,4 @@
+import {venues} from '../world/venues';
 import type { DistrictId, Vec3 } from '../types/game';
 
 export type FastTravelIcon =
@@ -100,6 +101,12 @@ export const FAST_TRAVEL_POINTS: FastTravelPoint[] = [
   {id:'ft_ghat',districtId:'riverfront_outskirts',label:'Ganga Ghat',subtitle:'Temple terrace and bathing steps',pos:{x:676,y:0,z:-467},yaw:0,icon:'river'},
   {id:'ft_reserve',districtId:'rural_farmland',label:'Wildlife Reserve',subtitle:'Eastern forest trail • predators ahead',pos:{x:810,y:0,z:0},yaw:-Math.PI/2,icon:'farm'},
   {id:'ft_pass',districtId:'riverfront_outskirts',label:'Western Pass',subtitle:'Ganga between the hills',pos:{x:-988,y:0,z:-521},yaw:1.3,icon:'river'},
+  ...venues.filter(v=>['school','library','food','clinic','pharmacy','fuel','cinema','mall','park'].includes(v.category))
+    .map(({landmark:l,activity:a}):FastTravelPoint=>({
+      id:'ft_'+l.id,districtId:a.districtId,label:a.name,
+      subtitle:a.shortLabel+(a.cost?' · ₹'+a.cost:' · Free'),
+      pos:{x:l.structure.x,y:0,z:l.structure.z+11.2},yaw:0,icon:'home',
+    })),
 ];
 
 export function getFastTravelPointById(id: string): FastTravelPoint | undefined {

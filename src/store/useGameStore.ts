@@ -188,7 +188,7 @@ export const useGameStore = create<GameStore>((set, get, api) => {
         activeCharacterId: save.activeCharacterId,
         choices: save.missions.choices,
         storyFlags: save.missions.storyFlags ?? {},
-        unlockedActivities: save.missions.unlockedActivities ?? [...DEFAULT_UNLOCKED_ACTIVITIES],
+        unlockedActivities: [...new Set([...DEFAULT_UNLOCKED_ACTIVITIES,...(save.missions.unlockedActivities??[])])],
         stepProgress: save.missions.stepProgress ?? 0,
         stepTimerSec: save.missions.stepTimerSec ?? (step?.timeLimitSec ?? 0),
         endingId: save.missions.endingId ?? null,
@@ -231,6 +231,7 @@ export const useGameStore = create<GameStore>((set, get, api) => {
 
     saveGame: (silent = false) => {
       const st = get();
+      if(st.phase==='dead'||st.health<=0)return;
       const savePos =
         st.activeInteriorId && st.returnExteriorPos
           ? { ...st.returnExteriorPos }

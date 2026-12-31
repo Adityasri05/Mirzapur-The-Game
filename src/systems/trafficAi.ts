@@ -58,6 +58,7 @@ export interface TrafficAgent {
   wheelSpin: number;
   driver: VehicleDriverDescriptor | null;
   pullOverTimer: number;
+  riderFall?:number;
 }
 
 function buildTrafficLanes(): TrafficLaneDef[] {
@@ -286,6 +287,7 @@ export class TrafficSimulationEngine {
     slot.stuckTimer = 0;
     slot.wheelSpin = 0;
     slot.pullOverTimer = 0;
+    slot.riderFall=0;
     slot.driver = pickDriverAppearance(seed * 31 + chosen.category.length, chosen.category, {
       id: `${slot.id}_drv_${seed}`,
       isPolice: chosen.variant === 'police',
@@ -365,6 +367,15 @@ export class TrafficSimulationEngine {
     return false;
   }
 
+  knockOffRider(id:string,speed:number){
+    if(speed<3.55)return;
+    const a=this.pool.find(v=>v.active&&v.id===id);
+    if(!a||!a.driver||a.riderFall||!(a.category==='motorcycle'||a.category==='scooter'))return;
+    a.riderFall=2.8;
+    a.speed=0;
+    a.stoppedReason='obstacle';
+  }
+
   step(rawDt: number, playerX: number, playerZ: number): void {
     const dt = Math.min(Math.max(rawDt, 0), 0.05);
     this.simTime += dt;
@@ -397,6 +408,13 @@ export class TrafficSimulationEngine {
         continue;
       }
 
+      if(a.riderFall){
+        a.riderFall=Math.max(0,a.riderFall-dt);
+        a.speed=0;
+        a.stoppedReason='obstacle';
+        activeCount++;
+        continue;
+      }
       if (a.pullOverTimer > 0) {
         a.pullOverTimer = Math.max(0, a.pullOverTimer - dt);
         a.stoppedReason = 'obstacle';

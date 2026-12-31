@@ -9,6 +9,7 @@ export function batchScenery(root: THREE.Group, cellSize = 30) {
   const batches: THREE.InstancedMesh[] = [];
   const frozen: THREE.Object3D[] = [];
   const fixedWorld: THREE.Object3D[] = [];
+  const packed: THREE.BufferGeometry[] = [];
   const owned: THREE.MeshStandardMaterial[] = [];
   const hidden: THREE.Mesh[] = [];
   const position = new THREE.Vector3();
@@ -33,13 +34,16 @@ export function batchScenery(root: THREE.Group, cellSize = 30) {
     // Preserve local frustum culling rather than making a city-wide batch.
     // Plain opaque finishes differing only in paint can share a draw call.
     const m = node.material;
-    const paint = m.type === 'MeshStandardMaterial' && !m.map && !m.normalMap &&
-      !m.roughnessMap && !m.metalnessMap && !m.aoMap && !m.emissiveMap && !m.envMap &&
+    // Keep all texture and sampling state identical. Pass varying PBR values
+    // per instance instead of making a draw call for each paint finish.
+    const paint = m.type === 'MeshStandardMaterial' && !m.emissiveMap && !m.envMap &&
       !m.bumpMap && !m.alphaMap && !m.lightMap && !m.displacementMap && !m.vertexColors &&
       !m.polygonOffset && !m.flatShading && !m.wireframe && !m.emissive.getHex() &&
-      m.onBeforeCompile === THREE.Material.prototype.onBeforeCompile;
+      !m.alphaTest && !m.clippingPlanes && m.onBeforeCompile === THREE.Material.prototype.onBeforeCompile;
     const finish = paint
-      ? ['paint', m.roughness, m.metalness, m.side, m.depthWrite, m.depthTest, m.fog, m.envMapIntensity].join(':')
+      ? ['paint',m.map?.id,m.normalMap?.id,m.normalScale.x,m.normalScale.y,m.normalMapType,
+          m.roughnessMap?.id,m.metalnessMap?.id,m.aoMap?.id,m.aoMapIntensity,
+          m.side,m.depthWrite,m.depthTest,m.fog,m.envMapIntensity,m.toneMapped].join(':')
       : m.id;
     const key = [node.geometry.id, finish, node.castShadow, node.receiveShadow,
       node.renderOrder, Math.floor(position.x / cellSize), Math.floor(position.z / cellSize)].join('/');
@@ -54,13 +58,34 @@ export function batchScenery(root: THREE.Group, cellSize = 30) {
     const first = meshes[0];
     const colored = meshes.some(mesh => mesh.material !== first.material);
     let material = first.material;
+    let geometry = first.geometry;
     if (colored) {
       const neutral = (first.material as THREE.MeshStandardMaterial).clone();
       neutral.color.set(0xffffff);
+      if(meshes.some(mesh=>{
+        const m=mesh.material as THREE.MeshStandardMaterial;
+        return m.roughness!==neutral.roughness||m.metalness!==neutral.metalness;
+      })){
+        geometry=geometry.clone();
+        packed.push(geometry);
+        const finish=new THREE.InstancedBufferAttribute(new Float32Array(meshes.length*2),2);
+        meshes.forEach((mesh,i)=>{
+          const m=mesh.material as THREE.MeshStandardMaterial;
+          finish.setXY(i,m.roughness,m.metalness);
+        });
+        geometry.setAttribute('surfaceFinish',finish);
+        neutral.onBeforeCompile=shader=>{
+          shader.vertexShader='attribute vec2 surfaceFinish; varying vec2 vFinish;\n'+
+            shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vFinish=surfaceFinish;');
+          shader.fragmentShader='varying vec2 vFinish;\n'+shader.fragmentShader
+            .replace('#include <roughnessmap_fragment>',THREE.ShaderChunk.roughnessmap_fragment.replace('= roughness;', '= vFinish.x;'))
+            .replace('#include <metalnessmap_fragment>',THREE.ShaderChunk.metalnessmap_fragment.replace('= metalness;', '= vFinish.y;'));
+        };
+      }
       owned.push(neutral);
       material = neutral;
     }
-    const batch = new THREE.InstancedMesh(first.geometry, material, meshes.length);
+    const batch = new THREE.InstancedMesh(geometry, material, meshes.length);
     batch.castShadow = first.castShadow;
     batch.receiveShadow = first.receiveShadow;
     batch.renderOrder = first.renderOrder;
@@ -84,6 +109,7 @@ export function batchScenery(root: THREE.Group, cellSize = 30) {
       batch.removeFromParent();
       batch.dispose();
     }
+    for(const geometry of packed)geometry.dispose();
     for (const material of owned) material.dispose();
     for (const node of fixedWorld) node.matrixWorldAutoUpdate = true;
     for (const mesh of hidden) mesh.visible = true;

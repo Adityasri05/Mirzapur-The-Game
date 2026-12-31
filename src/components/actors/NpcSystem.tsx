@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { memo,useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { CapsuleCollider, RigidBody, type RapierRigidBody } from '@react-three/rapier';
 import * as THREE from 'three';
@@ -52,6 +52,76 @@ const hpRedMat = new THREE.MeshBasicMaterial({ color: '#ef4444', depthTest: fals
 const hpGoldMat = new THREE.MeshBasicMaterial({ color: '#f59e0b', depthTest: false });
 const hpBgGeo = new THREE.PlaneGeometry(0.68, 0.085);
 const hpFillGeo = new THREE.PlaneGeometry(0.62, 0.05);
+
+// Keep existing Rapier bodies and rig refs stable when another pedestrian
+// changes zone, enters a vehicle, or switches weapons.
+const Pedestrian=memo(function Pedestrian({npc,idx,isActive,shadowsEnabled,weapon,animRef,rbRefs,groupRefs,hpGroupRefs,hpFillRefs}:{
+  npc:typeof OPEN_WORLD_NPCS[number];idx:number;isActive:boolean;shadowsEnabled:boolean;
+  weapon:import('../../types/game').WeaponId|undefined;
+  animRef:{current:CharacterAnimState};
+  rbRefs:{current:Record<string,RapierRigidBody|null>};
+  groupRefs:{current:Record<string,THREE.Group|null>};
+  hpGroupRefs:{current:Record<string,THREE.Group|null>};
+  hpFillRefs:{current:Record<string,THREE.Mesh|null>};
+}){
+  return (
+    <RigidBody
+      key={npc.id}
+      ref={(el) => {
+        rbRefs.current[npc.id] = el;
+      }}
+      type="kinematicPosition"
+      colliders={false}
+      collisionGroups={GROUPS_NPC}
+      position={[0, -80, 0]}
+    >
+      <CapsuleCollider args={[0.42, 0.34]} position={[0, 0.85, 0]} />
+      <group
+        ref={(el) => {
+          groupRefs.current[npc.id] = el;
+        }}
+        rotation={[0, npc.rotationY, 0]}
+        visible={false}
+      >
+        <CharacterMesh
+          shirtColor={npc.shirtColor}
+          pantsColor={npc.pantsColor}
+          skinColor={npc.skinColor}
+          hairColor={npc.hairColor}
+          accentColor={npc.accentColor}
+          outfitStyle={npc.outfitStyle}
+          appearance={npc.appearance}
+          weaponId={weapon}
+          mode="idle"
+          lodTier={isActive ? 'full' : 'mid'}
+          shadowsEnabled={shadowsEnabled && isActive}
+          showContactShadow={isActive}
+          animate
+          animStateRef={animRef}
+          phaseOffset={idx * 1.15}
+        />
+        <group
+          ref={(el) => {
+            hpGroupRefs.current[npc.id] = el;
+          }}
+          position={[0, 2.08, 0]}
+          visible={false}
+        >
+          <mesh geometry={hpBgGeo} material={hpBgMat} renderOrder={10} />
+          <mesh
+            ref={(el) => {
+              hpFillRefs.current[npc.id] = el;
+            }}
+            geometry={hpFillGeo}
+            material={hpRedMat}
+            position={[0, 0, 0.01]}
+            renderOrder={11}
+          />
+        </group>
+      </group>
+    </RigidBody>
+  );
+});
 
 /**
  * Centralized, distance-culled NPC, Gang Warfare & Police AI Simulation System (Milestone 3A + 4).
@@ -319,63 +389,9 @@ export function NpcSystem({ shadowsEnabled }: { shadowsEnabled: boolean }) {
         const animRef = animStateRefs.current[npc.id];
         const isActive = zoneStateRef.current[npc.id] ?? false;
         const weapon = rec?.hostile || rec?.faction === 'police' ? rec?.weaponId : 'fists';
-        return (
-          <RigidBody
-            key={npc.id}
-            ref={(el) => {
-              rbRefs.current[npc.id] = el;
-            }}
-            type="kinematicPosition"
-            colliders={false}
-            collisionGroups={GROUPS_NPC}
-            position={[0, -80, 0]}
-          >
-            <CapsuleCollider args={[0.42, 0.34]} position={[0, 0.85, 0]} />
-            <group
-              ref={(el) => {
-                groupRefs.current[npc.id] = el;
-              }}
-              rotation={[0, npc.rotationY, 0]}
-              visible={false}
-            >
-              <CharacterMesh
-                shirtColor={npc.shirtColor}
-                pantsColor={npc.pantsColor}
-                skinColor={npc.skinColor}
-                hairColor={npc.hairColor}
-                accentColor={npc.accentColor}
-                outfitStyle={npc.outfitStyle}
-                appearance={npc.appearance}
-                weaponId={weapon}
-                mode="idle"
-                lodTier={isActive ? 'full' : 'mid'}
-                shadowsEnabled={shadowsEnabled && isActive}
-                showContactShadow={isActive}
-                animate
-                animStateRef={animRef}
-                phaseOffset={idx * 1.15}
-              />
-              <group
-                ref={(el) => {
-                  hpGroupRefs.current[npc.id] = el;
-                }}
-                position={[0, 2.08, 0]}
-                visible={false}
-              >
-                <mesh geometry={hpBgGeo} material={hpBgMat} renderOrder={10} />
-                <mesh
-                  ref={(el) => {
-                    hpFillRefs.current[npc.id] = el;
-                  }}
-                  geometry={hpFillGeo}
-                  material={hpRedMat}
-                  position={[0, 0, 0.01]}
-                  renderOrder={11}
-                />
-              </group>
-            </group>
-          </RigidBody>
-        );
+        return <Pedestrian key={npc.id} npc={npc} idx={idx} isActive={isActive} shadowsEnabled={shadowsEnabled}
+          weapon={weapon} animRef={animRef} rbRefs={rbRefs} groupRefs={groupRefs}
+          hpGroupRefs={hpGroupRefs} hpFillRefs={hpFillRefs}/>;
       })}
 
       {/* Roadside fleeing drivers cleanly released when hijacking occupied vehicles */}

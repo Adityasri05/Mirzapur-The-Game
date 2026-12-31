@@ -112,6 +112,7 @@ export interface PlayerSlice {
   toasts: ToastMessage[];
 
   setInVehicle: (inVehicle: boolean, vehicleId?: string | null) => void;
+  respawnAtHospital: () => void;
   damagePlayer: (amount: number) => void;
   handlePlayerArrest: (fine: number) => void;
   adjustRelationship: (npcId: string, delta: number) => void;

@@ -1,3 +1,4 @@
+import {behindHouse} from '../../world/occlusion';
 import {venueById} from '../../world/venues';
 import {CharacterMesh} from '../actors/CharacterMesh';
 import {Venue} from './Venue';
@@ -718,6 +719,24 @@ function LandmarkPropMesh({
   return null;
 }
 
+const SolidBlock=memo(function SolidBlock({data}:{data:LoadedChunkEntry['data']}){
+  return <>
+      {/* Building colliders mounted independently of frustum culling so collisions never drop behind camera */}
+      {data.colliders.length > 0 && (
+        <RigidBody type="fixed" colliders={false} collisionGroups={GROUPS_WORLD} friction={1.0}>
+          {data.colliders.map((c) => (
+            <CuboidCollider
+              key={c.id}
+              args={[c.width * 0.5, c.height * 0.5, c.depth * 0.5]}
+              position={[c.x, c.height * 0.5, c.z]}
+            />
+          ))}
+        </RigidBody>
+      )}
+
+  </>;
+});
+
 const StreamedChunkNode = memo(function StreamedChunkNode({
   entry,
   assets,
@@ -847,19 +866,6 @@ const StreamedChunkNode = memo(function StreamedChunkNode({
 
   return (
     <group name={`chunk_${data.key}_${lod}`}>
-      {/* Building colliders mounted independently of frustum culling so collisions never drop behind camera */}
-      {isDetail && data.colliders.length > 0 && (
-        <RigidBody type="fixed" colliders={false} collisionGroups={GROUPS_WORLD} friction={1.0}>
-          {data.colliders.map((c) => (
-            <CuboidCollider
-              key={c.id}
-              args={[c.width * 0.5, c.height * 0.5, c.depth * 0.5]}
-              position={[c.x, c.height * 0.5, c.z]}
-            />
-          ))}
-        </RigidBody>
-      )}
-
       {isDetail && data.structures.filter(s=>venueById.get(s.id)?.category === 'shop').map(s=>
         <group key={'seller'+s.id} position={[s.x-4.3,0,s.z+8.1]}>
           <CharacterMesh mode="talk" shirtColor={s.trimColor} skinColor="#995632" pantsColor="#393833" hairColor="#241815" appearance={{headgear:'gamcha'}}/>
@@ -1139,6 +1145,10 @@ export function ChunkStreamer({ shadowsEnabled }: { shadowsEnabled: boolean }) {
     chunkManager.update(liveWorld.playerPos.x, liveWorld.playerPos.z);
     return chunkManager.getLoadedChunks();
   });
+  // Swap collision rings immediately. Spread expensive visual remounts over
+  // successive frames, keeping each old block visible until its replacement is ready.
+  const [target,setTarget]=useState(entries);
+  const pending=useRef<LoadedChunkEntry[]>([]);
   const accRef = useRef(0);
   const lastVersionRef = useRef(chunkManager.getVersion());
   const chunkVisualRefs = useRef<Record<string, THREE.Group | null>>({});
@@ -1418,7 +1428,8 @@ export function ChunkStreamer({ shadowsEnabled }: { shadowsEnabled: boolean }) {
   useEffect(() => {
     const initial = chunkManager.update(liveWorld.playerPos.x, liveWorld.playerPos.z);
     useGameStore.getState().updateChunkStats(initial.stats);
-    setEntries(chunkManager.getLoadedChunks());
+    const loaded=chunkManager.getLoadedChunks();
+    setEntries(loaded);setTarget(loaded);
     lastVersionRef.current = chunkManager.getVersion();
     console.info(
       `[MIRZAPUR] Chunk streamer active (${initial.stats.loadedTotal}/${initial.stats.totalChunks} loaded, district: ${DISTRICT_MAP[initial.districtId].shortLabel}).`,
@@ -1445,11 +1456,17 @@ export function ChunkStreamer({ shadowsEnabled }: { shadowsEnabled: boolean }) {
       _minV.set(e.data.centerX - half, -4, e.data.centerZ - half);
       _maxV.set(e.data.centerX + half, 42, e.data.centerZ + half);
       _chunkBox.set(_minV, _maxV);
-      vis.visible = _frustum.intersectsBox(_chunkBox);
+      vis.visible = _frustum.intersectsBox(_chunkBox) &&
+        !behindHouse(camera.position,e.data.centerX,e.data.centerZ,half);
     }
 
+    const updateVisuals=()=>{
+      if(!pending.current.length)return;
+      const next=pending.current.splice(0,rawDelta>.04?1:2);
+      setEntries(old=>old.map(entry=>next.find(n=>n.data.key===entry.data.key)??entry));
+    };
     accRef.current += Math.min(rawDelta, 0.1);
-    if (accRef.current < 0.2) return;
+    if (accRef.current < 0.2 && chunkManager.getVersion()===lastVersionRef.current) return updateVisuals();
     accRef.current = 0;
 
     const res = chunkManager.update(liveWorld.playerPos.x, liveWorld.playerPos.z);
@@ -1458,17 +1475,27 @@ export function ChunkStreamer({ shadowsEnabled }: { shadowsEnabled: boolean }) {
 
     if (res.changed || curVersion !== lastVersionRef.current) {
       lastVersionRef.current = curVersion;
-      setEntries(chunkManager.getLoadedChunks());
+      const loaded=chunkManager.getLoadedChunks();
+      setTarget(loaded);
+      const p=liveWorld.playerPos;
+      const distance=({data}:LoadedChunkEntry)=>(data.centerX-p.x)**2+(data.centerZ-p.z)**2;
+      // Replace stale visual requests when traveling again.
+      const old=new Map(entries.map(e=>[e.data.key,e.lod]));
+      pending.current=loaded.filter(e=>old.get(e.data.key)!==e.lod)
+        .sort((a,b)=>distance(a)-distance(b));
+
+
       useGameStore.getState().updateChunkStats(res.stats);
     } else if (res.districtId !== prevStats.districtId) {
       useGameStore.getState().updateChunkStats(res.stats);
     }
+    updateVisuals();
   });
 
-  if (activeInteriorId) return null;
+  // Keep static buffers resident during short house visits. Physics is exterior-only.
 
   return (
-    <group name="chunk_streamer_root">
+    <group name="chunk_streamer_root" visible={!activeInteriorId}>
       {/* Continuous seamless green backdrop beneath all chunks eliminates any seam cracks or void horizon */}
       <mesh
         geometry={assets.planeGeo}
@@ -1492,6 +1519,7 @@ export function ChunkStreamer({ shadowsEnabled }: { shadowsEnabled: boolean }) {
       >
         <PlanarWater />
       </WaterSectionBoundary>
+      {!activeInteriorId && target.map(({data,lod})=>lod==='detail'&&data.colliders.length>0&&<SolidBlock key={'solid_'+data.key} data={data}/>)}
       {entries.map((entry) => (
         <StreamedChunkNode
           key={entry.data.key}

@@ -388,7 +388,7 @@ export function evaluateAndApplyPlayerContacts(
     const effectiveMass = isMovingVehicle ? hitterMassKg : PLAYER_MASS_KG;
     // A direct run into an immovable surface stops the whole body. A grazing
     // contact should still slide, and brushing a pedestrian should only stagger.
-    const hardStop = !isMovingVehicle && !npcHitId && closingSpeed >= 3.55 &&
+    const hardStop = !isMovingVehicle && closingSpeed >= 3.55 &&
       closingSpeed >= playerPreSpeed * 0.7;
     const reactionRes = computeContactReaction(hardStop ? Math.max(5.8, closingSpeed) : closingSpeed,
       effectiveMass, PLAYER_MASS_KG);
@@ -638,13 +638,12 @@ export function evaluateAndApplyPlayerContacts(
   liveWorld.collisionDiag.reaction = chosen.reaction;
   liveWorld.collisionDiag.lastHitAt = Math.round(nowSec * 100) / 100;
 
+  if(chosen._pairKey?.startsWith('traffic_')&&chosen.reaction==='knockdown'){
+    trafficEngine.knockOffRider(chosen._pairKey.slice(8),chosen.preContactSpeed);
+  }
   if (chosen.npcHitId) {
-    const npcSpeed = Math.max(chosen.normalClosingSpeed, chosen.preContactSpeed);
-    npcSimEngine.applyPhysicalImpactToNpc(chosen.npcHitId, npcSpeed, posX, posZ, PLAYER_MASS_KG);
-    liveWorld.playerStumbleTimer = Math.max(liveWorld.playerStumbleTimer, 0.28);
-    liveWorld.contactStats.stumblesTriggered += 1;
-    onSoundAndDamage?.('stumble', chosen.severity * 0.4);
-    return chosen;
+    const npcSpeed=chosen.reaction==='knockdown'?Math.max(5.8,chosen.normalClosingSpeed):chosen.normalClosingSpeed;
+    npcSimEngine.applyPhysicalImpactToNpc(chosen.npcHitId,npcSpeed,posX,posZ,PLAYER_MASS_KG);
   }
 
   liveWorld.playerKnockback.x = chosen.pushVx;

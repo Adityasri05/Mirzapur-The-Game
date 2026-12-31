@@ -89,6 +89,41 @@ export function Venue({s,detail,shadow}:{s:ChunkStructureDef;detail:boolean;shad
       for(let i=-w/2+2;i<w/2;i+=2)box(i,h-2.3,7.3,.17,3.3,.2,ivory);
       box(-w*.26,h+.92,-2,5,1.84,5,ivory);
     }
+    if(category==='school'){
+      // Covered verandah, railing, school colours and a rooftop clock.
+      for(let i=-4;i<=4;i++){
+        box(i*2.12,6.6,7.54,.18,4.7,.34,ivory);
+        if(i)box(i*2.12,1.56,8.57,.24,3,.24,accent);
+      }
+      box(0,5.04,7.68,w,.28,1.58,ivory);
+      box(0,5.94,8.32,w,.12,.12,accent);
+      box(0,h+.62,6.38,3.45,3.6,2.1,accent);
+      parts.push(<mesh key="clock" geometry={geo('sphere10')} material={paint({color:ivory})}
+        position={[0,h+.62,7.5]} scale={[1.28,1.28,.13]}/>);
+      box(.3,h+.76,7.67,.75,.1,.05,glass,.43);
+      box(0,h+1.08,7.68,.09,.93,.06,glass);
+      for(const side of [-1,1]){
+        box(side*7,1,8.95,5.8,.86,.13,'#d39845');
+        box(side*7,.41,8.91,5.8,.82,.31,accent);
+        box(side*7,1.49,8.95,6,.16,.31,ivory);
+      }
+    }
+    if(category==='library'||category==='food'){
+      for(const side of [-1,1]){
+        box(side*4.35,1.48,7.35,3.7,2.48,.2,'#472e23');
+        for(let r=0;r<3;r++){
+          box(side*4.35,.59+r*.72,7.49,3.58,.08,.24,'#c39056');
+          if(category==='library')for(let i=0;i<15;i++)
+            box(side*4.35+i*.22-1.54,.93+r*.72,7.55,.17,.48+.05*(i%4),.12,
+              [accent,'#bc4729','#cdac57','#3a7074',ivory][(i+r)%5]);
+          else box(side*4.35,.96+r*.72,7.51,2.81-.51*(r%2),.066,.08,'#f6cc89');
+        }
+      }
+    }
+    if(category==='pharmacy'){
+      box(-6,1.62,7.35,2,.51,.11,'#62f395');
+      box(-6,1.62,7.35,.51,2,.11,'#62f395');
+    }
     if(category==='clinic'){
       box(0,h-2,7.46,3.5,3.5,.2,ivory);
       box(0,h-2,7.62,2.6,.8,.14,accent);
