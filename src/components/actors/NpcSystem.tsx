@@ -307,7 +307,7 @@ export function NpcSystem({ shadowsEnabled }: { shadowsEnabled: boolean }) {
         }
       }
 
-      const nextAnim = mapBehaviorToAnim(
+      const nextAnim = rec.swing>0 && !rec.hitStunTimer && !rec.knockdownTimer && !rec.recoverTimer ? 'attack' : mapBehaviorToAnim(
         rec.behavior,
         rec.moving,
         rec.hitStunTimer,
@@ -336,7 +336,7 @@ export function NpcSystem({ shadowsEnabled }: { shadowsEnabled: boolean }) {
         needsReactSync = true;
       }
 
-      const nextWeapon = rec.hostile || rec.faction === 'police' ? rec.weaponId : 'fists';
+      const nextWeapon = rec.retaliation ? 'fists' : rec.hostile || rec.faction === 'police' ? rec.weaponId : 'fists';
       if (weaponStateRef.current[rec.def.id] !== nextWeapon) {
         weaponStateRef.current[rec.def.id] = nextWeapon;
         needsReactSync = true;

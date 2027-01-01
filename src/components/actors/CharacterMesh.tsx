@@ -250,6 +250,11 @@ function AnimatedCharacter({ asset, mode = 'idle', shirtColor, pantsColor, appea
 }
 
 export const CharacterMesh = memo(function CharacterMesh(props: CharacterMeshProps & { playerCharacter?: boolean }) {
+  // The imported hiker has a fixed outfit and hides the resident's hair and dress.
+  if (!props.playerCharacter && (props.appearance?.gender === 'female' ||
+      props.outfitStyle === 'sari' || props.outfitStyle === 'salwar_kurta')) {
+    return <ProceduralCharacter {...props} />;
+  }
   return <ImportedCharacter {...props} />;
 });
 

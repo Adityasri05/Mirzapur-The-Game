@@ -585,6 +585,7 @@ function ActiveVehicleRig({
                   phys.mass,
                 );
                 if (impact.reacted) {
+                  npcSimEngine.provoke(rec);
                   soundEngine.playMeleeHit(impact.kind === 'knockdown');
                   liveWorld.cameraShake = Math.min(0.28, liveWorld.cameraShake + 0.09);
                   speed *= 0.86;

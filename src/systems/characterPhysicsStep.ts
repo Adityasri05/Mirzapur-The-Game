@@ -595,6 +595,7 @@ export function evaluateAndApplyPlayerContacts(
     const dz = posZ - rec.z;
     const d = Math.hypot(dx, dz);
     if (d < 0.84) {
+      if (-(preStepVx*dx+preStepVz*dz)>d*.65) npcSimEngine.provoke(rec);
       const hit: Obb2DContact = {
         hit: true,
         dist: d,

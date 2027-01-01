@@ -1,3 +1,4 @@
+import {isPointInWater,isPointOnRoad} from '../world/roadNetwork';
 import {blockedByCraft,vehicleProps,insideVehicle} from '../world/transportBodies';
 import { VEHICLE_SPECS } from '../data/vehicles';
 import { OPEN_WORLD_NPCS } from '../data/npcPopulation';
@@ -30,6 +31,9 @@ export const NPC_MAX_ACTIVE_AI = 28;
 export const NPC_MAX_ACTIVE_COMBAT = 6;
 
 export interface NpcRuntimeRecord {
+  stroll?: NpcDefinition['position'][];
+  retaliation: number;
+  swing: number;
   def: NpcDefinition;
   x: number;
   y: number;
@@ -194,6 +198,76 @@ function canMoveTo(nx: number, nz: number): boolean {
 export class NpcSimulationEngine {
   readonly records: NpcRuntimeRecord[] = [];
   readonly byId = new Map<string, NpcRuntimeRecord>();
+  private duel: {a:NpcRuntimeRecord;b:NpcRuntimeRecord;time:number;turn:number} | null = null;
+  private nextDuel = 15;
+  private walkingTime = 0;
+
+  provoke(rec:NpcRuntimeRecord) {
+    if (rec.defeated || rec.surrendered || rec.hostile || !rec.visible || rec.def.id===liveWorld.talkingNpcId) return;
+    if (rec.seatAnchorId) {
+      seatRegistry.releaseSeat(rec.def.id);
+      rec.seatAnchorId=null;
+      rec.seatHeight=null;
+      rec.y=0;
+    }
+    rec.hostile=true;
+    rec.retaliation=12;
+    rec.attackCooldown=.85;
+    rec.fleeTimer=0;
+    liveWorld.ambientSubtitle={npcId:rec.def.id,speaker:rec.def.name,
+      text:'Dekh ke chalo! Dhakka kyun diya?',expiresAt:performance.now()*.001+2.5};
+  }
+
+  // One local dispute at a time. Never use the player damage or crime path here.
+  private stepDispute(dt:number, px:number,pz:number,allowed:boolean,now:number) {
+    if (!allowed) {this.duel=null;return}
+    if (!this.duel) {
+      this.nextDuel-=dt;
+      if (this.nextDuel>0) return;
+      this.nextDuel=4;
+      const walkers=this.records.filter(r=>r.zone==='active' && r.visible && !r.defeated &&
+        !r.surrendered && !r.hostile && !r.fleeTimer && !r.knockdownTimer && !r.recoverTimer &&
+        r.behavior==='walk' && r.def.roleCategory==='pedestrian' && r.combatProfile==='civilian' &&
+        r.distSqToPlayer<22*22 && r.health>24);
+      for (const a of walkers) {
+        const b=walkers.find(r=>r!==a && Math.hypot(a.x-r.x,a.z-r.z)<4 &&
+          worldSpatialGrid.raycastSegment(a.x,1,a.z,r.x,1,r.z,.2)>.95);
+        if (!b) continue;
+        this.duel={a,b,time:0,turn:0};
+        this.nextDuel=48+Math.random()*47;
+        liveWorld.ambientSubtitle={npcId:a.def.id,speaker:a.def.name,text:'Arre! Pehle meri baat suno!',expiresAt:now+2};
+        break;
+      }
+    }
+    const d=this.duel;
+    if(!d)return;
+    const {a,b}=d;
+    d.time+=dt;
+    if(d.time>8 || [a,b].some(r=>r.hostile||r.defeated||!r.visible||r.knockdownTimer>0||
+      r.hitStunTimer>.4||r.surrendered||Math.hypot(px-r.x,pz-r.z)>30)){
+      this.duel=null;return;
+    }
+    const gap=Math.hypot(a.x-b.x,a.z-b.z);
+    for(const r of [a,b]){
+      const other=r===a?b:a;
+      const dx=other.x-r.x,dz=other.z-r.z;
+      r.behavior='combat';
+      r.yaw=smoothTurn(r.yaw,Math.atan2(-dx,-dz),10,dt);
+      const step=(gap>1.16?1.65:gap<.9?-1:0)*dt/Math.max(.01,gap);
+      const x=r.x+dx*step,z=r.z+dz*step;
+      r.moving=!!step && canMoveTo(x,z) && !parkedVehicleAt(x,z);
+      if(r.moving){r.x=x;r.z=z}
+    }
+    if(gap<1.42 && d.time>1+d.turn*.98 &&
+      worldSpatialGrid.raycastSegment(a.x,1,a.z,b.x,1,b.z,.2)>.95){
+      const attacker=d.turn%2?b:a, target=attacker===a?b:a;
+      attacker.swing=.49;
+      target.hitStunTimer=.31;
+      target.health=Math.max(1,target.health-4);
+      if(++d.turn===5){target.knockdownTimer=1.35;this.duel=null}
+    }
+  }
+
   private chatterGlobalCooldown = 3.5;
 
   constructor(defs: NpcDefinition[] = OPEN_WORLD_NPCS) {
@@ -201,6 +275,9 @@ export class NpcSimulationEngine {
   }
 
   reset(defs: NpcDefinition[] = OPEN_WORLD_NPCS): void {
+    this.duel = null;
+    this.nextDuel = 15;
+    this.walkingTime=0;
     this.records.length = 0;
     this.byId.clear();
     this.chatterGlobalCooldown = 3.5;
@@ -213,6 +290,7 @@ export class NpcSimulationEngine {
       const weaponId = inferNpcWeapon(def, combatProfile);
       const maxHealth = inferMaxHealth(def, combatProfile);
       const rec: NpcRuntimeRecord = {
+        retaliation: 0, swing: 0,
         def,
         x: def.position.x,
         y: def.position.y,
@@ -374,7 +452,7 @@ export class NpcSimulationEngine {
       rec.respawnTimer = 45.0;
       defeated = true;
       alliesAlerted = this.alertFactionAllies(rec.faction, rec.x, rec.z, 26, rec.def.id);
-    } else if (rec.combatProfile === 'civilian') {
+    } else if (rec.combatProfile === 'civilian' && !rec.retaliation) {
       if (rec.health < rec.maxHealth * 0.6) {
         rec.surrendered = true;
         rec.behavior = 'surrender';
@@ -482,6 +560,8 @@ export class NpcSimulationEngine {
       distEvent = null;
     }
 
+    this.walkingTime+=dt;
+    this.stepDispute(dt,playerX,playerZ,!wantedLevel && !talkingNpcId && !distEvent,nowSec);
     let activeCount = 0;
     let midCount = 0;
     let culledCount = 0;
@@ -502,6 +582,14 @@ export class NpcSimulationEngine {
     for (let i = 0; i < this.records.length; i++) {
       const rec = this.records[i];
       const def = rec.def;
+      rec.swing=Math.max(0,rec.swing-dt);
+      if(rec.retaliation>0){
+        rec.retaliation=Math.max(0,rec.retaliation-dt);
+        if(!rec.retaliation || Math.hypot(playerX-rec.x,playerZ-rec.z)>18 || rec.surrendered || rec.defeated){
+          rec.retaliation=0;
+          rec.hostile=false;
+        }
+      }
 
       // Handle defeated NPC respawn once far from player
       if (rec.defeated) {
@@ -620,7 +708,24 @@ export class NpcSimulationEngine {
 
       // Resolve schedule
       const sched = resolveActiveSchedule(def, gameHour);
-      const schedBehavior = sched?.behavior ?? def.defaultBehavior ?? 'idle';
+      let schedBehavior = sched?.behavior ?? def.defaultBehavior ?? 'idle';
+      // Short breaks near a workplace keep mission contacts within reach of their markers.
+      const anchor=sched?.anchor??def.position;
+      const onBreak=nextZone!=='culled' && (schedBehavior==='idle' || schedBehavior==='work') &&
+        (this.walkingTime+i*7)%36<14 && !rec.hostile && !rec.seatAnchorId;
+      if(onBreak && (!rec.stroll || (rec.stroll.length && rec.stroll[1]!==anchor))){
+        rec.stroll=[];
+        for(let k=0;k<8;k++){
+          const angle=(i+k)*Math.PI/4;
+          const x=anchor.x+Math.cos(angle)*2.4,z=anchor.z+Math.sin(angle)*2.4;
+          if(!canMoveTo(x,z)||parkedVehicleAt(x,z)||isPointOnRoad(x,z,.25)||isPointInWater(x,z,0))continue;
+          if(worldSpatialGrid.raycastSegment(anchor.x,1,anchor.z,x,1,z,.42)<1)continue;
+          rec.stroll.push({x,y:0,z},anchor);
+          if(rec.stroll.length===4)break;
+        }
+      }
+      const strolling=onBreak && !!rec.stroll?.length;
+      if(strolling)schedBehavior='walk';
       if (schedBehavior === 'indoor' && !rec.hostile && wantedLevel === 0) {
         if (rec.seatAnchorId) {
           seatRegistry.releaseSeat(def.id);
@@ -682,6 +787,11 @@ export class NpcSimulationEngine {
         continue;
       }
 
+      if(this.duel && (rec===this.duel.a || rec===this.duel.b)){
+        this.writeLive(rec);
+        continue;
+      }
+
       // Relationship & district-hostility-driven hostility check for gangs
       if (
         nextZone === 'active' &&
@@ -708,14 +818,14 @@ export class NpcSimulationEngine {
         activeCombatNpcCount++;
         rec.attackCooldown = Math.max(0, rec.attackCooldown - simDt);
 
-        const useFirearm =
+        const useFirearm = !rec.retaliation &&
           (rec.combatProfile === 'armed_guard' ||
             rec.combatProfile === 'defensive_bodyguard' ||
             (isPolicePursuing && wantedCfg.lethalForce)) &&
           (rec.weaponId === 'country_pistol' || rec.weaponId === 'revolver' || wantedCfg.lethalForce);
 
         const effectiveWeapon: WeaponId =
-          isPolicePursuing && wantedCfg.lethalForce ? 'revolver' : rec.weaponId;
+          rec.retaliation ? 'fists' : isPolicePursuing && wantedCfg.lethalForce ? 'revolver' : rec.weaponId;
         const preferCover =
           useFirearm && rec.health < rec.maxHealth * 0.45 && distToPlayer > 5.0;
 
@@ -745,7 +855,7 @@ export class NpcSimulationEngine {
                 ? 'search'
                 : 'combat';
 
-          const desiredGap = useFirearm ? 10.5 : 2.1;
+          const desiredGap = useFirearm ? 10.5 : 1.25;
           if (distToPlayer > desiredGap) {
             const spd = isPolicePursuing ? 3.4 + wantedLevel * 0.25 : 3.2;
             const ux = dxp / Math.max(0.01, distToPlayer);
@@ -772,12 +882,12 @@ export class NpcSimulationEngine {
         }
 
         // Execute attack when in range and cooldown elapsed (respects LOS for firearms)
-        const maxAtkRange = useFirearm ? 24 : 2.55;
+        const maxAtkRange = useFirearm ? 24 : 1.65;
         if (rec.hitStunTimer <= 0 && rec.attackCooldown <= 0 && distToPlayer <= maxAtkRange) {
           const losClear =
-            !useFirearm ||
             worldSpatialGrid.raycastSegment(rec.x, 1.4, rec.z, playerX, 1.2, playerZ, 0.25) > 0.78;
           if (losClear) {
+            rec.swing=.5;
             rec.attackCooldown = useFirearm ? 1.45 : 1.05;
             const dmg = useFirearm ? (wantedLevel >= 4 ? 12 : 9) : rec.combatProfile === 'police' ? 7 : 10;
             onEnemyStrike?.({
@@ -897,7 +1007,7 @@ export class NpcSimulationEngine {
           rec.fleeTimer = Math.max(0, rec.fleeTimer - simDt);
         }
 
-        const activeWps = sched?.waypoints ?? def.waypoints;
+        const activeWps = strolling ? rec.stroll : sched?.waypoints ?? def.waypoints;
         if ((schedBehavior === 'walk' || schedBehavior === 'patrol') && activeWps && activeWps.length > 1) {
           const idx = rec.wpIndex % activeWps.length;
           const target = activeWps[idx];
@@ -909,7 +1019,7 @@ export class NpcSimulationEngine {
             rec.wpIndex = (idx + 1) % activeWps.length;
             rec.moving = false;
           } else {
-            const speed = sched?.walkSpeed ?? def.walkSpeed ?? 1.45;
+            const speed = strolling ? .88 : sched?.walkSpeed ?? def.walkSpeed ?? 1.45;
             let vx = dx / dist;
             let vz = dz / dist;
 
@@ -986,10 +1096,10 @@ export class NpcSimulationEngine {
               rec.x = nx;
               rec.z = nz;
               rec.moving = true;
-            } else if (canMoveTo(nx, rec.z) && !parkedVehicleAt(nx,rec.z)) {
+            } else if (Math.abs(vx)>.12 && canMoveTo(nx, rec.z) && !parkedVehicleAt(nx,rec.z)) {
               rec.x = nx;
               rec.moving = true;
-            } else if (canMoveTo(rec.x, nz) && !parkedVehicleAt(rec.x,nz)) {
+            } else if (Math.abs(vz)>.12 && canMoveTo(rec.x, nz) && !parkedVehicleAt(rec.x,nz)) {
               rec.z = nz;
               rec.moving = true;
             } else {

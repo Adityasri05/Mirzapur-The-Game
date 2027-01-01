@@ -505,7 +505,7 @@ export function PlayerController({ shadowsEnabled }: PlayerControllerProps) {
           for (const npc of NPC_ROSTER) {
             if (!npc.interactable || !npc.dialogueId) continue;
             const live = liveWorld.npcs[npc.id];
-            if(live && !live.visible)continue;
+            if(live && (!live.visible || live.hostile))continue;
             const nx = live ? live.x : npc.position.x;
             const nz = live ? live.z : npc.position.z;
             const d = Math.hypot(pos.x - nx, pos.z - nz);

@@ -70,7 +70,7 @@ function marketWalker(
 
 export const OPEN_WORLD_NPCS: NpcDefinition[] = [
   // =========================================================================
-  ...streetRoutes.map(([x,z,ew,districtId],i):NpcDefinition=>{
+  ...streetRoutes.flatMap(([x,z,ew,districtId],i):NpcDefinition[]=>{
     const female=i%2===0,senior=i%7===1||i%11===2;
     const first=(female?['Zoya','Poonam','Maya','Aarti','Mansi','Geeta','Anjali','Deepa','Tara','Kavita']:
       ['Prakash','Rahul','Kabir','Dev','Arun','Rajan','Manoj','Himanshu','Aman','Gopal'])[Math.floor(i/2)%10];
@@ -86,9 +86,21 @@ export const OPEN_WORLD_NPCS: NpcDefinition[] = [
       x,x,z,senior?.94:1.14+i%6*.093,['आज बाज़ार में कितनी रौनक है।','मौसम बदल रहा है।','घाट तक पैदल चलें?','चाय पीने चलोगे?'][i%4]);
     const at=(a:number)=>({x:x+(ew?a:0),y:0,z:z+(ew?0:a)});
     const waypoints=[at(10*sign),at(-10*sign)];
-    return {...n,districtId,waypoints,skinColor:['#965839','#c28763','#a97053','#73462f','#a66547'][i%5],
+    const local:NpcDefinition={...n,districtId,waypoints,skinColor:['#965839','#c28763','#a97053','#73462f','#a66547'][i%5],
       hairColor:senior?'#77706b':'#211915',pantsColor:['#323747','#4e423b','#655847'][i%3],
       schedule:[{startHour:0,endHour:24,behavior:'walk',waypoints,walkSpeed:n.walkSpeed}]};
+    // Offset the second walker in space and time, keeping both on the surveyed pavement.
+    const woman=!female;
+    const otherName=(woman?['Rekha','Sunita','Ritu','Farah','Naina','Radha','Simran','Isha','Sonal']:
+      ['Harish','Samar','Deepak','Naveen','Shyam','Amir','Vivek','Ashok','Vijay'])[Math.floor(i/2)%9]
+      +' '+['Rai','Yadav','Das','Shah','Joshi'][Math.floor(i/18)];
+    const other=marketWalker('crosswalk_'+i,otherName,['Florist','Bank clerk','Designer','Pharmacist','Baker'][i%5],
+      woman?(i%4===1?'sari':'salwar_kurta'):'shirt',['#bc3948','#00776d','#8250a5','#cc772a','#2c6694'][i%5],
+      {gender:woman?'female':'male',ageGroup:'adult',hairStyle:woman?(i%4===1?'female_bun':'female_braid'):undefined,
+       scarfColor:woman?'#ffc969':undefined,heightScale:.93+i%5*.025},x,x,z,1.06+i%5*.109,'Aage bazaar tak chaloge?');
+    const path=[at(-9*sign),at(9*sign)];
+    return [local,{...other,position:at(7*sign),districtId,waypoints:path,
+      schedule:[{startHour:0,endHour:24,behavior:'walk',waypoints:path,walkSpeed:other.walkSpeed}]}];
   }),
   ...neighbours.map(([x,z,districtId,name,role,gender,ageGroup,color,line,extra],i):NpcDefinition=>{
     const senior=ageGroup==='senior',female=gender==='female';
@@ -103,6 +115,12 @@ export const OPEN_WORLD_NPCS: NpcDefinition[] = [
   }),
   // DISTRICT 1: MAIN CHOWK & BAZAAR (Story Core + Busy Market + Tea Stall)
   // =========================================================================
+  marketWalker('chowk_sudha','Sudha','Textile merchant','sari','#c22c5e',
+    {gender:'female',hairStyle:'female_bun',scarfColor:'#ffc249',heightScale:.97},
+    -13,-26,8.25,1.08,'Aaj dukaan par Banarasi saariyan aayi hain.'),
+  marketWalker('chowk_anita','Anita','Architect','salwar_kurta','#00877d',
+    {gender:'female',hairStyle:'female_braid',scarfColor:'#ffb34b'},
+    -17,-12.5,9.25,1.32,'Chowk ki purani imaaratein dekhi hain?'),
   marketWalker('chowk_meena', 'Meena', 'Flower seller', 'sari', '#ae2456',
     { gender: 'female', hairStyle: 'female_bun', heightScale: 0.94, scarfColor: '#f6ac36' },
     -22, -5, -6.05, 1.16, 'Gende ki mala le lo, subah ke taaze phool hain!'),
