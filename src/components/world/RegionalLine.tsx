@@ -1,3 +1,6 @@
+import {craftPose,hulls,gearIndices,gearLift,type Craft} from '../../world/transportBodies';
+import {GROUPS_VEHICLE} from '../../engine/physicsGroups';
+import type {RapierRigidBody} from '@react-three/rapier';
 import {useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {useFrame} from '@react-three/fiber';
 import {CuboidCollider,RigidBody,type RapierCollider} from '@react-three/rapier';
@@ -37,7 +40,9 @@ function Commuter({id,airport,hub}:{id:number;airport:boolean;hub:number}){
     const ride=commuter(t.time,airport,hub,id);
     g.visible=ride.visible;
     const f=ride.atGate;
-    g.position.set((id-1.5)*1.2+(ride.boarding?.3:-.3),0,airport?50+26*f:17-15*f);
+    const lane=(id-1.5)*1.2+(ride.boarding?.3:-.3);
+    const door=id<2?-6.7:6.7;
+    g.position.set(airport?lane:THREE.MathUtils.lerp(lane,door,f),0,airport?50+25.5*f:17-14.85*f);
     g.rotation.y=airport===ride.boarding?0:Math.PI;
   });
   return <group ref={ref}><Passenger id={id} walk/></group>
@@ -206,8 +211,73 @@ function RailWheels(){
     <cylinderGeometry args={[.43,.43,.24,16]}/><meshStandardMaterial color="#343639" metalness={.5}/>
   </instancedMesh>
 }
+// Body and visuals share one interpolated transform, including take-off bank.
+function Transport({kind,id,children}:{kind:Craft;id:number;children:React.ReactNode}){
+  const rotorPhase=useRef(0),lastLift=useRef(0);
+  const body=useRef<RapierRigidBody>(null),visual=useRef<THREE.Group>(null);
+  const init=useMemo(()=>{
+    const p=craftPose(kind,id);
+    return {position:new THREE.Vector3(p.x,p.y,p.z),rotation:new THREE.Euler(p.pitch,p.yaw,p.bank,'YXZ')};
+  },[kind,id]);
+  const q=useMemo(()=>new THREE.Quaternion(),[]);
+  const e=useMemo(()=>new THREE.Euler(),[]);
+  useFrame((_,dt)=>{
+    const rb=body.current;
+    if(!rb?.isValid())return;
+    const p=craftPose(kind,id);
+    const d=(p.x-liveWorld.playerPos.x)**2+(p.z-liveWorld.playerPos.z)**2;
+    visual.current!.visible=d<(kind==='rail'?420:500)**2;
+    q.setFromEuler(e.set(p.pitch,p.yaw,p.bank,'YXZ'));
+    const old=rb.translation();
+    // Reset after a teleport instead of sweeping a collider across the city.
+    if((old.x-p.x)**2+(old.z-p.z)**2+(old.y-p.y)**2>20**2){
+      rb.setTranslation(p,true);rb.setRotation(q,true);
+    }
+    rb.setNextKinematicTranslation(p);
+    rb.setNextKinematicRotation(q);
+    if(kind==='air'){
+      const lift=gearLift(p.y-.12);
+      if(lift!==lastLift.current){
+        for(const i of gearIndices){
+          const [x,y,z]=hulls.air[i];
+          rb.collider(i)?.setTranslationWrtParent({x,y:y+lift*1.85,z});
+        }
+        lastLift.current=lift;
+      }
+    }
+    if(kind==='heli'){
+      rotorPhase.current+=Math.min(dt,.1)*(t.ride==='heli'&&t.id===id?25:1);
+      q.setFromEuler(e.set(0,rotorPhase.current,0));
+      for(const i of [5,6])rb.collider(i)?.setRotationWrtParent(q);
+    }
+  });
+  return <RigidBody ref={body} type="kinematicPosition" colliders={false} {...init}
+    collisionGroups={GROUPS_VEHICLE} friction={.35} restitution={0}>
+    {hulls[kind].map(([x,y,z,w,h,d],i)=><CuboidCollider key={i} position={[x,y,z]} args={[w/2,h/2,d/2]}/>)}
+    <group ref={visual}>{children}</group>
+  </RigidBody>;
+}
+function CoachDoors(){
+  const left=useRef<THREE.Group>(null),right=useRef<THREE.Group>(null);
+  const panels=useMemo(()=>[-1,1].map(dir=>{
+    const out:Block[]=[];
+    for(const x of [-16,0,16])for(const end of [-1,1]){
+      const side=1; // Local +Z faces the platform at both termini.
+      const u=x+end*6.7+dir*.32;
+      out.push([u,1.94,side*1.66,.63,2.48,.05,'#899eaf'],
+        [u,2.29,side*1.7,.44,.79,.04,glass],[u-dir*.22,1.47,side*1.71,.035,.35,.04,steel]);
+    }
+    return out;
+  }),[]);
+  useFrame(()=>{
+    const phase=t.time%period;
+    const f=THREE.MathUtils.smoothstep(Math.min(phase,dwell-phase),0,.95);
+    left.current!.position.x=-.61*f;right.current!.position.x=.61*f;
+  });
+  return <><group ref={left}><Blocks data={panels[0]}/></group>
+    <group ref={right}><Blocks data={panels[1]}/></group></>;
+}
 function Train({id}:{id:number}){
-  const ref=useRef<THREE.Group>(null);
   const parts=useMemo(()=>{
     const b:Block[]=[];
     for(let car=-1;car<=1;car++){
@@ -216,10 +286,14 @@ function Train({id}:{id:number}){
         [x,.57,0,13,.52,2.6,steel],[x,1.51,0,15.75,.14,3.17,gold]);
       for(const side of [-1,1]){
         for(let w=-4;w<=4;w++)b.push([x+w*1.26,2.35,side*1.58,1.04,.86,.08,glass]);
-        for(const e of [-1,1])b.push([x+6.7*e,1.92,side*1.59,1.31,2.57,.1,'#778899'],[x+6.7*e,2.31,side*1.66,.75,.78,.1,glass],[x+5.2*e,.5,side*.97,3,.74,.42,'#191d20']);
+        for(const e of [-1,1])b.push([x+6.7*e,1.92,side*1.59,1.31,2.57,.1,'#192433'],
+          [x+6.7*e,.58,side*1.66,1.48,.11,.36,steel],[x+6.7*e,.64,side*1.78,1.47,.04,.09,gold],[x+5.2*e,.5,side*.97,3,.74,.42,'#191d20']);
       }
     }
     for(const s of [-1,1]){
+      for(let j=-3;j<=3;j++)b.push([s*8,1.97,j*.4,.41,2.66,.28,'#282d33']);
+      b.push([s*24.03,2.95,0,.18,.29,1.5,steel],[s*24.14,2.95,0,.04,.12,.98,gold],
+        [s*24.04,1.88,0,.14,.11,2.86,red]);
       b.push([23.9*s,2.35,0,.2,1.05,2.68,glass],[24.03*s,2.36,0,.08,1.09,.09,cream],
         [23.96*s,1.04,0,.19,.27,2.85,steel],[24*s,.59,0,.56,.26,.4,steel]);
       for(const side of [-1,1])b.push([24.08*s,1.49,side*.99,.16,.3,.32,'#fff9b1']);
@@ -230,12 +304,7 @@ function Train({id}:{id:number}){
     }
     return b;
   },[]);
-  useFrame(()=>{
-    const v=service(t.time,id),g=ref.current!;
-    g.position.set(v.x,0,v.z);g.rotation.y=v.index*Math.PI/2;
-    g.visible=Math.hypot(v.x-liveWorld.playerPos.x,v.z-liveWorld.playerPos.z)<420;
-  });
-  return <group ref={ref}><Blocks data={parts}/><RailWheels/></group>
+  return <Transport kind="rail" id={id}><Blocks data={parts}/><RailWheels/><CoachDoors/></Transport>
 }
 function Airfoils(){
   const [wing,fin]=useMemo(()=>{
@@ -250,36 +319,56 @@ function Airfoils(){
   </>
 }
 function Aircraft({id,heli=false}:{id:number;heli?:boolean}){
-  const ref=useRef<THREE.Group>(null),rotor=useRef<THREE.Group>(null);
+  const rotor=useRef<THREE.Group>(null);
   const parts=useMemo(()=>{
     const b:Block[]=heli?[[0,2,-4,.5,.55,6,steel],[0,2.85,-6.7,.21,2.3,1,red],[0,3.55,0,.25,1,.25,steel]]:
       [[0,3,-8,8,.2,2.1,cream]];
     for(const s of [-1,1]){
-      if(heli)b.push([s,.21,0,.17,.18,4.7,steel],[s,.65,0,.15,1,.19,steel]);
+      if(heli){
+        b.push([s,.21,0,.17,.18,4.7,steel],[s,.65,0,.15,1,.19,steel],
+          [s*1.27,2.18,.48,.13,.86,.95,glass],[s*1.23,2.19,-.66,.13,.78,.97,glass],
+          [s*1.32,1.58,-.32,.11,.07,.3,steel],[s*1.24,1.51,.55,.14,.12,1.34,red],
+          [s*.51,3.06,-.59,.55,.51,1.92,steel],[s*.51,3.07,-1.57,.37,.32,.08,'#181c22'],
+          [s*.66,2.15,-5.5,1.4,.1,.7,red],[s*.99,.66,-1.26,.12,1,.12,steel]);
+        for(let j=0;j<5;j++)b.push([s*.81,3.07,-1.1+j*.23,.05,.31,.09,'#141d22']);
+      }
       else{
         for(let j=-6;j<=6;j++)b.push([s*1.61*Math.sqrt(1-j*j/100),2.8,j,.12,.45,.45,glass]);
-        b.push([s*1.1,.44,0,.52,.85,1,'#191e25'],[s*10.36,2.41,-2.36,.18,1.02,1.55,red]);
+        b.push([s*4.7,1.95,.14,.41,.6,1.65,steel],
+          [s*10.46,2.93,-2.36,.19,.11,1.57,s<0?'#ed3a28':'#29b877'],
+          [s*1.37,2.48,5.5,.16,1.73,.85,cream],[s*1.43,2.85,5.5,.13,.41,.36,glass],[s*10.36,2.41,-2.36,.18,1.02,1.55,red]);
       }
     }
+
     return b;
   },[heli]);
-  useFrame(()=>{
-    const g=ref.current!;
-    if(heli){
-      const flying=t.ride==='heli'&&t.id===id;
-      const p=flying?t:point(id,0,78);
-      g.position.set(p.x,flying?t.height:.12,p.z);
-      g.rotation.y=flying?t.heading:Math.PI;
-      rotor.current!.rotation.y=t.time*(flying?25:1);
-    }else{
-      const v=air(t.time,id);
-      g.position.set(v.x,v.y+.12,v.z);g.rotation.set(v.pitch,v.yaw,v.bank,'YXZ');
+  const gear=useRef<THREE.Group>(null);
+  const tail=useRef<THREE.Group>(null);
+  useFrame((_,dt)=>{
+    if(!heli){
+      const lift=gearLift(air(t.time,id).y);
+      gear.current!.position.y=lift*1.85;
+      gear.current!.visible=lift<1;
+      return;
     }
-    g.visible=g.position.distanceToSquared(liveWorld.playerPos as THREE.Vector3)<500**2;
+    const spinning=t.ride==='heli'&&t.id===id;
+    const speed=spinning?25:1;
+    rotor.current!.rotation.y+=Math.min(dt,.1)*speed;
+    tail.current!.rotation.x-=Math.min(dt,.1)*speed*3.5;
   });
-  return <group ref={ref}>
+  return <Transport kind={heli?'heli':'air'} id={id}>
     <Blocks data={parts}/>
-    {!heli&&<Airfoils/>}
+    {!heli&&<><Airfoils/><group ref={gear}>
+      <Blocks data={[[0,.73,6.25,.15,1.15,.15,steel],[-1.1,.67,0,.14,.88,.14,steel],[1.1,.67,0,.14,.88,.14,steel]]}/>
+      {[-1,1].map(side=><group key={side}>
+        <mesh position={[side*1.1,.33,0]} rotation-z={Math.PI/2}>
+          <cylinderGeometry args={[.43,.43,.45,20]}/><meshStandardMaterial color="#191e23"/>
+        </mesh>
+        <mesh position={[side*.15,.21,6.25]} rotation-z={Math.PI/2}>
+          <cylinderGeometry args={[.31,.31,.19,18]}/><meshStandardMaterial color="#202328"/>
+        </mesh>
+      </group>)}
+    </group></>}
     <mesh position={[0,heli?1.95:2.55,0]} scale={heli?[1.35,1.35,2.63]:[1.66,1.65,10]}>
       <sphereGeometry args={[1,24,16]}/><meshStandardMaterial color={heli?gold:'#efece4'}/>
     </mesh>
@@ -288,10 +377,15 @@ function Aircraft({id,heli=false}:{id:number;heli?:boolean}){
     </mesh>
     {!heli&&[-1,1].map(side=><group key={side} position={[side*4.7,1.28,.55]} rotation-x={Math.PI/2}>
       <mesh><cylinderGeometry args={[.85,.59,3.7,18]}/><meshStandardMaterial color="#a0abb6" metalness={.48} roughness={.32}/></mesh>
+      <mesh position-y={1.86} rotation-x={Math.PI/2}><torusGeometry args={[.78,.083,8,32]}/><meshStandardMaterial color="#d5dadd" metalness={.65}/></mesh>
+      <mesh position-y={1.9}><coneGeometry args={[.18,.42,16]}/><meshStandardMaterial color="#abb7be"/></mesh>
       <mesh position-y={1.86} rotation-x={-Math.PI/2}><circleGeometry args={[.71,18]}/><meshStandardMaterial color="#16212c"/></mesh>
     </group>)}
     {heli&&<group ref={rotor} position={[0,4,0]}><Blocks data={[[0,0,0,13,.08,.26,steel],[0,0,0,.26,.08,13,steel]]}/></group>}
-  </group>
+    {heli&&<group ref={tail} position={[.24,2.83,-6.68]}>
+      <Blocks data={[[0,0,0,.08,2,.14,steel],[0,0,0,.08,.14,2,steel],[0,.92,0,.1,.16,.15,gold],[0,-.92,0,.1,.16,.15,gold]]}/>
+    </group>}
+  </Transport>
 }
 function AccessRoads(){
   const data=useMemo(()=>{

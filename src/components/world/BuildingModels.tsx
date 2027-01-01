@@ -1,3 +1,5 @@
+import {RigidBody,CuboidCollider} from '@react-three/rapier';
+import {GROUPS_VEHICLE,getVehicleCompoundColliders} from '../../engine/physicsGroups';
 import { useEffect, useMemo, useRef } from 'react';
 import { batchTown } from '../../world/occlusion';
 import { useLayoutEffect } from 'react';
@@ -986,7 +988,11 @@ function TripathiMansion({
         </group>
       ))}
 
-      <group position={[-7.5, 0, 5.6]} rotation={[0, 0.25, 0]}>
+      <group userData={{animated:true}} position={[-7.5, 0, 5.6]} rotation={[0, 0.25, 0]}>
+        <RigidBody type="fixed" collisionGroups={GROUPS_VEHICLE} colliders={false}>
+          {getVehicleCompoundColliders('suv').map((b,i)=>
+            <CuboidCollider key={i} args={b.halfExtents} position={b.offset}/>)}
+        </RigidBody>
         <VehicleMesh
           category="suv"
           color="#1b1e23"
@@ -1151,7 +1157,11 @@ function PoliceStation({
         shadowsEnabled={shadowsEnabled}
       />
 
-      <group position={[-6.2, 0, -6.8]} rotation={[0, Math.PI - 0.45, 0]}>
+      <group userData={{animated:true}} position={[-6.2, 0, -6.8]} rotation={[0, Math.PI - 0.45, 0]}>
+        <RigidBody type="fixed" collisionGroups={GROUPS_VEHICLE} colliders={false}>
+          {getVehicleCompoundColliders('jeep').map((b,i)=>
+            <CuboidCollider key={i} args={b.halfExtents} position={b.offset}/>)}
+        </RigidBody>
         <VehicleMesh
           category="jeep"
           color="#b49e72"

@@ -1,3 +1,4 @@
+import {sceneryVehicle,vehicleProps} from '../../world/transportBodies';
 import {StreetBatches} from '../../engine/streetBatches';
 import {shopFor} from '../../world/shopfronts';
 import {submitTown,behindHouse,indexTile,selectWalls,cullTile} from '../../world/occlusion';
@@ -46,7 +47,7 @@ import {
   isClearcoatEnabled,
 } from '../../engine/materialRegistry';
 import { SHARED_NORMAL_SCALES } from '../../engine/rendererConfig';
-import { GROUPS_WORLD } from '../../engine/physicsGroups';
+import { GROUPS_WORLD, GROUPS_VEHICLE, getVehicleCompoundColliders } from '../../engine/physicsGroups';
 import { PlanarWater } from './PlanarWater';
 import { VehicleMesh } from '../actors/VehicleMesh';
 import {
@@ -799,7 +800,19 @@ function LandmarkPropMesh({
 }
 
 const SolidBlock=memo(function SolidBlock({data}:{data:LoadedChunkEntry['data']}){
+  const props=useMemo(()=>data.props.map(sceneryVehicle).filter(p=>p!==null),[data]);
+  useLayoutEffect(()=>{
+    for(const p of props)vehicleProps.add(p);
+    return ()=>{for(const p of props)vehicleProps.delete(p)};
+  },[props]);
   return <>
+      {props.map(({category,x,z,yaw},i)=>{
+        return <RigidBody key={i} type="fixed" colliders={false} collisionGroups={GROUPS_VEHICLE}
+          position={[x,0,z]} rotation={[0,yaw,0]}>
+          {getVehicleCompoundColliders(category).map((b,i)=>
+            <CuboidCollider key={i} args={b.halfExtents} position={b.offset}/>)}
+        </RigidBody>
+      })}
       {/* Building colliders mounted independently of frustum culling so collisions never drop behind camera */}
       {data.colliders.length > 0 && (
         <RigidBody type="fixed" colliders={false} collisionGroups={GROUPS_WORLD} friction={1.0}>
@@ -1612,7 +1625,7 @@ export function ChunkStreamer({ shadowsEnabled }: { shadowsEnabled: boolean }) {
       >
         <PlanarWater />
       </WaterSectionBoundary>
-      {!activeInteriorId && target.map(({data,lod})=>lod==='detail'&&data.colliders.length>0&&<SolidBlock key={'solid_'+data.key} data={data}/>)}
+      {!activeInteriorId && target.map(({data,lod})=>lod==='detail'&&(data.colliders.length>0||data.props.length>0)&&<SolidBlock key={'solid_'+data.key} data={data}/>)}
       {entries.map((entry) => (
         <StreamedChunkNode
           key={entry.data.key}

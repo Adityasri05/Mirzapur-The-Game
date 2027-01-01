@@ -1,3 +1,4 @@
+import {blockedByCraft,vehicleProps,insideVehicle} from '../world/transportBodies';
 import { VEHICLE_SPECS } from '../data/vehicles';
 import { OPEN_WORLD_NPCS } from '../data/npcPopulation';
 import type {
@@ -179,7 +180,10 @@ export function parkedVehicleAt(x:number,z:number) {
 }
 
 function canMoveTo(nx: number, nz: number): boolean {
-  return !worldSpatialGrid.queryPoint(nx, nz, 0.42);
+  if(worldSpatialGrid.queryPoint(nx,nz,.42)||blockedByCraft(nx,nz))return false;
+  for(const v of liveWorld.trafficPositions)if(insideVehicle(nx,nz,v))return false;
+  for(const v of vehicleProps)if(insideVehicle(nx,nz,v))return false;
+  return true;
 }
 
 /**
@@ -977,7 +981,7 @@ export class NpcSimulationEngine {
             if (parkedVehicleAt(nx,nz) && !parkedVehicleAt(rec.x,rec.z)) {
               rec.wpIndex = (idx+1) % activeWps.length;
               rec.moving = false;
-            } else if (nextZone === 'mid' || canMoveTo(nx, nz)) {
+            } else if (canMoveTo(nx, nz)) {
               rec.x = nx;
               rec.z = nz;
               rec.moving = true;
