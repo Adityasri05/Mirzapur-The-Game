@@ -6,7 +6,7 @@ import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 export type GameModel = 'walker' | 'crowd' | 'elder' | 'hiker' | 'cruiser' | 'stool'
-  | 'scooter' | 'auto' | 'sedan' | 'suv' | 'jeep' | 'pickup' | 'truck';
+  | 'scooter' | 'auto' | 'sedan' | 'suv' | 'jeep' | 'pickup' | 'truck' | 'chai_counter';
 type Asset = { ready?: GLTF; load: Promise<GLTF | undefined> };
 const renderers = new WeakMap<WebGLRenderer, { loader: GLTFLoader; assets: Map<GameModel, Asset> }>();
 const assetRoot = `${import.meta.env.BASE_URL}assets/`;

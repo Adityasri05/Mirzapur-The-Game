@@ -25,6 +25,7 @@ import { SHARED_NORMAL_SCALES } from '../../engine/rendererConfig';
 import { LANDMARK_LOCATIONS, RESIDENTIAL_SPECS, SHOP_SPECS } from '../../data/worldLayout';
 import type { TimeOfDay } from '../../types/game';
 import { VehicleMesh } from '../actors/VehicleMesh';
+import { useGameModel } from '../../engine/modelAssets';
 import {
   DrapedAwning,
   DrainPipeAndConduit,
@@ -685,6 +686,18 @@ function RoadsideTeaStall({
   });
   const benchTopMat = getSharedStandardMaterial({ color: '#6e4d30', roughness: 0.88 });
   const benchLegMat = getSharedStandardMaterial({ color: '#4a3421', roughness: 0.9 });
+  // Blender-authored original countertop props. Keep the old geometry visible
+  // until the shared renderer loader finishes or if the GLB cannot load.
+  const counterAsset = useGameModel('chai_counter');
+  const counterScene = useMemo(() => counterAsset?.scene.clone(true), [counterAsset]);
+  useEffect(() => {
+    counterScene?.traverse((obj) => {
+      if (obj instanceof THREE.Mesh) {
+        obj.castShadow = shadowsEnabled;
+        obj.receiveShadow = true;
+      }
+    });
+  }, [counterScene, shadowsEnabled]);
 
   return (
     <group position={[x, 0, z]}>
@@ -697,23 +710,27 @@ function RoadsideTeaStall({
       <group position={[-0.95, 1.1, -0.45]}>
         <mesh geometry={box} material={stoveMat} position={[0, 0.12, 0]} scale={[0.58, 0.22, 0.48]} />
         <mesh geometry={BLDG_GEOS.burnerRing} material={flameMat} position={[0, 0.24, 0]} rotation={[Math.PI * 0.5, 0, 0]} />
-        <mesh geometry={cyl12} material={brassMat} position={[0, 0.38, 0]} scale={[0.185, 0.28, 0.185]} />
-        <mesh geometry={cyl8} material={brassMat} position={[0.2, 0.44, 0]} rotation={[0, 0, -0.6]} scale={[0.032, 0.2, 0.032]} />
+        {!counterScene && <>
+          <mesh geometry={cyl12} material={brassMat} position={[0, 0.38, 0]} scale={[0.185, 0.28, 0.185]} />
+          <mesh geometry={cyl8} material={brassMat} position={[0.2, 0.44, 0]} rotation={[0, 0, -0.6]} scale={[0.032, 0.2, 0.032]} />
+        </>}
       </group>
-      <mesh geometry={cyl10} material={pailMat} position={[-0.18, 1.24, -0.4]} scale={[0.13, 0.28, 0.13]} />
-      {[0.65, 0.92, 1.18, 1.46].map((gx, i) => (
-        <mesh
-          key={i}
-          geometry={cyl8}
-          material={getSharedStandardMaterial({
-            color: i === 0 ? '#c49852' : i === 1 ? '#b05a32' : i === 2 ? '#e2d8c0' : '#d6b472',
-            roughness: 0.28,
-            metalness: 0.1,
-          })}
-          position={[gx, 1.2, -0.35]}
-          scale={[0.078, 0.22, 0.078]}
-        />
-      ))}
+      {counterScene ? <primitive object={counterScene} position={[0, 1.095, -0.45]} /> : <>
+        <mesh geometry={cyl10} material={pailMat} position={[-0.18, 1.24, -0.4]} scale={[0.13, 0.28, 0.13]} />
+        {[0.65, 0.92, 1.18, 1.46].map((gx, i) => (
+          <mesh
+            key={i}
+            geometry={cyl8}
+            material={getSharedStandardMaterial({
+              color: i === 0 ? '#c49852' : i === 1 ? '#b05a32' : i === 2 ? '#e2d8c0' : '#d6b472',
+              roughness: 0.28,
+              metalness: 0.1,
+            })}
+            position={[gx, 1.2, -0.35]}
+            scale={[0.078, 0.22, 0.078]}
+          />
+        ))}
+      </>}
       <group position={[1.95, 2.28, -0.92]}>
         {[-0.08, 0, 0.08].map((bx, i) => (
           <mesh key={i} geometry={BLDG_GEOS.bananaCapsule} material={bananaMat} position={[bx, -0.14, 0]} rotation={[0, 0, bx * 2]} />
