@@ -1,4 +1,4 @@
-import {obscured} from '../../world/occlusion';
+import {obscured,mayCastShadow} from '../../world/occlusion';
 import { memo,useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { CapsuleCollider, RigidBody, type RapierRigidBody } from '@react-three/rapier';
@@ -142,6 +142,8 @@ export function NpcSystem({ shadowsEnabled }: { shadowsEnabled: boolean }) {
       animStateRefs.current[OPEN_WORLD_NPCS[i].id] = { current: { mode: 'idle', lod: 'static' } };
     }
   }
+  const view=useRef(new THREE.Frustum());
+  const projection=useRef(new THREE.Matrix4());
   const bodyBox=useRef(new THREE.Box3());
   const visibleRef = useRef<Record<string, boolean>>({});
   const zoneStateRef = useRef<Record<string, boolean>>({});
@@ -150,7 +152,9 @@ export function NpcSystem({ shadowsEnabled }: { shadowsEnabled: boolean }) {
 
   const [, setRenderTick] = useState(0);
 
-  useFrame(({ camera }, rawDelta) => {
+  useFrame(({ camera,scene }, rawDelta) => {
+    camera.updateMatrixWorld();
+    view.current.setFromProjectionMatrix(projection.current.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
     const dt = Math.min(rawDelta, 0.05);
     const st = useGameStore.getState();
     const gameHour = st.gameClock.hour;
@@ -273,7 +277,9 @@ export function NpcSystem({ shadowsEnabled }: { shadowsEnabled: boolean }) {
       if (grp) {
         bodyBox.current.min.set(rec.x-1.6,rec.y-.4,rec.z-1.6);
         bodyBox.current.max.set(rec.x+1.6,rec.y+2.8,rec.z+1.6);
-        grp.visible = rec.visible && (shadowsEnabled||!obscured(camera.position,bodyBox.current));
+        const shadow=shadowsEnabled&&zoneStateRef.current[rec.def.id]&&mayCastShadow(bodyBox.current);
+        grp.visible = rec.visible && (scene.userData.hasRiverReflection||shadow||
+          (view.current.intersectsBox(bodyBox.current)&&!obscured(camera.position,bodyBox.current)));
         if (rec.visible) {
           grp.rotation.y = rec.yaw;
           grp.position.set(0, 0, 0);

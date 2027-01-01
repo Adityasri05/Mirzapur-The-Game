@@ -5,13 +5,13 @@ Open **M** and look for the four railway stops in Fast Travel. Use the stop orde
 | Stop | Next train stop | Nearby destinations |
 | --- | --- | --- |
 | Vindhya South | Purab Junction | District Magistrate Office and south helipad |
-| Purab Junction | North Campus | East Police Station and east airport |
+| Purab Junction | North Campus | East Police Station |
 | North Campus | Pashchim Road | Mirzapur College and north helipad |
-| Pashchim Road | Vindhya South | West Police Station and west airport |
+| Pashchim Road | Vindhya South | West Police Station |
 
 ## Rail and air
 
-Press **T** at the platform or the far gate of the airport terminal. Stay nearby to board automatically when the next vehicle arrives. Walking away cancels the request. Each stop has 12 seconds for boarding and the next stop is 48 simulation seconds away. Each trip ends at the next station. Press **T** again to continue. Flights connect the east and west airports.
+Press **T** at the platform or the far gate of the airport terminal. Stay nearby to board automatically when the next vehicle arrives. Walking away cancels the request. Each stop has 12 seconds for boarding and the next stop is 48 simulation seconds away. Each trip ends at the next station. Press **T** again to continue. Flights connect East Airport in the southeast and West Airport in the northwest. Both are independent Fast Travel destinations. A marked approach road also links each airport to its nearest station. Walk straight through the passenger terminal to Gate 1.
 
 ## Helicopters
 

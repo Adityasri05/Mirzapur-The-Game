@@ -1,9 +1,13 @@
+import {immersionAt} from './src/world/roadNetwork';
 import * as THREE from 'three';
 import assert from 'node:assert/strict';
-import {air,commuter,houses,point,service,period,dwell,visiting,radius,family} from './src/world/transit';
+import {approachRadius,airportPoint,air,commuter,houses,point,service,period,dwell,visiting,radius,family} from './src/world/transit';
 import {nearbyHome} from './src/world/homeDoors';
 import {WORLD_CONFIG} from './src/world/worldConfig';
 import {FAST_TRAVEL_POINTS} from './src/data/fastTravel';
+const bridgeX=-Math.sqrt(approachRadius**2-556**2);
+assert.equal(immersionAt(bridgeX,-556),0);
+assert.equal(immersionAt(bridgeX+20,-556),1);
 for(let n=0;n<8;n++){
   const start=n*period;
   for(const airport of [true,false]){
@@ -26,7 +30,16 @@ for(let n=0;n<8;n++){
     const plane=air(start,id),next=air(start+period,id);
     assert.equal(plane.stop+next.stop,4);
     assert.equal(plane.y,0);
-    assert(Math.abs(plane.x-point(plane.stop,0,78).x)<.001);
+    assert(Math.abs(plane.pitch)+Math.abs(plane.bank)<.0001);
+    const touchdown=air(start+period-.01,id);
+    assert(Math.hypot(touchdown.x-next.x,touchdown.z-next.z)<.01);
+    const runway=airportPoint(plane.stop,0,78);
+    assert(Math.hypot(plane.x-runway.x,plane.z-runway.z)<.001);
+    const gate=airportPoint(plane.stop,0,56);
+    for(let k=0;k<4;k++){
+      const station=point(k,0,9);
+      assert(Math.hypot(gate.x-station.x,gate.z-station.z)>1000);
+    }
   }
 }
 for(let s=0;s<period*4;s+=.1){
@@ -58,3 +71,17 @@ for(let i=0;i<4;i++){
   assert(!obscured(eye,box(104,10)));
 }
 console.log('Regional house occlusion, skyline and gaps passed');
+
+for(const i of [1,3]){
+  const eye={...airportPoint(i,0,61),y:3};
+  selectWalls(eye);
+  const target=(x:number,y:number)=>{
+    const q=airportPoint(i,x,-40);
+    return new THREE.Box3(new THREE.Vector3(q.x-.3,0,q.z-.3),new THREE.Vector3(q.x+.3,y,q.z+.3));
+  };
+  assert(obscured(eye,target(36,3)));
+  assert(!obscured(eye,target(0,3)));
+  assert(!obscured(eye,target(36,60)));
+  assert(!obscured(eye,target(330,3)));
+}
+console.log('Airport walls preserve both gate openings, roof and exterior sightlines');

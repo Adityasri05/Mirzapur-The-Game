@@ -1,3 +1,4 @@
+import {transit} from '../../world/transit';
 import {useMemo,useRef} from 'react';
 import {useFrame} from '@react-three/fiber';
 import * as THREE from 'three';
@@ -15,24 +16,30 @@ export function Wildlife(){
   const nearby=useMemo(()=>[] as typeof animals,[]);
   const ref=useRef<THREE.InstancedMesh>(null), timer=useRef(0),nextSound=useRef(0);
   const part=useMemo(()=>new THREE.Object3D(),[]),color=useMemo(()=>new THREE.Color(),[]);
-  useFrame((_,delta)=>{
+  const view=useMemo(()=>new THREE.Frustum(),[]);
+  const projection=useMemo(()=>new THREE.Matrix4(),[]);
+  const bounds=useMemo(()=>new THREE.Sphere(),[]);
+  useFrame(({camera,scene},delta)=>{
     const mesh=ref.current!,st=useGameStore.getState();
     if(!mesh||st.phase!=='playing'||st.activeInteriorId)return;
     const dt=Math.min(.05,delta),p=liveWorld.playerPos;
     const t=timer.current+=dt;
+    camera.updateMatrixWorld();
+    view.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+    const protectedPlayer=liveWorld.inVehicle||transit.ride!=="";
     let count=0;
     nearby.length=0;
     for(const a of animals){
       const d2=(a.x-p.x)**2+(a.z-p.z)**2;
       if(d2>105**2)continue;
       const d=Math.sqrt(d2);
-      let target=p, victim:string|undefined,nearest=liveWorld.inVehicle?38:Math.min(38,d);
+      let target=p, victim:string|undefined,nearest=protectedPlayer?38:Math.min(38,d);
       if(a.predator)for(const n of npcSimEngine.records){
         if(!n.visible||n.defeated||Math.abs(n.x-a.x)>38||Math.abs(n.z-a.z)>38||!reserve(n.x,n.z))continue;
         const dist=Math.hypot(n.x-a.x,n.z-a.z);
         if(dist<nearest){nearest=dist;target={x:n.x,y:0,z:n.z};victim=n.def.id;}
       }
-      const hit=advanceAnimal(a,dt,t,target.x,target.z,!victim&&liveWorld.inVehicle);
+      const hit=advanceAnimal(a,dt,t,target.x,target.z,!victim&&protectedPlayer);
       // Give pursuing animals room to flank the player instead of stacking.
       if(a.predator){
         for(const b of nearby){
@@ -62,6 +69,11 @@ export function Wildlife(){
       const scale=cattle?(a.calf?.69:k==='cow'?1.14:1.25):k==='cat'?.39:k==='dog'?.68:k==='hyena'?.9:k==='zebra'?1.22:1;
       const sin=Math.sin(a.angle),cos=Math.cos(a.angle),beat=a.moving?Math.sin(a.phase):0;
       const height=bird?10+Math.sin(a.hx)*4+Math.sin(t):Math.max(0,a.cooldown-1.85)*.7;
+      // Cull only the visual parts, after AI, attacks, avoidance and audio.
+      // River reflections use a second camera, so retain both views there.
+      bounds.center.set(a.x,height+scale*.95,a.z);
+      bounds.radius=2.5*scale;
+      if(!scene.userData.hasRiverReflection&&!view.intersectsSphere(bounds))continue;
       function shape(x:number,y:number,z:number,w:number,h:number,l:number,tint:string,tilt=0,roll=0){
         if(count>=4096)return;
         part.position.set(a.x+scale*(x*cos+z*sin),height+y*scale,a.z+scale*(z*cos-x*sin));

@@ -1,4 +1,4 @@
-import {houses,point} from './transit';
+import {airports,airportPoint,houses,point} from './transit';
 import {batchScenery} from '../engine/batchScenery';
 import {streetSource,StreetBatches} from '../engine/streetBatches';
 import * as THREE from 'three';
@@ -34,8 +34,33 @@ const nearby:typeof walls=[];
 // forward/lateral basis so every quarter-turn uses the same projection.
 const rows=Array.from({length:4},(_,i)=>houses.filter(h=>h.i===i).map(h=>point(i,h.x,h.z)));
 let row=-1;
+const terminals=airports.map(i=>({...airportPoint(i,0,46),axis:i===1?Math.SQRT1_2:-Math.SQRT1_2}));
+let terminal:typeof terminals[number]|undefined;
+// In terminal coordinates an axis-aligned world box has equal projected
+// half-width and depth. Only reject it if one opaque panel covers all corners.
+function behindTerminal(eye:Vec3,min:THREE.Vector3,max:THREE.Vector3,hall:typeof terminals[number]){
+  const sx=eye.x-hall.x,sz=eye.z-hall.z;
+  const x=(sx-sz)*hall.axis,z=(sx+sz)*hall.axis;
+  const dx=(min.x+max.x)*.5-eye.x,dz=(min.z+max.z)*.5-eye.z;
+  const u=(dx-dz)*hall.axis,v=(dx+dz)*hall.axis;
+  const half=(max.x-min.x+max.z-min.z)*Math.SQRT1_2*.5;
+  for(let side=0;side<4;side++){
+    const ends=side<2,forward=ends?v:u,lateral=ends?u:v;
+    const offset=ends?x:z;
+    const depth=(side%2?1:-1)*(ends?9.4:15.9)-(ends?z:x);
+    if(Math.abs(depth)<.2||Math.abs(forward)<=Math.abs(depth)+half||forward*depth<=0)continue;
+    const a=Math.abs(depth)/(Math.abs(forward)-half),b=Math.abs(depth)/(Math.abs(forward)+half);
+    if(eye.y+(min.y-eye.y)*a<.06||eye.y+(max.y-eye.y)*a>5.4)continue;
+    const lo=offset+Math.min((lateral-half)*a,(lateral-half)*b);
+    const hi=offset+Math.max((lateral+half)*a,(lateral+half)*b);
+    if(ends?lo>-15.9&&hi<15.9&&(lo>3.1||hi< -3.1):lo> -9.3&&hi<9.3)return true;
+  }
+  return false;
+}
 export function selectWalls(eye:Vec3){
   row=-1;
+  terminal=undefined;
+  if(eye.y>.1&&eye.y<5.4)for(const hall of terminals)if((eye.x-hall.x)**2+(eye.z-hall.z)**2<60**2)terminal=hall;
   if(eye.y<7&&Math.max(Math.abs(eye.x),Math.abs(eye.z))>1270){
     const i=Math.round(Math.atan2(eye.x,eye.z)*2/Math.PI+4)%4;
     const center=point(i);
@@ -45,6 +70,7 @@ export function selectWalls(eye:Vec3){
   for(const wall of walls)if(Math.abs(wall.z-eye.z)<40&&Math.abs(wall.x-eye.x)<36)nearby.push(wall);
 }
 export function obscured(eye:Vec3,{min,max}:THREE.Box3){
+  if(terminal)return behindTerminal(eye,min,max,terminal);
   if(row>=0){
     const swap=row%2===1;
     const lateral=swap?eye.z:eye.x,origin=swap?eye.x:eye.z;
@@ -83,6 +109,7 @@ export function obscured(eye:Vec3,{min,max}:THREE.Box3){
 // The directional shadow camera is much smaller than the play area.
 // Use its actual clipping planes even for batches spanning multiple districts.
 let shadowView:THREE.Frustum|undefined;
+export function mayCastShadow(box:THREE.Box3){return !shadowView||shadowView.intersectsBox(box)}
 export function setShadowView(view?:THREE.Frustum){shadowView=view}
 
 type TileItem={mesh:THREE.Mesh;box:THREE.Box3;source?:ReturnType<typeof streetSource>;shown?:boolean};

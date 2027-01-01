@@ -1,16 +1,17 @@
 import {Camera,Group} from 'three';
 import type {RapierRigidBody} from '@react-three/rapier';
-import {air,service,point,transit as t,hubs,dwell,period} from '../world/transit';
+import {airportPoint,airportName,airportYaw,air,service,point,transit as t,hubs,dwell,period} from '../world/transit';
 import {liveWorld as world} from './liveWorld';
 import {inputManager as keys} from './input';
 import {useGameStore} from '../store/useGameStore';
 
 function arrive(i:number,z:number){
-  const pos={...point(i,0,z),y:0};
+  const flight=t.ride==='air';
+  const pos={...(flight?airportPoint:point)(i,0,z),y:0};
   t.ride='';
   Object.assign(world.playerPos,pos);
-  world.pendingPlayerTeleport={pos,yaw:i*Math.PI/2};
-  useGameStore.getState().pushToast('Arrived • '+hubs[i],'gold');
+  world.pendingPlayerTeleport={pos,yaw:flight?airportYaw(i):i*Math.PI/2};
+  useGameStore.getState().pushToast('Arrived • '+(flight?airportName(i):hubs[i]),'gold');
 }
 export function travelStep(dt:number,body:RapierRigidBody,camera:Camera,model:Group|null){
   const s=useGameStore.getState();
@@ -27,7 +28,7 @@ export function travelStep(dt:number,body:RapierRigidBody,camera:Camera,model:Gr
     const p=world.playerPos;
     const waiting=t.waiting; t.waiting=-1;
     for(let i=0;i<4;i++){
-      const distance=(z:number)=>{const q=point(i,0,z);return Math.hypot(q.x-p.x,q.z-p.z)};
+      const distance=(z:number)=>{const q=(z!==8&&i%2?airportPoint:point)(i,0,z);return Math.hypot(q.x-p.x,q.z-p.z)};
       const airport=!!(i%2);
       const rail=distance(8)<10;
       if(!rail&&distance(78)>12&&distance(56)>9)continue;
@@ -43,7 +44,7 @@ export function travelStep(dt:number,body:RapierRigidBody,camera:Camera,model:Gr
       }else{
         t.ride=rail?'rail':'air';
         t.id=((rail?i:(i-1)/2)-Math.floor(t.time/period)%4+4)%(rail?4:2);
-        s.pushToast('Next stop • '+hubs[rail?(i+1)%4:4-i],'gold');
+        s.pushToast('Next stop • '+(rail?hubs[(i+1)%4]:airportName(4-i)),'gold');
       }
       break;
     }

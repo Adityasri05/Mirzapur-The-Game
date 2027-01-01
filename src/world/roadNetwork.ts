@@ -1,3 +1,4 @@
+import {onRegionalBridge} from './transit';
 import type { DistrictId, Vec3 } from '../types/game';
 
 
@@ -343,6 +344,7 @@ export function isPointOnRoad(x: number, z: number, pad = 4): boolean {
 }
 
 export function isPointInWater(x: number, z: number, pad = 4): boolean {
+  if(onRegionalBridge(x,z))return false;
   for (let i = 0; i < WATER_BODIES.length; i++) {
     const w = WATER_BODIES[i];
     if (
@@ -504,6 +506,7 @@ export function getRoadStripsForChunk(
 
 /** Signed shore distance, including bridge decks, blended over the first two metres. */
 export function immersionAt(x:number,z:number) {
+  if(onRegionalBridge(x,z))return 0;
   let water = 0;
   for (const w of WATER_BODIES) {
     let edge = Math.min(w.width/2-Math.abs(x-w.x), w.depth/2-Math.abs(z-w.z));
