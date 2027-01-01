@@ -1,3 +1,4 @@
+import {parkingBays} from './streetRoutes';
 import { getDistrictAt } from '../world/worldConfig';
 import type { FleetVehicleSpawnDef, VehicleCategory, VehicleSpec } from '../types/game';
 import { INITIAL_BIKE_SPAWN } from './worldLayout';
@@ -293,6 +294,14 @@ export function computeGearLabel(category: VehicleCategory, signedSpeed: number)
  * Preserves `hero_motorcycle` at INITIAL_BIKE_SPAWN so Mission 1 & Save v1->v2 migration remain seamless.
  */
 export const INITIAL_FLEET_VEHICLES: FleetVehicleSpawnDef[] = [
+  ...parkingBays.map(([x,z,ew,districtId],i):FleetVehicleSpawnDef=>{
+    const special=i===4?'loader':i===5?'tanker':i===7||i===13?'cargo':'';
+    const category=special?'truck':(['motorcycle','auto','scooter','sedan','jeep','suv','pickup'] as const)[i%7];
+    return {id:'extra_'+(special||category)+'_'+i,districtId,category,
+      label:special==='loader'?'Vindhya Backhoe Loader':special==='tanker'?'Ganga Water Tanker':VEHICLE_SPECS[category].displayName,
+      color:special==='loader'?'#eda926':special==='tanker'?'#208994':['#9e3025','#216659','#cabb96','#374c67','#553b48'][i%5],
+      position:{x,y:0,z},yaw:ew?Math.PI/2:0};
+  }),
   // ---- DISTRICT 1: MAIN CHOWK & BAZAAR ----
   {
     id: 'hero_motorcycle',

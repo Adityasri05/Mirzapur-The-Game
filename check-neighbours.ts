@@ -20,3 +20,17 @@ for(const [x,z,,name,,gender] of neighbours){
   assert(!isPointOnRoad(x,z,5));
 }
 console.log(neighbours.length,'neighbour conversations and plots passed');
+
+import {INITIAL_FLEET_VEHICLES} from './src/data/vehicles';
+import {OPEN_WORLD_NPCS} from './src/data/npcPopulation';
+const locals=OPEN_WORLD_NPCS.filter(n=>n.id.startsWith('street_local_'));
+assert.equal(locals.length,81);
+assert.equal(locals.filter(n=>n.appearance?.gender==='female').length,41);
+for(const n of locals){
+  assert(n.waypoints?.length===2);
+  for(const p of n.waypoints)assert(Math.hypot(p.x,p.z)<1110);
+}
+const added=INITIAL_FLEET_VEHICLES.filter(v=>v.id.startsWith('extra_'));
+assert.equal(added.length,36);
+for(const v of added)assert(!isPointOnRoad(v.position.x,v.position.z,1.3),v.id);
+console.log('81 walking routes and 36 off-road vehicle spawns passed');

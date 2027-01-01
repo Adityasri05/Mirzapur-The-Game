@@ -1,3 +1,4 @@
+import {streetRoutes} from './streetRoutes';
 import {neighbours} from './neighbours';
 import type { NpcDefinition, NpcScheduleBlock } from '../types/game';
 
@@ -69,6 +70,26 @@ function marketWalker(
 
 export const OPEN_WORLD_NPCS: NpcDefinition[] = [
   // =========================================================================
+  ...streetRoutes.map(([x,z,ew,districtId],i):NpcDefinition=>{
+    const female=i%2===0,senior=i%7===1||i%11===2;
+    const first=(female?['Zoya','Poonam','Maya','Aarti','Mansi','Geeta','Anjali','Deepa','Tara','Kavita']:
+      ['Prakash','Rahul','Kabir','Dev','Arun','Rajan','Manoj','Himanshu','Aman','Gopal'])[Math.floor(i/2)%10];
+    const name=first+' '+['Verma','Singh','Kumar','Sen','Gupta'][Math.floor(i/20)];
+    const role=['Teacher','Carpenter','Shopkeeper','Cook','Nurse','Student','Accountant','Gardener','Reporter'][i%9];
+    const sign=i%4<2?1:-1;
+    const n=marketWalker('street_local_'+i,name,role,female?(i%6?'salwar_kurta':'sari'):i%3?'shirt':'kurta',
+      ['#ae5152','#564d7d','#008584','#c17826','#48769d','#836343','#8f3052'][i%7],
+      {gender:female?'female':'male',ageGroup:senior?'senior':i%3?'adult':'young',
+       heightScale:.91+i%8*.024,widthScale:.91+i%6*.04,hasGlasses:i%5===0,
+       hairStyle:female?(i%4?'female_bun':'female_braid'):senior?'receding_senior':undefined,
+       facialHair:!female&&i%3===1?'mustache':undefined},
+      x,x,z,senior?.94:1.14+i%6*.093,['आज बाज़ार में कितनी रौनक है।','मौसम बदल रहा है।','घाट तक पैदल चलें?','चाय पीने चलोगे?'][i%4]);
+    const at=(a:number)=>({x:x+(ew?a:0),y:0,z:z+(ew?0:a)});
+    const waypoints=[at(10*sign),at(-10*sign)];
+    return {...n,districtId,waypoints,skinColor:['#965839','#c28763','#a97053','#73462f','#a66547'][i%5],
+      hairColor:senior?'#77706b':'#211915',pantsColor:['#323747','#4e423b','#655847'][i%3],
+      schedule:[{startHour:0,endHour:24,behavior:'walk',waypoints,walkSpeed:n.walkSpeed}]};
+  }),
   ...neighbours.map(([x,z,districtId,name,role,gender,ageGroup,color,line,extra],i):NpcDefinition=>{
     const senior=ageGroup==='senior',female=gender==='female';
     const n=marketWalker('neighbour_'+name,name,role,female?(senior?'sari':'salwar_kurta'):i%2?'shirt':'kurta',color,

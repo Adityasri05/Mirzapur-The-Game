@@ -43,17 +43,17 @@ export async function suite(remote=false,regional=false){
     await report('Title ready');
     if(!remote&&regional==='play'){
       const ctx=new OfflineAudioContext(2,1,48000);
-      for(const track of ['ghat','neon']){
+      for(const track of ['ghat','neon','baraat','saawan']){
         const response=await fetch('/radio/'+track+'.wav');
         const clip=await ctx.decodeAudioData(await response.arrayBuffer());
-        if(Math.abs(clip.duration-36)>.1||!clip.getChannelData(0).some(x=>Math.abs(x)>.01))throw Error('Invalid radio clip '+track);
+        if(Math.abs(clip.duration-(['ghat','neon'].includes(track)?36:45))>.1||!clip.getChannelData(0).some(x=>Math.abs(x)>.01))throw Error('Invalid radio clip '+track);
         await report('Decoded '+track+' '+clip.duration+'s');
       }
     }
     await press('Enter');await delay(800);await press('Enter');await delay(1500);await press('F2');
     await wait(()=>button('Tea Stall Spawn'),'start');
-    if(regional==='perf'||regional==='play'){
-      for(const place of ['Tea Stall Spawn','South Platform','East Airport','South Helipad','Mohalla Door']){
+    if(regional==='perf'||regional==='play'||regional==='yard'){
+      for(const place of regional==='yard'?['East Godown #4']:['Tea Stall Spawn','South Platform','East Airport','South Helipad','Mohalla Door']){
         button(place).click();await delay(3600);
         const stats=read().match(/Draws \/ Tris.{0,25}/)?.[0];
         if(regional==='play')await press('F2');

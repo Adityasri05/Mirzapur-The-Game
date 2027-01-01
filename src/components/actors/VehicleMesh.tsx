@@ -213,11 +213,78 @@ function ImportedVehicle({ asset, bikeId, category, color, variant, rigRef, ligh
   );
 }
 
+const WorkVehicle=forwardRef<VehicleRigHandle,VehicleMeshProps>(function WorkVehicle(props,ref){
+  const loader=props.bikeId?.startsWith('extra_loader');
+  const wheels=useRef<(THREE.Group|null)[]>([]);
+  const motion=useRef({speed:0,steer:0});
+  const lamps=useRef<THREE.Group>(null),stops=useRef<THREE.Group>(null);
+  useImperativeHandle(ref,()=>({setState(speed,spin,steer,brake,lights){
+    motion.current.speed=speed;motion.current.steer=steer;
+    wheels.current.forEach((g,i)=>{if(g)g.rotation.set(spin,i<2?steer:0,0,'YXZ')});
+    if(lamps.current)lamps.current.visible=lights;
+    if(stops.current)stops.current.visible=brake;
+  }}),[]);
+  const paint=props.color,black='#22262a',silver='#b5bec1',yellow='#efae24';
+  const box=(x:number,y:number,z:number,w:number,h:number,d:number,color:string,angle=0)=>
+    <mesh geometry={deck} material={getSharedStandardMaterial({color,roughness:.53,metalness:color===silver?.65:.14})}
+      position={[x,y,z]} scale={[w,h,d]} rotation-x={angle} castShadow={props.shadowsEnabled}/>;
+  const cab=loader?0:-2.32;
+  return <group>
+    {box(0,.78,0,1.86,.45,6.1,black)}
+    {box(0,1.16,cab,2.02,.85,1.92,paint)}
+    {box(0,2.85,cab,2.15,.18,2.07,paint)}
+    <mesh geometry={deck} material={glazing} position={[0,2.15,cab]} scale={[1.9,1.2,1.82]}/>
+    {[-1,1].map(s=><group key={s}>
+      {box(.96*s,2.16,cab-.93,.12,1.34,.11,black)}
+      {box(.96*s,2.16,cab+.93,.12,1.34,.11,black)}
+      {box(s*.81,1.06,-3.13,.36,.19,.14,'#f8edcb')}
+      {box(s*.83,.84,3.07,.29,.19,.09,'#bb2421')}
+    </group>)}
+    {loader?<group>
+      {box(0,1.3,-1.68,1.35,.63,1.57,yellow)}
+      {box(0,.54,-2.96,2.35,.86,.16,black,.28)}
+      {box(0,.17,-3.27,2.35,.16,.79,black)}
+      {[-1,1].map(s=><group key={s}>
+        {box(s*.91,1.07,-1.84,.22,.28,2.58,yellow,-.38)}
+        {box(s*.92,1.32,-1.76,.11,.12,1.83,silver,-.38)}
+        {box(s*1.1,.52,-3.24,.13,.79,.71,black)}
+      </group>)}
+      {box(0,1.73,1.81,.38,.43,2.55,yellow,-.88)}
+      {box(0,1.84,2.84,.29,.35,2.09,yellow,1.15)}
+      {box(0,.8,3.11,.91,.72,.76,black,.38)}
+      {box(0,3.04,0,.25,.23,.26,'#ff7300')}
+    </group>:<group>
+      <mesh geometry={getSharedUnitGeo('cyl16')} material={getSharedStandardMaterial({color:silver,metalness:.57,roughness:.34})}
+        rotation-x={Math.PI/2} position={[0,1.84,1.05]} scale={[1.04,4.38,1.04]} castShadow={props.shadowsEnabled}/>
+      {[-.84,1.03,2.89].map(z=><mesh key={z} geometry={getSharedUnitGeo('cyl16')}
+        material={getSharedStandardMaterial({color:paint})} position={[0,1.84,z]} scale={[1.075,.17,1.075]} rotation-x={Math.PI/2}/>)}
+      {box(0,2.95,1,.78,.17,.78,black)}
+      {box(0,1.16,-3.34,1.2,.48,.1,black)}
+      {[-1,1].map(s=><group key={s}>{box(.29*s,1.91,3.36,.055,2.13,.06,black)}</group>)}
+      {[1,1.32,1.64,1.96,2.28,2.6,2.92].map(y=><group key={y}>{box(0,y,3.36,.56,.05,.06,black)}</group>)}
+    </group>}
+    {(loader?[-1.64,1.38]:[-2.26,1.72,2.85]).flatMap((z,i)=>[-1,1].map((s,j)=>{
+      const r=loader?.69:.51;
+      return <group key={i*2+j} ref={g=>{wheels.current[i*2+j]=g}} position={[s*.98,r,z]}>
+        <mesh geometry={getSharedUnitGeo('cyl16')} material={getSharedStandardMaterial({color:'#141617'})} rotation-z={Math.PI/2} scale={[r,.42,r]}/>
+        <mesh geometry={getSharedUnitGeo('cyl10')} material={getSharedStandardMaterial({color:loader?yellow:silver})} rotation-z={Math.PI/2} scale={[r*.54,.44,r*.54]}/>
+        {box(.23*s,0,0,.025,.09,r*.76,black)}
+      </group>
+    }))}
+    <group ref={lamps} visible={false}>{box(0,1.1,-3.47,1.9,.1,.08,'#fffbd7')}</group>
+    <group ref={stops} visible={false}>{box(0,.77,3.48,1.8,.11,.08,'#ff2310')}</group>
+    {props.driver&&props.showDriver!==false&&<group position={[0,0,cab+1.59]}>
+      <VehicleDriver category="truck" shirtColor={props.driver.shirtColor} characterAsset="walker" motion={()=>motion.current}/>
+    </group>}
+  </group>
+});
+
 export const VehicleMesh = memo(forwardRef<VehicleRigHandle, VehicleMeshProps>(function VehicleMesh(props, ref) {
   const asset = useGameModel(VEHICLE_MODELS[props.category].asset);
   const hasDriver = Boolean(props.driver && props.showDriver !== false);
   const driverAsset = useGameModel(props.driver ? chooseCharacterAsset(props.driver, props.driverLod === 'full') : 'crowd',
     hasDriver);
+  if(props.category==='truck' && /^extra_(loader|tanker)_/.test(props.bikeId??''))return <WorkVehicle ref={ref} {...props}/>;
   if (asset && (!hasDriver || driverAsset)) return <ImportedVehicle key={props.category} asset={asset} {...props} rigRef={ref} />;
   return <ProceduralVehicle {...props} ref={ref} />;
 }));

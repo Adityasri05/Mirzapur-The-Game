@@ -85,6 +85,21 @@ function useCharacterRig(asset: GLTF, color: string, shadowsEnabled = false, pan
   return rig;
 }
 
+const spectacleRim=new THREE.TorusGeometry(.026,.0019,5,20);
+function Spectacles({scene}:{scene:THREE.Object3D}){
+  const head=scene.getObjectByName('head'),eye=scene.getObjectByName('eye_L');
+  if(!head||!eye)return null;
+  const metal=getSharedStandardMaterial({color:'#48392d',metalness:.52,roughness:.35});
+  const x=Math.abs(eye.position.x);
+  return createPortal(<group position={[0,eye.position.y,eye.position.z+.023]}>
+    {[-1,1].map(s=><group key={s}>
+      <mesh geometry={spectacleRim} material={metal} position-x={s*x} scale={[1,.78,1]}/>
+      <mesh geometry={getSharedUnitGeo('box')} material={metal} position={[s*(x+.028),0,-.05]} scale={[.003,.004,.1]}/>
+    </group>)}
+    <mesh geometry={getSharedUnitGeo('box')} material={metal} scale={[.016,.003,.003]}/>
+  </group>,head);
+}
+
 function Headwear({scene,appearance}:{scene:THREE.Object3D;appearance:CharacterMeshProps['appearance']}) {
   const type=appearance?.headgear;
   const head=scene.getObjectByName('head');
@@ -113,7 +128,7 @@ function AnimatedCharacter({ asset, mode = 'idle', shirtColor, pantsColor, appea
   const currentMode = useRef<CharacterAnimMode | null>(null);
   const currentWeapon = useRef(weaponId);
   // Restore the previous sample before evaluating a clip. Unkeyed bones must never drift.
-  const joints=useMemo(()=>['head','eye_L','eye_R','jaw','chest','spine'].map(name=>{
+  const joints=useMemo(()=>['head','eye_L','eye_R','jaw','chest','spine','shoulder_L','shoulder_R','forearm_R'].map(name=>{
     const bone=rig.scene.getObjectByName(name);
     return {bone,base:bone?.quaternion.clone()};
   }),[rig]);
@@ -181,7 +196,7 @@ function AnimatedCharacter({ asset, mode = 'idle', shirtColor, pantsColor, appea
     mixer.update(dt);
     for(const j of joints)if(j.bone&&j.base)j.base.copy(j.bone.quaternion);
     if(lod==='full'&&native){
-      const [head,left,right,jaw,chest,spine]=joints;
+      const [head,left,right,jaw,chest,spine,ls,rs,arm]=joints;
       const t=mixer.time+phaseOffset, speaking=targetMode==='talk';
       const attentive=targetMode==='alert'||targetMode==='search';
       const gaze=(attentive?.33:speaking?.056:.14)*Math.sin(t*(attentive?2:1.19))*Math.sin(t*.53);
@@ -198,10 +213,16 @@ function AnimatedCharacter({ asset, mode = 'idle', shirtColor, pantsColor, appea
         spine.bone?.rotateZ(.026*shift);
         chest.bone?.rotateY((speaking?.082:.037)*Math.sin(t*(speaking?2.9:.84)));
         head.bone?.rotateZ(-.019*shift);
+        const emphasis=speaking?Math.pow(Math.max(0,Math.sin(t*3.1)),3):0;
+        ls.bone?.rotateZ(.023*breath+.027*shift);
+        rs.bone?.rotateZ(-.023*breath+.075*emphasis);
+        arm.bone?.rotateX(-.19*emphasis);
         if(speaking)head.bone?.rotateX(.032*Math.sin(7*t)*Math.cos(t*1.8));
       }
       if(native==='walk'){
         const stride=active.current.time*2*Math.PI/active.current.getClip().duration;
+        ls.bone?.rotateX(.045*Math.sin(stride));
+        rs.bone?.rotateX(-.045*Math.sin(stride));
         chest.bone?.rotateY((senior?.038:.068)*Math.sin(stride));
         head.bone?.rotateY(-.033*Math.sin(stride));
         spine.bone?.rotateZ(.033*Math.cos(stride));
@@ -216,6 +237,7 @@ function AnimatedCharacter({ asset, mode = 'idle', shirtColor, pantsColor, appea
       {showContactShadow && <mesh geometry={getSharedUnitGeo('plane')} material={shadow}
         position={[0, 0.022, 0]} rotation={[-Math.PI / 2, 0, 0]} scale={0.88} />}
       <primitive object={rig.scene} rotation={[0, Math.PI, 0]} />
+      {appearance?.hasGlasses&&<Spectacles scene={rig.scene}/>}
       <Headwear scene={rig.scene} appearance={appearance}/>
       {hand && weaponId && weaponId !== 'fists' && createPortal(
         <group position={[0, 0.075, 0]} rotation={[0, Math.PI, Math.PI]}>

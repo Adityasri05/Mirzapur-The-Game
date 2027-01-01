@@ -180,6 +180,7 @@ export function parkedVehicleAt(x:number,z:number) {
 }
 
 function canMoveTo(nx: number, nz: number): boolean {
+  if(nx*nx+nz*nz>=1110*1110)return false;
   if(worldSpatialGrid.queryPoint(nx,nz,.42)||blockedByCraft(nx,nz))return false;
   for(const v of liveWorld.trafficPositions)if(insideVehicle(nx,nz,v))return false;
   for(const v of vehicleProps)if(insideVehicle(nx,nz,v))return false;

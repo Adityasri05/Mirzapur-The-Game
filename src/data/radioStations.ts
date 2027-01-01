@@ -70,6 +70,7 @@ export const RADIO_STATIONS: RadioStationDef[] = [
     accentColor: '#d9a441',
     kind: 'music',
     tracks: [
+      {id:'baraat',title:'Chowk Ki Baraat',artistOrHost:'Mirzapur Film Orchestra',audioUrl:'/radio/baraat.wav',kind:'music',durationSec:45,rootHz:132,scaleRatios:[1,1.25,1.5],bpm:112,melody:[0,1,2,1],taal:'D.T.',instrument:'harmonium'},
       {id:'ghat',title:'Ghat Ki Subah',artistOrHost:'Mirzapur Sessions',audioUrl:'/radio/ghat.wav',kind:'music',durationSec:36,rootHz:132,scaleRatios:[1,1.25,1.5],bpm:105,melody:[0,1,2,1],taal:'D.T.',instrument:'bansuri'},
       {
         id: 'lok_kajri',
@@ -189,6 +190,7 @@ export const RADIO_STATIONS: RadioStationDef[] = [
     accentColor: '#c084fc',
     kind: 'mixed',
     tracks: [
+      {id:'saawan',title:'Saawan Ki Shaam',artistOrHost:'Mirzapur Film Orchestra',audioUrl:'/radio/saawan.wav',kind:'music',durationSec:45,rootHz:110,scaleRatios:[1,1.2,1.5],bpm:86,melody:[0,2,1,0],taal:'D.T.',instrument:'bansuri'},
       {id:'neon',title:'Katra After Dark',artistOrHost:'Mirzapur Sessions',audioUrl:'/radio/neon.wav',kind:'music',durationSec:36,rootHz:110,scaleRatios:[1,1.2,1.5],bpm:96,melody:[0,2,1,0],taal:'D.T.',instrument:'bed'},
       {
         id: 'night_bhairavi',

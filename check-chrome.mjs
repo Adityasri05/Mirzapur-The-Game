@@ -22,7 +22,7 @@ const server=createServer((req,res)=>{
     req.on('end',()=>{console.log(msg);res.end();if(/^(ERROR|FAIL)/.test(msg))failed=true;if(/^(PASS|FAIL)/.test(msg))finish()});return;
   }
   if(path==='/running'){pending=res;return}
-  if(path==='/'){res.setHeader('Content-Type','text/html');res.end(html.replace('</body>','<img hidden src="/running"><script>('+suite.toString()+')(false,'+JSON.stringify(process.env.BENCH==="play"?"play":process.env.BENCH?"perf":Boolean(process.env.REGIONAL))+')</script></body>'));return}
+  if(path==='/'){res.setHeader('Content-Type','text/html');res.end(html.replace('</body>','<img hidden src="/running"><script>('+suite.toString()+')(false,'+JSON.stringify(process.env.BENCH==="yard"?"yard":process.env.BENCH==="play"?"play":process.env.BENCH?"perf":Boolean(process.env.REGIONAL))+')</script></body>'));return}
   const file=resolve(root,'.'+path);
   if(!file.startsWith(root+sep)||!existsSync(file)){res.writeHead(404);res.end();return}
   res.setHeader('Content-Type',mime[extname(file)]||'application/octet-stream');res.end(readFileSync(file));
