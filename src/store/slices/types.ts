@@ -61,6 +61,7 @@ export interface WorldSlice {
 
 export interface MissionSlice {
   activeMissionId: MissionId;
+  checkpoint?: {pos: Vec3; yaw: number};
   missionStepId: MissionStepId;
   completedMissions: MissionId[];
   failedMissions: MissionId[];

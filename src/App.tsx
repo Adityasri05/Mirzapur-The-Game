@@ -69,7 +69,11 @@ export default function App() {
         if(e.code==='Escape')st.setSettingsOpen(false);
         return;
       }
-      if(e.code==='Enter' && e.target instanceof HTMLButtonElement)return;
+      if(e.code==='Enter' && e.target instanceof HTMLButtonElement){
+        e.preventDefault();
+        e.target.click();
+        return;
+      }
       if (e.code === 'F2' && devEnabled) {
         e.preventDefault();
         st.toggleDevTools();

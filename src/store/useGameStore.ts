@@ -15,6 +15,7 @@ import { policePursuitEngine } from '../systems/policePursuit';
 import { DEFAULT_UNLOCKED_ACTIVITIES } from '../systems/missionEngine';
 import { chunkManager } from '../world/chunkManager';
 import {
+  hourFromTimeOfDay,
   readSaveFromStorage,
   readSettingsFromStorage,
   writeSaveToStorage,
@@ -89,6 +90,7 @@ export const useGameStore = create<GameStore>((set, get, api) => {
         activeCharacterId: 'guddu',
         unlockedCharacters: ['guddu', 'bablu'],
         activeMissionId: PRIMARY_MISSION_ID,
+        checkpoint: INITIAL_PLAYER_SPAWN,
         missionStepId: primary.steps[0].id,
         completedMissions: [],
         failedMissions: [],
@@ -101,7 +103,7 @@ export const useGameStore = create<GameStore>((set, get, api) => {
         failedReason: null,
         rewardsEarned: 0,
         journalOpen: false,
-        gameClock: { day: 1, hour: 10.5, timeScale: 1.0, paused: false },
+        gameClock: { day: 1, hour: hourFromTimeOfDay(get().settings.timeOfDay), timeScale: 1.0, paused: false },
         weather: 'clear',
         discoveredDistricts: ['main_chowk'],
         chunkStats: chunkRes.stats,
@@ -128,6 +130,7 @@ export const useGameStore = create<GameStore>((set, get, api) => {
         return false;
       }
       const save = saveResult.data;
+      if(saveResult.recovered)get().pushToast('Restored the previous valid save.', 'info');
       const bikeState = save.vehicles.hero_motorcycle ?? {
         pos: INITIAL_BIKE_SPAWN.pos,
         yaw: INITIAL_BIKE_SPAWN.yaw,
@@ -182,6 +185,7 @@ export const useGameStore = create<GameStore>((set, get, api) => {
         inventory: save.inventory,
         relationships: save.relationships,
         activeMissionId: missionDef.id,
+        checkpoint: save.missions.checkpoint,
         missionStepId: step?.id ?? missionDef.steps[0].id,
         completedMissions: save.missions.completed,
         failedMissions: save.missions.failed,
@@ -284,6 +288,7 @@ export const useGameStore = create<GameStore>((set, get, api) => {
         relationships: st.relationships,
         missions: {
           activeMissionId: st.activeMissionId,
+          checkpoint: st.checkpoint,
           activeStepId: st.missionStepId,
           completed: st.completedMissions,
           failed: st.failedMissions,
@@ -319,30 +324,27 @@ export const useGameStore = create<GameStore>((set, get, api) => {
     },
 
     restartMission: () => {
+      const state=get();
+      const missionId=state.activeMissionId;
+      const mission=MISSIONS[missionId];
+      if(!mission || missionId==='freeroam' || state.completedMissions.includes(missionId)) {
+        state.pushToast('Select an unfinished mission in the journal.', 'info');
+        return;
+      }
+      if(state.inVehicle || state.activeInteriorId || boardingCheckpoint()){
+        state.pushToast('Return to the street on foot before restarting.', 'info');
+        return;
+      }
       inputManager.clearAll();
-      resetLiveWorldPositions(
-        INITIAL_PLAYER_SPAWN.pos,
-        INITIAL_PLAYER_SPAWN.yaw,
-        INITIAL_BIKE_SPAWN.pos,
-        INITIAL_BIKE_SPAWN.yaw,
-      );
-      liveWorld.inVehicle = false;
-      liveWorld.activeVehicleId = null;
-      liveWorld.activeVehicleCategory = 'motorcycle';
-      liveWorld.activeVehicleHealth = VEHICLE_SPECS.motorcycle.maxHealth;
-      liveWorld.activeVehicleMaxHealth = VEHICLE_SPECS.motorcycle.maxHealth;
-      liveWorld.activeEngineOn = true;
-      liveWorld.vehicles = createInitialFleetMap();
-      liveWorld.talkingNpcId = null;
-      trafficEngine.reset();
-      combatSystem.reset();
-      crimeSystem.reset();
-      policePursuitEngine.reset();
-
-      const chunkRes = chunkManager.update(INITIAL_PLAYER_SPAWN.pos.x, INITIAL_PLAYER_SPAWN.pos.z);
-      const missionId = MISSIONS[get().activeMissionId] ? get().activeMissionId : PRIMARY_MISSION_ID;
-      const mission = MISSIONS[missionId];
-      const firstStep = mission.steps[0];
+      const start=state.checkpoint ?? (missionId===PRIMARY_MISSION_ID ? INITIAL_PLAYER_SPAWN :
+        {pos:{...liveWorld.playerPos},yaw:liveWorld.playerYaw});
+      liveWorld.pendingPlayerTeleport={pos:{...start.pos},yaw:start.yaw};
+      Object.assign(liveWorld.playerPos,start.pos);
+      liveWorld.cameraYaw=liveWorld.playerYaw=start.yaw;
+      liveWorld.playerSpeed=0;
+      liveWorld.talkingNpcId=null;
+      const chunkRes=chunkManager.update(start.pos.x,start.pos.z);
+      const firstStep=mission.steps[0];
       liveWorld.activeMarkerPos = firstStep?.markerPos ? { ...firstStep.markerPos } : null;
 
       set((st) => ({
@@ -351,15 +353,13 @@ export const useGameStore = create<GameStore>((set, get, api) => {
         activeVehicleId: null,
         activeMissionId: missionId,
         missionStepId: firstStep?.id ?? 'complete',
-        completedMissions: st.completedMissions.filter((m) => m !== missionId),
+        checkpoint: start,
         failedMissions: st.failedMissions.filter((m) => m !== missionId),
         stepProgress: 0,
         stepTimerSec: firstStep?.timeLimitSec ?? 0,
         failedReason: null,
         journalOpen: false,
         mapOpen: false,
-        wantedLevel: 0,
-        health: 100,
         chunkStats: chunkRes.stats,
         interactionTarget: null,
         activeInteriorId: null,

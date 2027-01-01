@@ -84,7 +84,7 @@ export function PauseMenu() {
             className="flex items-center gap-3 px-4 py-2.5 border border-[#d9a441]/50 bg-[#1f1a17] hover:bg-[#2a231e] text-[#f2e8d5] font-medium text-sm rounded transition-colors cursor-pointer"
           >
             <Save className="w-4 h-4 text-[#d9a441]" />
-            <span role="status">{saveResult===null?'Save Game':saveResult?'Saved on this device':'Save failed — check browser storage'}</span>
+            <span role="status">{saveResult===null?'Save Game':saveResult?'Saved on this device · Interiors resume outside and special rides at boarding':'Save failed — check browser storage'}</span>
           </button>
 
           <div className="grid grid-cols-2 gap-2">
@@ -134,7 +134,9 @@ export function PauseMenu() {
 
           <button
             type="button"
-            onClick={restartMission}
+            onClick={() => {
+              if(window.confirm('Restart this mission from its first objective? Current objective progress and timers reset. Your vehicles, purchases, cash and choices stay.'))restartMission();
+            }}
             className="flex items-center gap-3 px-4 py-2.5 border border-white/12 bg-[#1c1815] hover:bg-[#26211c] text-[#e3d9c5] text-sm rounded transition-colors cursor-pointer"
           >
             <RotateCcw className="w-4 h-4 text-[#b9ab94]" />

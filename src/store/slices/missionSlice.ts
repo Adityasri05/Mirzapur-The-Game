@@ -598,6 +598,8 @@ export const createMissionSlice: SliceCreator<MissionSlice> = (set, get) => ({
     const firstStep = mission.steps[0];
     liveWorld.activeMarkerPos = firstStep?.markerPos ? { ...firstStep.markerPos } : null;
     set({
+      checkpoint: st.inVehicle || st.activeInteriorId ? undefined :
+        {pos:{...liveWorld.playerPos},yaw:liveWorld.playerYaw},
       activeMissionId: missionId,
       missionStepId: firstStep?.id ?? 'complete',
       stepProgress: 0,

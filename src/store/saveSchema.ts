@@ -144,7 +144,7 @@ function sanitizeNumberRecord(raw: unknown, min: number, max: number): Record<st
   return out;
 }
 
-function hourFromTimeOfDay(tod: TimeOfDay): number {
+export function hourFromTimeOfDay(tod: TimeOfDay): number {
   if (tod === 'dusk') return 18.0;
   if (tod === 'night') return 22.0;
   return 10.5;
@@ -349,6 +349,9 @@ export function sanitizeSaveData(raw: unknown): { data: SaveData; migratedFromV1
     typeof mRaw.activeMissionId === 'string' ? mRaw.activeMissionId : PRIMARY_MISSION_ID,
   );
   const missionDef = MISSIONS[activeMissionId];
+  const savedPoint=mRaw.checkpoint as {pos?:Vec3;yaw?:number}|undefined;
+  const checkpoint=savedPoint?.pos && isFiniteNumber(savedPoint.yaw)
+    ? {pos:sanitizeVec3(savedPoint.pos,playerPos),yaw:savedPoint.yaw} : undefined;
   const validSteps = missionDef.steps.map((s) => s.id);
   const activeStepId =
     typeof mRaw.activeStepId === 'string' && validSteps.includes(mRaw.activeStepId)
@@ -456,6 +459,7 @@ export function sanitizeSaveData(raw: unknown): { data: SaveData; migratedFromV1
       inventory: sanitizeNumberRecord(p.inventory, 0, 9999),
       relationships: sanitizeNumberRecord(p.relationships, -100, 100),
       missions: {
+        checkpoint,
         activeMissionId,
         activeStepId,
         completed,
@@ -497,37 +501,35 @@ export function sanitizeSaveData(raw: unknown): { data: SaveData; migratedFromV1
   };
 }
 
-export function readSaveFromStorage(): { data: SaveData; migratedFromV1: boolean } | null {
+export const BACKUP_KEY=SAVE_V2_KEY+'_previous';
+
+function validated(raw: string | null) {
+  if(!raw)return null;
+  try { return sanitizeSaveData(JSON.parse(raw)); }
+  catch { return null; }
+}
+
+export function readSaveFromStorage(){
   try {
-    const rawV2 = window.localStorage.getItem(SAVE_V2_KEY);
-    if (rawV2) {
-      const result = sanitizeSaveData(JSON.parse(rawV2));
-      if (result) return result;
-      console.warn('[MIRZAPUR] Save v2 failed validation and was rejected.');
+    for(const key of [SAVE_V2_KEY,BACKUP_KEY,LEGACY_SAVE_V1_KEY]){
+      const result=validated(window.localStorage.getItem(key));
+      if(result)return {...result,recovered:key===BACKUP_KEY};
     }
-    const rawV1 = window.localStorage.getItem(LEGACY_SAVE_V1_KEY);
-    if (rawV1) {
-      const result = sanitizeSaveData(JSON.parse(rawV1));
-      if (result) {
-        console.info('[MIRZAPUR] Migrated legacy Save v1 to Save v2.');
-        writeSaveToStorage(result.data);
-        return result;
-      }
-      console.warn('[MIRZAPUR] Legacy Save v1 failed validation and was rejected.');
-    }
-    return null;
-  } catch (err) {
-    console.warn('[MIRZAPUR] Failed to parse saved data from localStorage:', err);
-    return null;
-  }
+  } catch { console.warn('Browser save storage unavailable'); }
+  return null;
 }
 
 export function writeSaveToStorage(data: SaveData): boolean {
   try {
-    window.localStorage.setItem(SAVE_V2_KEY, JSON.stringify(data));
+    const storage=window.localStorage;
+    const serialized=JSON.stringify(data);
+    const previous=storage.getItem(SAVE_V2_KEY);
+    // Never promote corrupt data. A failed setItem leaves the old slot intact.
+    if(previous && validated(previous))storage.setItem(BACKUP_KEY,previous);
+    storage.setItem(SAVE_V2_KEY,serialized);
     return true;
-  } catch (err) {
-    console.warn('[MIRZAPUR] Could not persist Save v2 to localStorage:', err);
+  } catch {
+    console.warn('Could not write game save');
     return false;
   }
 }

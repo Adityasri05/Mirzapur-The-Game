@@ -661,7 +661,6 @@ export function PlayerController({ shadowsEnabled }: PlayerControllerProps) {
           if (claim.status === 'pulling_over') {
             useGameStore.getState().pushToast(claim.message ?? 'Driver pulling over...', 'info');
           } else if (claim.status === 'claimed') {
-            soundEngine.playBikeMount(true);
             useGameStore.getState().setInVehicle(true, claim.vehicleId);
             useGameStore.getState().setInteractionTarget(null);
             if (claim.ejectedDriverId) {

@@ -579,6 +579,7 @@ export interface SaveData {
   relationships: Record<string, number>;
   missions: {
     activeMissionId: MissionId;
+    checkpoint?: {pos: Vec3; yaw: number};
     activeStepId: MissionStepId;
     completed: MissionId[];
     failed: MissionId[];

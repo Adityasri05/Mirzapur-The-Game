@@ -56,7 +56,7 @@ try{
    fs.writeFileSync(join(profile,name+'.jpg'),Buffer.from(data,'base64'));
  }
  async function key(code,key=code){
-   for(const type of ['keyDown','keyUp']){await send('Input.dispatchKeyEvent',{type,code,key});await sleep(220)}
+   for(const type of ['keyDown','keyUp']){await send('Input.dispatchKeyEvent',{type,code,key,windowsVirtualKeyCode:({Enter:13,Escape:27,Tab:9})[code]??0});await sleep(220)}
  }
  async function waitFor(re){for(let i=0;i<140;i++){if(re.test(await read()))return;await sleep(450)}throw Error('Missing '+re)}
  const evaluate=async expression=>(await send('Runtime.evaluate',{expression,returnByValue:true})).result?.value;
@@ -75,9 +75,9 @@ try{
    passed=!!(await evaluate("document.activeElement.innerText.trim()==='Settings' && document.activeElement.tagName==='BUTTON'"));
  }else{
  await waitFor(/new game/i);
- console.log('GPU',await evaluate("(()=>{let gl=document.querySelector('canvas')?.getContext('webgl2');return gl?.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL)})()"));await shot('title');
+ console.log('bundle',await evaluate('document.scripts[0].src'));console.log('GPU',await evaluate("(()=>{let gl=document.querySelector('canvas')?.getContext('webgl2');return gl?.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL)})()"));await shot('title');
  await key('Enter');await waitFor(/A Ledger at the Crossroads/i);await shot('brief');
- await key('Enter');await waitFor(/VISIT THE TEA STALL/i);await sleep(2000);await shot('spawn');
+ await key('Enter');await waitFor(/WASD Move/i);await sleep(2000);await shot('spawn');
  await send('Input.dispatchKeyEvent',{type:'keyDown',code:'KeyW',key:'w'});try {
    for(let i=0;i<45;i++){
      if(/Talk to Pappu Chaiwala/i.test(await read()))break;
@@ -93,7 +93,12 @@ try{
  await key('KeyM','m');await sleep(1000);await shot('map');await waitFor(/Purvanchal atlas/i);
  await key('Escape');await key('Escape');await sleep(500);await shot('pause');
  await send('Runtime.evaluate',{expression:"[...document.querySelectorAll('button')].find(b=>/save game/i.test(b.innerText))?.click()"});
- await waitFor(/Saved on this device/i);await send('Page.reload');await waitFor(/continue/i);await shot('saved');
+ await waitFor(/Saved on this device/i);
+ await evaluate("(()=>{const b=[...document.querySelectorAll('button')].find(b=>/Restart Mission/i.test(b.innerText));window.confirm=()=>false;b.click()})()");
+ await waitFor(/PAUSED/);
+ await evaluate("(()=>{window.confirm=()=>true;[...document.querySelectorAll('button')].find(b=>/Restart Mission/i.test(b.innerText)).click()})()");
+ await waitFor(/A Ledger at the Crossroads/i);
+ await send('Page.reload');await waitFor(/continue/i);await shot('saved');
  await waitFor(/new game/i);await key('Enter');
  await sleep(7000);await shot('restored');await waitFor(/MAIN CHOWK/i);await waitFor(/1,?700/);if(!/^100$/m.test(await read()))throw Error('Health changed on approach');
  passed=true;console.log('PASS');
