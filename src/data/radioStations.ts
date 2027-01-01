@@ -13,6 +13,7 @@ export interface RadioTrack {
   id: string;
   title: string;
   artistOrHost: string;
+  audioUrl?: string;
   kind: 'music' | 'talk';
   /** Duration in seconds before advancing to the next segment */
   durationSec: number;
@@ -69,6 +70,7 @@ export const RADIO_STATIONS: RadioStationDef[] = [
     accentColor: '#d9a441',
     kind: 'music',
     tracks: [
+      {id:'ghat',title:'Ghat Ki Subah',artistOrHost:'Mirzapur Sessions',audioUrl:'/radio/ghat.wav',kind:'music',durationSec:36,rootHz:132,scaleRatios:[1,1.25,1.5],bpm:105,melody:[0,1,2,1],taal:'D.T.',instrument:'bansuri'},
       {
         id: 'lok_kajri',
         title: 'Sawan Kajri Dhun',
@@ -187,6 +189,7 @@ export const RADIO_STATIONS: RadioStationDef[] = [
     accentColor: '#c084fc',
     kind: 'mixed',
     tracks: [
+      {id:'neon',title:'Katra After Dark',artistOrHost:'Mirzapur Sessions',audioUrl:'/radio/neon.wav',kind:'music',durationSec:36,rootHz:110,scaleRatios:[1,1.2,1.5],bpm:96,melody:[0,2,1,0],taal:'D.T.',instrument:'bed'},
       {
         id: 'night_bhairavi',
         title: 'Raag Bhairavi at Dusk',

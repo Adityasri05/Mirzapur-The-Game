@@ -1,3 +1,4 @@
+import {neighbours} from '../data/neighbours';
 import {shopFor} from './shopfronts';
 import { venueById } from './venues';
 import { INITIAL_FLEET_VEHICLES, VEHICLE_SPECS } from '../data/vehicles';
@@ -438,6 +439,12 @@ export function buildChunkData(cx: number, cz: number): WorldChunkData {
     colliders.push({...footprint,chunkKey:key,kind:'house'});
   }
 
+  for(const [x,z,,name,,,,color] of neighbours){
+    if(Math.floor(x/120)!==cx||Math.floor(z/120)!==cz)continue;
+    const home={id:'courtyard_'+name,label:name+' House',x,z,width:10,depth:9,height:x%3===0?7.3:4.3};
+    structures.push({...home,kind:'house',color:'#eadcc2',trimColor:color});
+    colliders.push({...home,kind:'house',chunkKey:key});
+  }
   const data: WorldChunkData = {
     key,
     cx,

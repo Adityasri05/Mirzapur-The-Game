@@ -163,7 +163,7 @@ function AnimatedCharacter({ asset, mode = 'idle', shirtColor, pantsColor, appea
       currentWeapon.current = weaponId;
     }
     if (!animate || !active.current) return;
-    sampleTime.current += Math.min(delta, 0.05);
+    sampleTime.current += Math.min(delta, 0.1);
     const lod = state?.lod ?? lodTier;
     if (lod !== 'full' && sampleTime.current < (lod === 'mid' ? 0.075 : 0.15)) return;
     const dt = sampleTime.current;
@@ -190,10 +190,20 @@ function AnimatedCharacter({ asset, mode = 'idle', shirtColor, pantsColor, appea
       head.bone?.rotateX(speaking?.069*Math.sin(t*5):attentive?-.065:.021*Math.sin(t*2.2));
       left.bone?.rotateY(gaze*.65+glance);right.bone?.rotateY(gaze*.65+glance);
       jaw.bone?.rotateX(speaking?.075*(1+Math.sin(t*17)*Math.cos(t*4)):targetMode==='alert'?.066:0);
-      chest.bone?.rotateX(.014*Math.sin(t*2.45));
+      const senior=appearance?.ageGroup==='senior';
+      const breath=Math.sin(t*(2.1+.18*Math.cos(phaseOffset)));
+      chest.bone?.rotateX(.017*breath+(senior?.055:0));
+      if(speaking||targetMode==='idle'){
+        const shift=Math.sin(t*.93)*Math.cos(t*.37);
+        spine.bone?.rotateZ(.026*shift);
+        chest.bone?.rotateY((speaking?.082:.037)*Math.sin(t*(speaking?2.9:.84)));
+        head.bone?.rotateZ(-.019*shift);
+        if(speaking)head.bone?.rotateX(.032*Math.sin(7*t)*Math.cos(t*1.8));
+      }
       if(native==='walk'){
         const stride=active.current.time*2*Math.PI/active.current.getClip().duration;
-        chest.bone?.rotateY(.057*Math.sin(stride));
+        chest.bone?.rotateY((senior?.038:.068)*Math.sin(stride));
+        head.bone?.rotateY(-.033*Math.sin(stride));
         spine.bone?.rotateZ(.033*Math.cos(stride));
         head.bone?.rotateZ(-.025*Math.cos(stride));
       }

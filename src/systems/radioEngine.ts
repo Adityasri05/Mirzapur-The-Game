@@ -33,6 +33,13 @@ export class RadioEngine {
   private energyLevel = 0;
 
   // External playback gate (radio plays automatically when driving a vehicle)
+  private recording: HTMLAudioElement|null=null;
+  private failedTrack='';
+  private stopRecording(){
+    this.recording?.pause();
+    this.recording=null;
+    this.failedTrack='';
+  }
   private inVehicle = false;
   private gamePlaying = false;
   private engineOn = true;
@@ -111,6 +118,7 @@ export class RadioEngine {
 
   setStation(id: RadioStationId): void {
     if (!RADIO_STATION_ORDER.includes(id) || id === this.stationId) return;
+    this.stopRecording();
     this.stationId = id;
     if (id !== 'off') {
       this.lastActiveStationId = id;
@@ -166,6 +174,7 @@ export class RadioEngine {
 
     const nowAudible = this.isAudible();
     if (!nowAudible) {
+      this.recording?.pause();
       if (wasAudible) this.silenceDrone();
       this.energyLevel *= 0.85;
       return;
@@ -198,13 +207,32 @@ export class RadioEngine {
       return;
     }
 
+    if(track.audioUrl && track.id!==this.failedTrack && typeof Audio!=='undefined'){
+      if(!this.recording){
+        this.silenceDrone();
+        this.recording=new Audio(track.audioUrl);
+      }
+      const audio=this.recording;
+      audio.volume=this.volume*this.masterVolume;
+      if(!audio.ended){
+        if(audio.paused)void audio.play().catch(err=>{
+          if(this.recording===audio && err.name!=='AbortError')this.failedTrack=track.id;
+        });
+        this.trackElapsedSec=audio.currentTime;
+        this.energyLevel=.45+.16*Math.sin(audio.currentTime*10);
+        return;
+      }
+      this.trackElapsedSec=track.durationSec;
+    }
     this.trackElapsedSec += dt;
     if (this.trackElapsedSec >= track.durationSec) {
       const station = this.getCurrentStation();
+      this.stopRecording();
       this.trackIndex = (this.trackIndex + 1) % Math.max(1, station.tracks.length);
       this.trackElapsedSec = 0;
       this.stepCursor = 0;
       this.stepAccumSec = 0;
+      return;
     }
 
     // Gentle decay for UI equalizer bar energy

@@ -4,6 +4,8 @@
  * External audio packs or Web Speech API narration can subscribe via `registerVoiceProvider`.
  */
 export interface VoiceLinePayload {
+  gender?: string;
+  volume?: number;
   voiceLineId: string;
   speaker: string;
   text: string;
@@ -16,7 +18,7 @@ export interface VoiceProvider {
 }
 
 let activeProvider: VoiceProvider | null = null;
-let voiceEnabled = false;
+let voiceEnabled = true;
 
 export function registerVoiceProvider(provider: VoiceProvider | null): void {
   activeProvider = provider;
@@ -43,6 +45,14 @@ export function playVoiceLine(payload: VoiceLinePayload): void {
       window.speechSynthesis.cancel();
       const utter = new SpeechSynthesisUtterance(payload.text);
       utter.lang = payload.language ?? 'hi-IN';
+      const voices=window.speechSynthesis.getVoices();
+      const female=payload.gender==='female';
+      const match=female?/female|swara|kalpana|heera|zira|samantha|veena|neerja/i:/\bmale\b|madhur|hemant|ravi|david|prabhat/i;
+      const local=voices.filter(v=>v.lang.toLowerCase().startsWith(utter.lang.slice(0,2)));
+      const voice=local.find(v=>match.test(v.name))??local.find(v=>v.lang===utter.lang);
+      if(voice)utter.voice=voice;
+      utter.volume=payload.volume??.8;
+      utter.pitch=female?1.09:.94;
       utter.rate = 0.96;
       window.speechSynthesis.speak(utter);
     } catch {

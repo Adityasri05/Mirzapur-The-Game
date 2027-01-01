@@ -1,3 +1,4 @@
+import {neighbours} from './neighbours';
 import type { NpcDefinition, NpcScheduleBlock } from '../types/game';
 
 /**
@@ -68,6 +69,17 @@ function marketWalker(
 
 export const OPEN_WORLD_NPCS: NpcDefinition[] = [
   // =========================================================================
+  ...neighbours.map(([x,z,districtId,name,role,gender,ageGroup,color,line,extra],i):NpcDefinition=>{
+    const senior=ageGroup==='senior',female=gender==='female';
+    const n=marketWalker('neighbour_'+name,name,role,female?(senior?'sari':'salwar_kurta'):i%2?'shirt':'kurta',color,
+      {gender,ageGroup,heightScale:(senior?.92:.97)+i%4*.024,widthScale:.91+i%5*.046,
+       hairStyle:female?(i%2?'female_braid':'female_bun'):senior?'receding_senior':undefined,
+       scarfColor:female?['#f5b450','#81cec7','#f6e6cb'][i%3]:undefined,hasGlasses:i%4===3},
+      x-3,x+4,z+7,senior?.92:1.12+i%4*.15,line);
+    return {...n,districtId,dialogueId:'local_'+name,ambientLines:[line,extra],
+      skinColor:['#965c40','#bc835c','#80492f','#a66a46'][i%4],hairColor:senior?'#79706b':'#241a17',
+      schedule:i%3===0?stdDaySchedule(n.position,Math.PI,'work',n.position):n.schedule};
+  }),
   // DISTRICT 1: MAIN CHOWK & BAZAAR (Story Core + Busy Market + Tea Stall)
   // =========================================================================
   marketWalker('chowk_meena', 'Meena', 'Flower seller', 'sari', '#ae2456',

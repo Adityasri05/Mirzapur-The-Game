@@ -1,3 +1,4 @@
+import {NPC_BY_ID} from '../../data/npcPopulation';
 import { DIALOGUE_TREES, MISSIONS, PRIMARY_MISSION_ID } from '../../data/missions';
 import { getActivityById } from '../../data/activities';
 import { getVisibleDialogueChoices } from '../../data/dialogueDb';
@@ -142,9 +143,11 @@ export const createMissionSlice: SliceCreator<MissionSlice> = (set, get) => ({
     inputManager.clearAll();
     soundEngine.playDialogueChime();
     soundEngine.updateEngine(false, 0, false);
-    if (startNode?.voiceLineId) {
+    if (startNode && !get().settings.muted) {
       playVoiceLine({
-        voiceLineId: startNode.voiceLineId,
+        voiceLineId: startNode.voiceLineId??dialogueId,
+        volume:get().settings.volume,
+        gender:NPC_BY_ID[npcId]?.appearance?.gender,
         speaker: startNode.speaker,
         text: startNode.text,
       });
@@ -219,9 +222,11 @@ export const createMissionSlice: SliceCreator<MissionSlice> = (set, get) => ({
 
     if (choice.nextNodeId && tree.nodes[choice.nextNodeId]) {
       const nextNode = tree.nodes[choice.nextNodeId];
-      if (nextNode.voiceLineId) {
+      if (!get().settings.muted) {
         playVoiceLine({
-          voiceLineId: nextNode.voiceLineId,
+          voiceLineId: nextNode.voiceLineId??nextNode.id,
+          volume:get().settings.volume,
+          gender:NPC_BY_ID[get().activeDialogueNpcId??'']?.appearance?.gender,
           speaker: nextNode.speaker,
           text: nextNode.text,
         });

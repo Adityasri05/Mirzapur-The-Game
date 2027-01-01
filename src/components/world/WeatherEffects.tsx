@@ -129,6 +129,7 @@ export function WeatherEffects({
   tierConfig?: RendererTierConfig;
 }) {
   void weather;
+  const rainOrigin=useRef<{x:number;z:number}|null>(null);
   const rainRef = useRef<THREE.InstancedMesh>(null);
   const rippleRef = useRef<THREE.InstancedMesh>(null);
   const fogGroupRef = useRef<THREE.Group>(null);
@@ -311,16 +312,19 @@ export function WeatherEffects({
       rainRef.current.visible = activeRain > 0;
       if (activeRain > 0) {
         const speedMul = 1.0 + storm * 0.45;
-        const slant = 0.08 + wind * 0.24;
+        const gust=1+.18*Math.sin(t*.93)+.09*Math.sin(t*2.4);
         const stretch = 0.85 + storm * 0.65;
-        const windDrift = 2.8 + wind * 9.5;
+        const windDrift = (2.8 + wind * 9.5)*gust;
+        const last=rainOrigin.current??{x:px,z:pz};
+        const dx=(px-last.x)%58,dz=(pz-last.z)%58;
+        last.x=px;last.z=pz;rainOrigin.current=last;
         rainMat.opacity = 0.34 + rain * 0.26 + flash * 0.28;
 
         for (let i = 0; i < activeRain; i++) {
           const s = rainSeeds[i];
           s.oy -= s.speed * speedMul * dt;
-          s.ox += wdx * windDrift * dt;
-          s.oz += wdz * windDrift * dt;
+          s.ox += wdx * windDrift * dt-dx;
+          s.oz += wdz * windDrift * dt-dz;
           if (s.oy < 0) s.oy += 28;
           if (s.ox < -29) s.ox += 58;
           if (s.ox > 29) s.ox -= 58;
@@ -328,8 +332,10 @@ export function WeatherEffects({
           if (s.oz > 29) s.oz -= 58;
 
           _dummy.position.set(px + s.ox, s.oy, pz + s.oz);
-          _dummy.rotation.set(wdz * slant, 0, -wdx * slant);
-          _dummy.scale.set(1, stretch, 1);
+          const slope=windDrift/(s.speed*speedMul);
+          _dummy.rotation.set(-wdz*slope,0,wdx*slope);
+          const width=.52+(i%7)*.071;
+          _dummy.scale.set(width,stretch*s.speed/34,width);
           _dummy.updateMatrix();
           rainRef.current.setMatrixAt(i, _dummy.matrix);
         }
@@ -347,9 +353,11 @@ export function WeatherEffects({
         const rate = 1.8 + storm * 1.4;
         for (let i = 0; i < activeRipples; i++) {
           const r = rippleSeeds[i];
-          const cycle = (t * rate + r.phase) % 1.0;
-          const scale = 0.25 + cycle * (1.45 + storm * 0.75);
-          _dummy.position.set(px + r.ox, 0.055, pz + r.oz);
+          const age=t*rate+r.phase,cycle=age%1;
+          const seed=Math.floor(age)*13.713+i*37.19;
+          const x=r.ox+7*Math.sin(seed),z=r.oz+7*Math.cos(seed*1.7);
+          const scale=.08+Math.sqrt(cycle)*(.68+storm*.42);
+          _dummy.position.set(x+42*Math.round((px-x)/42),.055,z+42*Math.round((pz-z)/42));
           _dummy.rotation.set(-Math.PI * 0.5, 0, 0);
           _dummy.scale.set(scale, scale, 1);
           _dummy.updateMatrix();

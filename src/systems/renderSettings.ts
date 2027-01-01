@@ -51,8 +51,8 @@ export function applyRenderTierDefaults(tierConfig: RendererTierConfig, force = 
     reflectionsEnabled: tierConfig.enableReflector,
     volumetricsEnabled: !tierConfig.isSoftwareGl,
     ssaoEnabled: isHigh,
-    motionBlurEnabled: isHigh,
-    dynamicScaleFloor: isHigh ? 1.0 : isBalancedDedicated ? 0.85 : 0.75,
+    motionBlurEnabled: false,
+    dynamicScaleFloor: tierConfig.tier==='performance' ? 0.85 : 1.0,
   };
 
   if (force) {

@@ -1,3 +1,4 @@
+import {neighbours} from './neighbours';
 import type {
   DialogueChoice,
   DialogueCondition,
@@ -1103,6 +1104,13 @@ export const DIALOGUE_DB: Record<string, DialogueTree> = {
     },
   },
 
+  ...Object.fromEntries(neighbours.map(([,,,speaker,role,,,,text,reply])=>{
+    const id='local_'+speaker;
+    return [id,{id,title:role,startNodeId:'root',nodes:{
+      root:{id:'root',speaker,role,mood:'warm',text,choices:[{id:'more',label:'Aur bataiye',nextNodeId:'more'},{id:'bye',label:'Phir milenge'}]},
+      more:{id:'more',speaker,role,mood:'warm',text:reply,choices:[{id:'bye',label:'Namaste'}]},
+    }}];
+  })),
   dlg_ambient_villager: {
     id: 'dlg_ambient_villager',
     title: 'Village Talk',

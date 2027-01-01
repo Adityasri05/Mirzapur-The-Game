@@ -41,6 +41,15 @@ export async function suite(remote=false,regional=false){
   try{
     await wait(()=>button('New Game'),'title');
     await report('Title ready');
+    if(!remote&&regional==='play'){
+      const ctx=new OfflineAudioContext(2,1,48000);
+      for(const track of ['ghat','neon']){
+        const response=await fetch('/radio/'+track+'.wav');
+        const clip=await ctx.decodeAudioData(await response.arrayBuffer());
+        if(Math.abs(clip.duration-36)>.1||!clip.getChannelData(0).some(x=>Math.abs(x)>.01))throw Error('Invalid radio clip '+track);
+        await report('Decoded '+track+' '+clip.duration+'s');
+      }
+    }
     await press('Enter');await delay(800);await press('Enter');await delay(1500);await press('F2');
     await wait(()=>button('Tea Stall Spawn'),'start');
     if(regional==='perf'||regional==='play'){

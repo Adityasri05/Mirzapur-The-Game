@@ -348,7 +348,7 @@ function PerfSampler({ tierConfig }: { tierConfig: RendererTierConfig }) {
 
       const scaleFloor = getRenderSettingsSnapshot().dynamicScaleFloor;
       const effectiveConfig: RendererTierConfig =
-        scaleFloor < tierConfig.adaptiveDprMin
+        !tierConfig.isSoftwareGl && scaleFloor !== tierConfig.adaptiveDprMin
           ? { ...tierConfig, adaptiveDprMin: scaleFloor }
           : tierConfig;
       const nextDpr = worldBudget.sampleAdaptiveDpr(avgMs, now, effectiveConfig);
