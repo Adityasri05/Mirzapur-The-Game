@@ -59,3 +59,18 @@ const claimed = createInitialFleetMap({
 assert.equal(claimed.traffic_7.z, -20);
 assert.equal(claimed.traffic_7.fuel, 42);
 assert.equal(claimed.traffic_7.category, 'motorcycle');
+
+const towers=structures.filter(s=>s.id.startsWith('tower_'));
+assert.equal(towers.length,4);
+for(const tower of towers){
+  for(const p of [...structures,...BUILDING_COLLIDERS,...trees]){
+    if(p===tower)continue;
+    assert(Math.abs(p.x-tower.x)>9+('width' in p?p.width/2:2) ||
+      Math.abs(p.z-tower.z)>8+('depth' in p?p.depth/2:2),tower.id+' overlaps scenery');
+  }
+  for(const road of ROAD_LINES){
+    const ew=road.orientation==='ew',along=ew?tower.x:tower.z;
+    assert(along<road.from-10||along>road.to+10||
+      Math.abs((ew?tower.z:tower.x)-road.coord)>road.width/2+10,tower.id+' overlaps road');
+  }
+}

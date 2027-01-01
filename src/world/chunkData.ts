@@ -425,6 +425,19 @@ export function buildChunkData(cx: number, cz: number): WorldChunkData {
     }
   }
 
+  // Surveyed plots remain independent of the seeded neighbourhood layout.
+  for(const [x,z,levels,label,color] of [
+    [-334,22,9,'Neem Heights','#dbc6a2'],
+    [66,302,11,'Vindhya Residency','#dfdfd8'],
+    [158,258,10,'Civil Lines Tower','#d4b6a0'],
+    [322,-222,8,'Shanti Apartments','#c3d0cb'],
+  ] as const){
+    if(Math.floor(x/120)!==cx||Math.floor(z/120)!==cz)continue;
+    const footprint={id:'tower_'+cx+'_'+cz,label,x,z,width:18,depth:16,height:levels*3.3+4};
+    structures.push({...footprint,color,trimColor:'#3e515b',kind:'house'});
+    colliders.push({...footprint,chunkKey:key,kind:'house'});
+  }
+
   const data: WorldChunkData = {
     key,
     cx,

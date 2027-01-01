@@ -103,6 +103,8 @@ function fleetCheck(mirror:boolean){
   frame();
   const draw=scene.children.find(c=>c instanceof InstancedMesh) as InstancedMesh;
   assert.equal(draw.count,2);
+  const oldVersion=draw.instanceMatrix.version;
+  frame();assert.equal(draw.instanceMatrix.version,oldVersion);
   rigs[0].wheel.rotation.z=.92;
   rigs[0].rig.position.z=-16;
   frame();

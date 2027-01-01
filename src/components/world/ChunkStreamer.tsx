@@ -168,6 +168,61 @@ function RoadSignPost({
   );
 }
 
+// Use the same box, surface and batching pipeline as the adjoining streets.
+function ApartmentTower({s,assets,shadow,night}:{s:ChunkStructureDef;assets:SharedAssets;shadow:boolean;night:boolean}){
+  const batches=useMemo(()=>{
+  const levels=Math.round((s.height-4)/3.3);
+  const wall=getSharedStandardMaterial({color:s.color,roughness:.86});
+  const frame=getSharedStandardMaterial({color:s.trimColor,metalness:.32,roughness:.52});
+  const slab=getSharedStandardMaterial({color:'#eee9da',roughness:.77});
+  const glass=getSharedStandardMaterial({color:'#324e61',metalness:.44,roughness:.21});
+  const warm=getSharedStandardMaterial({color:'#bc996b',emissive:'#ffb450',emissiveIntensity:1.2});
+  const parts=new Map<string,{material:THREE.Material;cast:boolean;transforms:THREE.Matrix4[]}>();
+  function block(x:number,y:number,z:number,w:number,h:number,d:number,material:THREE.Material,cast=false){
+    const key=material.id+'/'+cast;
+    if(!parts.has(key))parts.set(key,{material,cast,transforms:[]});
+    parts.get(key)!.transforms.push(new THREE.Matrix4().makeScale(w,h,d).setPosition(x,y,z));
+  }
+  block(0,2,0,17.8,4,14,frame,true);
+  block(0,1.6,7.05,6,3.2,.16,glass);
+  block(0,1.6,7.15,.1,3.2,.1,slab);
+  block(0,3.45,7,8,.26,2,slab,true);
+  block(0,4+levels*1.65,0,16,levels*3.3,13,wall,true);
+  for(let i=0;i<levels;i++){
+    const y=4+3.3*i;
+    block(0,y,0,17.5,.24,15.6,slab,true);
+    for(const side of [-1,1]){
+      for(let bay=-2;bay<=2;bay++){
+        const lit=night&&(i*17+bay*7+side+s.x)%5===0;
+        block(bay*3,y+1.57,side*6.54,2.34,2.27,.1,lit?warm:glass);
+        block(bay*3,y+1.57,side*6.62,.08,2.27,.09,frame);
+      }
+      block(0,y+1,side*7.65,17.3,.11,.1,frame);
+      block(0,y+.5,side*7.65,17.3,.83,.1,wall);
+      block(side*8.04,y+1.8,0,.12,1.6,10,glass);
+    }
+  }
+  for(const side of [-1,1]){
+    block(side*8.4,4+levels*1.65,0,.52,levels*3.3,3,frame);
+    block(side*3.6,1.7,7.64,.34,3.4,.34,slab);
+  }
+  block(0,s.height,0,18,.4,16,slab,true);
+  block(0,s.height+1.4,-1,8,2.8,6,wall,true);
+  block(0,s.height+2.9,-1,8.6,.24,6.6,frame);
+  return [...parts.values()].map(({material,cast,transforms})=>{
+    const mesh=new THREE.InstancedMesh(assets.boxGeo,material,transforms.length);
+    transforms.forEach((m,i)=>mesh.setMatrixAt(i,m));
+    mesh.castShadow=shadow&&cast;
+    mesh.receiveShadow=shadow;
+    return mesh;
+  });
+  },[s,assets,shadow,night]);
+  useEffect(()=>()=>{for(const mesh of batches)mesh.dispose()},[batches]);
+  return <group position={[s.x,0,s.z]}>
+    {batches.map(mesh=><primitive key={mesh.uuid} object={mesh}/>)}
+  </group>;
+}
+
 function DistrictStructureMesh({
   s,
   districtId,
@@ -609,7 +664,7 @@ function LandmarkPropMesh({
 
   if (kind === 'truck') {
     return (
-      <group position={[x, 0, z]} rotation={[0, rotY + Math.PI, 0]}>
+      <group userData={{animated:true}} position={[x, 0, z]} rotation={[0, rotY + Math.PI, 0]}>
         <VehicleMesh
           category="truck"
           color={color ?? '#2b5876'}
@@ -623,7 +678,7 @@ function LandmarkPropMesh({
   if (kind === 'black_suv' || kind === 'police_jeep') {
     const isPolice = kind === 'police_jeep';
     return (
-      <group position={[x, 0, z]} rotation={[0, rotY + Math.PI, 0]}>
+      <group userData={{animated:true}} position={[x, 0, z]} rotation={[0, rotY + Math.PI, 0]}>
         <VehicleMesh
           category={isPolice ? 'jeep' : 'suv'}
           color={isPolice ? '#b49e72' : '#1b1e23'}
@@ -636,7 +691,7 @@ function LandmarkPropMesh({
 
   if (kind === 'auto_rickshaw') {
     return (
-      <group position={[x, 0, z]} rotation={[0, rotY, 0]}>
+      <group userData={{animated:true}} position={[x, 0, z]} rotation={[0, rotY, 0]}>
         <VehicleMesh
           category="auto"
           color="#275c38"
@@ -1098,7 +1153,9 @@ const StreamedChunkNode = memo(function StreamedChunkNode({
         ))}
 
       {/* District structures with composite LOD & shared North Indian facade kit */}
-      {data.structures.map((s) => s.id.startsWith("venue_") ? <Venue key={s.id} s={s} detail={isDetail} shadow={isDetail && shadowsEnabled}/> : (
+      {data.structures.map((s) => s.id.startsWith('tower_') ?
+        <ApartmentTower key={s.id} s={s} assets={assets} shadow={isDetail&&shadowsEnabled} night={lightsOn}/> :
+        s.id.startsWith("venue_") ? <Venue key={s.id} s={s} detail={isDetail} shadow={isDetail && shadowsEnabled}/> : (
         <DistrictStructureMesh
           key={s.id}
           s={s}
@@ -1485,7 +1542,7 @@ export function ChunkStreamer({ shadowsEnabled }: { shadowsEnabled: boolean }) {
         continue;
       }
       _minV.set(e.data.centerX - half, -4, e.data.centerZ - half);
-      _maxV.set(e.data.centerX + half, 42, e.data.centerZ + half);
+      _maxV.set(e.data.centerX + half, 46, e.data.centerZ + half);
       _chunkBox.set(_minV, _maxV);
       vis.visible = _frustum.intersectsBox(_chunkBox) &&
         (e.lod==='detail'||!behindHouse(camera.position,e.data.centerX,e.data.centerZ,half));
@@ -1537,6 +1594,7 @@ export function ChunkStreamer({ shadowsEnabled }: { shadowsEnabled: boolean }) {
         position={[0, -2, 0]}
         rotation={[-Math.PI * 0.5, 0, 0]}
         scale={[3100, 3100, 1]}
+        renderOrder={900}
         material={assets.backdropMat}
         receiveShadow={false}
       />

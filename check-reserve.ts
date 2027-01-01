@@ -170,3 +170,18 @@ import {indexTile} from './src/world/occlusion';
   restore();assert(packed.visible&&panel.visible);
   panel.material.dispose();
 }
+
+{
+  const tile=new THREE.Group(), mount=new THREE.Group();
+  tile.name='chunk_vis_2,-1';mount.position.set(326,0,-22);
+  mount.userData.animated=true;
+  const placeholder=new THREE.Mesh(cube,new THREE.MeshStandardMaterial());
+  mount.add(placeholder,placeholder.clone());tile.add(mount);
+  const undo=batchScenery(tile), clear=indexTile(tile);
+  assert(placeholder.visible && placeholder.matrixAutoUpdate);
+  mount.clear();
+  const loaded=placeholder.clone();
+  mount.add(loaded);tile.updateMatrixWorld(true);
+  assert.deepEqual(new THREE.Vector3().setFromMatrixPosition(loaded.matrixWorld).toArray(),[326,0,-22]);
+  clear();undo();placeholder.material.dispose();
+}

@@ -67,7 +67,7 @@ class FleetDraws {
         for(const part of pool.parts)part.visible=true;
         continue;
       }
-      let count=0;
+      let count=0,dirty=false;
       for(const part of pool.parts){
         part.visible=false;
         let parent=part.parent;
@@ -101,14 +101,23 @@ class FleetDraws {
           const e=this.matrix.elements;
           e[0]*=-1;e[4]*=-1;e[8]*=-1;e[12]*=-1;
         }
-        pool.draw.setMatrixAt(count++,this.matrix);
+        // Parked vehicles share many unchanged buffers. Compare at GPU
+        // precision so rounding does not force a new upload every frame.
+        if(!dirty){
+          const buffer=pool.draw.instanceMatrix.array;
+          for(let i=0;i<16;i++){
+            if(buffer[count*16+i]!==Math.fround(this.matrix.elements[i])){dirty=true;break}
+          }
+        }
+        if(dirty)pool.draw.setMatrixAt(count,this.matrix);
+        count++;
       }
       if(pool.draw){
         pool.draw.visible=count>0;
         pool.draw.count=count;
         pool.draw.frustumCulled=multiView;
         if(count&&multiView)pool.draw.computeBoundingSphere();
-        if(count)pool.draw.instanceMatrix.needsUpdate=true;
+        if(count&&dirty)pool.draw.instanceMatrix.needsUpdate=true;
       }
     }
   }

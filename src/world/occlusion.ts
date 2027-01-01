@@ -1,5 +1,5 @@
 import {airports,airportPoint,houses,point} from './transit';
-import {batchScenery} from '../engine/batchScenery';
+import {batchScenery,visitRigid} from '../engine/batchScenery';
 import {streetSource,StreetBatches} from '../engine/streetBatches';
 import * as THREE from 'three';
 import {RESIDENTIAL_SPECS,SHOP_SPECS} from '../data/worldLayout';
@@ -124,7 +124,7 @@ export function indexTile(group:THREE.Group){
   const list:TileItem[]=[];
   const shown=group.visible;
   group.visible=true;
-  group.traverseVisible(mesh=>{
+  visitRigid(group,mesh=>{
     if(!(mesh instanceof THREE.Mesh)||mesh.children.length||mesh.userData.animated||mesh instanceof THREE.SkinnedMesh)return;
     if(mesh instanceof THREE.InstancedMesh){
       mesh.computeBoundingBox();

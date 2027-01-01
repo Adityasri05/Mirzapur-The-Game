@@ -4,6 +4,14 @@ import * as THREE from 'three';
 // The local clones can be released as soon as a streaming cell changes LOD.
 export const paintedCells=new WeakMap<THREE.Mesh,{geometry:THREE.BufferGeometry;key:string}>();
 
+// A late-loading vehicle swaps its placeholder for a GLB. Its entire
+// branch must keep inheriting the placement transform after the swap.
+export function visitRigid(node:THREE.Object3D,visit:(o:THREE.Object3D)=>void){
+  if(!node.visible||node.userData.animated)return;
+  visit(node);
+  for(const child of node.children)visitRigid(child,visit);
+}
+
 // Only use on rigid scenery. Keep React's meshes mounted so changing the
 // district LOD or lighting can restore the originals and rebuild the batches.
 export function batchScenery(root: THREE.Group, cellSize = 30) {
@@ -21,8 +29,7 @@ export function batchScenery(root: THREE.Group, cellSize = 30) {
   // Respect intentionally hidden descendants while preparing the next view.
   const wasVisible=root.visible;
   root.visible=true;
-  root.traverseVisible((node) => {
-    if(node.userData.animated)return;
+  visitRigid(root,(node) => {
     if (node.matrixWorldAutoUpdate) {
       node.matrixWorldAutoUpdate = false;
       fixedWorld.push(node);
