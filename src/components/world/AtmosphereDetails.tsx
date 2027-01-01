@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { batchTown } from '../../world/occlusion';
+import { useLayoutEffect, useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { SKYLINE_SILHOUETTES, createSeededRng } from '../../systems/environmentArt';
@@ -35,6 +36,10 @@ function createSoftSteamTexture(): THREE.CanvasTexture {
  * - Distant original domed / masonry arch skyline silhouettes around the perimeter
  */
 export function AtmosphereDetails() {
+  const skyline=useRef<THREE.Group>(null);
+  useLayoutEffect(()=>{
+    if(skyline.current)return batchTown(skyline.current,60);
+  },[]);
   const steamRef = useRef<THREE.InstancedMesh>(null);
   const litterRef = useRef<THREE.InstancedMesh>(null);
 
@@ -174,6 +179,7 @@ export function AtmosphereDetails() {
       />
 
       {/* Distant original domed & masonry-arch skyline silhouettes along horizons */}
+      <group ref={skyline} name="skyline">
       {SKYLINE_SILHOUETTES.map((sil) => {
         const bodyMat = getSharedStandardMaterial({ color: sil.color, roughness: 0.94 });
         const trimMat = getSharedStandardMaterial({ color: sil.trimColor, roughness: 0.9 });
@@ -229,6 +235,7 @@ export function AtmosphereDetails() {
           </group>
         );
       })}
+      </group>
     </group>
   );
 }

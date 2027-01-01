@@ -98,7 +98,7 @@ export function batchScenery(root: THREE.Group, cellSize = 30) {
       material = neutral;
     }
     const batch = new THREE.InstancedMesh(geometry, material, meshes.length);
-    if(colored){
+    if(key.includes("/paint:")){
       const groupKey=key.split('/').slice(0,-2).join('/');
       // Shaders without per-instance surfaceFinish still use uniform roughness.
       const surface=first.material as THREE.MeshStandardMaterial;

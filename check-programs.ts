@@ -9,7 +9,8 @@ async function check(disposeEarly:boolean){
   const meshes=probes.group.children as THREE.Mesh<THREE.BufferGeometry,THREE.Material>[];
   assert(meshes.some(m=>m instanceof THREE.SkinnedMesh));
   assert(meshes.some(m=>m.material instanceof THREE.MeshPhysicalMaterial&&m.material.clearcoat===1&&m.material.side===THREE.DoubleSide));
-  assert(meshes.some(m=>m.material.customProgramCacheKey()==='mirzapur_road_wetness_v1'));
+  assert(meshes.some(m=>m instanceof THREE.InstancedMesh && !m.instanceColor &&
+    m.material.map && m.material.customProgramCacheKey()==='mirzapur_road_wetness_v2'));
   let discovered=0,released=0;
   for(const m of meshes)m.material.addEventListener('dispose',()=>released++);
   const gl={

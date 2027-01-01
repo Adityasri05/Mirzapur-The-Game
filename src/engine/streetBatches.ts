@@ -12,7 +12,7 @@ type Pool={draw:THREE.InstancedMesh;items:Source[];used:number;count:number;dirt
 export function streetSource(mesh:THREE.Mesh):Source|undefined{
   const mat=mesh.material;
   const cell=paintedCells.get(mesh);
-  if(Array.isArray(mat)||mat.transparent||(!cell&&mat.onBeforeCompile!==THREE.Material.prototype.onBeforeCompile)||
+  if(Array.isArray(mat)||mat.transparent||(!cell&&!mat.userData.batchWetRoad&&mat.onBeforeCompile!==THREE.Material.prototype.onBeforeCompile)||
      mesh.morphTargetInfluences||mesh.matrixWorld.determinant()<=0)return;
   const inst=mesh instanceof THREE.InstancedMesh?mesh:null;
   if(inst&&((inst.instanceColor&&!cell)||inst.morphTexture||inst.count===0))return;
@@ -24,10 +24,12 @@ export function streetSource(mesh:THREE.Mesh):Source|undefined{
       m.premultiply(inst.matrixWorld).toArray(matrices,i*16);
     }
   }else mesh.matrixWorld.toArray(matrices);
-  if(cell&&!inst){
+  if(cell&&!inst?.instanceColor){
     const color=(mat as THREE.MeshStandardMaterial).color;
+    const colors=new Float32Array(3*(inst?.count??1));
+    for(let i=0;i<colors.length;i+=3)color.toArray(colors,i);
     return {mesh,matrices,key:cell.key+'/'+mesh.layers.mask,paint:{
-      base:cell.geometry,colors:new Float32Array([color.r,color.g,color.b])
+      base:cell.geometry,colors
     }};
   }
   if(cell&&inst?.instanceColor){

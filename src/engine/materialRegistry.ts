@@ -471,7 +471,7 @@ export function applyUnifiedSkinSSS(
   mat.customProgramCacheKey = () => UNIFIED_SKIN_SSS_KEY;
 }
 
-const ROAD_WETNESS_SHADER_KEY = 'mirzapur_road_wetness_v1';
+const ROAD_WETNESS_SHADER_KEY = 'mirzapur_road_wetness_v2';
 
 /**
  * Links paved road materials to weatherSystem wetness (`sharedAtmosphereUniforms.uWetness`).
@@ -480,6 +480,7 @@ const ROAD_WETNESS_SHADER_KEY = 'mirzapur_road_wetness_v1';
  */
 export function applyRoadWetnessShader(mat: THREE.MeshStandardMaterial): void {
   foliageProgramKeySet.add(ROAD_WETNESS_SHADER_KEY);
+  mat.userData.batchWetRoad = true;
 
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uWetness = sharedAtmosphereUniforms.uWetness;
@@ -492,8 +493,11 @@ export function applyRoadWetnessShader(mat: THREE.MeshStandardMaterial): void {
       .replace(
         '#include <worldpos_vertex>',
         `#include <worldpos_vertex>
-        vec4 wetWp = modelMatrix * vec4(transformed, 1.0);
-        vWetWorldXZ = wetWp.xz;`,
+        vec4 wetWp = vec4(transformed, 1.0);
+        #ifdef USE_INSTANCING
+          wetWp = instanceMatrix * wetWp;
+        #endif
+        vWetWorldXZ = (modelMatrix * wetWp).xz;`,
       );
 
     shader.fragmentShader = shader.fragmentShader
@@ -519,14 +523,15 @@ export function applyRoadWetnessShader(mat: THREE.MeshStandardMaterial): void {
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
-        float wetPuddlePatch = smoothstep(0.28, 0.72, wetPatchNoise(vWetWorldXZ * 0.14) * 0.65 + wetPatchNoise(vWetWorldXZ * 0.37) * 0.35);
+        float wetPuddlePatch = 0.0;
+        if (uWetness > 0.0) wetPuddlePatch = smoothstep(0.28, 0.72, wetPatchNoise(vWetWorldXZ * 0.14) * 0.65 + wetPatchNoise(vWetWorldXZ * 0.37) * 0.35);
         float localWet = uWetness * (0.48 + 0.52 * wetPuddlePatch);
         diffuseColor.rgb *= mix(1.0, 0.62, localWet);`,
       )
       .replace(
         '#include <roughnessmap_fragment>',
         `#include <roughnessmap_fragment>
-        float wetRoughPatch = smoothstep(0.28, 0.72, wetPatchNoise(vWetWorldXZ * 0.14) * 0.65 + wetPatchNoise(vWetWorldXZ * 0.37) * 0.35);
+        float wetRoughPatch = wetPuddlePatch;
         float localWetR = uWetness * (0.45 + 0.55 * wetRoughPatch);
         roughnessFactor = mix(roughnessFactor, 0.22, localWetR);`,
       );

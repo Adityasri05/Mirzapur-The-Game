@@ -139,3 +139,34 @@ import {batchTown,submitTown,setShadowView} from './src/world/occlusion';
   assert(root.children.every(child=>child.visible));
   console.log('Town transforms, singleton paint and moving shadow camera passed');
 }
+
+import {applyRoadWetnessShader} from './src/engine/materialRegistry';
+{
+  const material=new THREE.MeshStandardMaterial();
+  applyRoadWetnessShader(material);
+  const road=new THREE.PlaneGeometry(), draws=new StreetBatches();
+  for(const x of [25,85]){
+    const strip=new THREE.Mesh(road,material);
+    strip.position.x=x;strip.updateMatrixWorld();
+    draws.submit(streetSource(strip)!);
+  }
+  draws.flush();
+  const draw=draws.children[0] as THREE.InstancedMesh;
+  assert.equal(draws.children.length,1);assert.equal(draw.count,2);
+  assert.equal(draw.material,material);
+  assert.equal(draw.instanceMatrix.array[28],85);
+  draws.dispose();material.dispose();road.dispose();
+}
+
+import {indexTile} from './src/world/occlusion';
+{
+  const root=new THREE.Group(), packed=new THREE.Group(), mixed=new THREE.Group();
+  const panel=new THREE.Mesh(cube,new THREE.MeshStandardMaterial());
+  const moving=panel.clone();moving.userData.animated=true;
+  packed.add(panel);mixed.add(panel.clone(),moving);
+  root.add(packed,mixed);root.updateMatrixWorld();
+  const restore=indexTile(root);
+  assert(!packed.visible&&mixed.visible&&moving.visible);
+  restore();assert(packed.visible&&panel.visible);
+  panel.material.dispose();
+}

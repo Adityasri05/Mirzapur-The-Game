@@ -141,10 +141,28 @@ export function indexTile(group:THREE.Group){
     item.source=streetSource(item.mesh);
     if(item.source)item.mesh.visible=false;
   }
+  // These leaves are submitted by StreetBatches. Skip entire branches
+  // only when every descendant is accounted for, including hidden ones.
+  const submitted=new Set<THREE.Object3D>();
+  const pruned:THREE.Group[]=[];
+  for(const item of list)if(item.source)submitted.add(item.mesh);
+  function prune(parent:THREE.Object3D){
+    for(const child of parent.children){
+      if(!(child instanceof THREE.Group)||!child.visible||child.userData.animated||!child.children.length)continue;
+      prune(child);
+      if(child.children.every(node=>submitted.has(node))){
+        child.visible=false;
+        submitted.add(child);
+        pruned.push(child);
+      }
+    }
+  }
+  prune(group);
   group.visible=shown;
   tiles.set(group,{shadowBounds,items:list,previous:[],eye:new THREE.Vector3(),shadows:false});
   return ()=>{
     for(const item of list)item.mesh.visible=true;
+    for(const branch of pruned)branch.visible=true;
     tiles.delete(group);
   };
 }

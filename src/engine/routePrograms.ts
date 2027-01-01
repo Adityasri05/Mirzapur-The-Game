@@ -33,6 +33,9 @@ export function routePrograms(grass:THREE.Material){
   const wet=new THREE.MeshStandardMaterial(road);
   applyRoadWetnessShader(wet);
   add(wet,'paint');
+  const asphalt=new THREE.MeshStandardMaterial({...road,map:texture});
+  applyRoadWetnessShader(asphalt);
+  add(asphalt,'batch');
   add(new THREE.MeshStandardMaterial(road),'batch');
   add(new THREE.MeshStandardMaterial(road),'paint');
   const blades=grass.clone();
