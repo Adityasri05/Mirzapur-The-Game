@@ -175,7 +175,7 @@ function Trunks({sectors}:{sectors:ReturnType<typeof forest>}){
 function Grove({sector,index}:{sector:ReturnType<typeof forest>[number];index:number}){
   const near=useRef<THREE.Group>(null), far=useRef<THREE.Group>(null);
   const angle=(index+.5)*Math.PI/16;
-  const cx=Math.sin(angle)*1092,cz=Math.cos(angle)*1092;
+  const cx=Math.sin(angle)*1360,cz=Math.cos(angle)*1360;
   // One silhouette per tree at long range. Reuse the exact tree coordinates
   // so the skyline stays in place when the player approaches the sector.
   const distant=useMemo(()=>sector.trunks.map(([x,y,z,,h],i):Stamp=>

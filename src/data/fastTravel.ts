@@ -1,4 +1,4 @@
-import {airportName,airportPoint,airportYaw,airports,hubs,point,civic} from '../world/transit';
+import {airportName,airportPoint,airportYaw,airports,stations,hubs,point,civic} from '../world/transit';
 import {venues} from '../world/venues';
 import type { DistrictId, Vec3 } from '../types/game';
 
@@ -100,7 +100,7 @@ export const FAST_TRAVEL_POINTS: FastTravelPoint[] = [
     icon: 'river',
   },
   {id:'ft_ghat',districtId:'riverfront_outskirts',label:'Ganga Ghat',subtitle:'Temple terrace and bathing steps',pos:{x:676,y:0,z:-467},yaw:0,icon:'river'},
-  {id:'ft_reserve',districtId:'rural_farmland',label:'Wildlife Reserve',subtitle:'Eastern forest trail • predators ahead',pos:{x:810,y:0,z:0},yaw:-Math.PI/2,icon:'farm'},
+  {id:'ft_reserve',districtId:'rural_farmland',label:'Wildlife Reserve',subtitle:'Eastern forest trail • predators ahead',pos:{x:1120,y:0,z:0},yaw:-Math.PI/2,icon:'farm'},
   {id:'ft_pass',districtId:'riverfront_outskirts',label:'Western Pass',subtitle:'Ganga between the hills',pos:{x:-988,y:0,z:-521},yaw:1.3,icon:'river'},
   ...venues.filter(v=>['school','library','food','clinic','pharmacy','fuel','cinema','mall','park'].includes(v.category))
     .map(({landmark:l,activity:a}):FastTravelPoint=>({
@@ -109,7 +109,7 @@ export const FAST_TRAVEL_POINTS: FastTravelPoint[] = [
       pos:{x:l.structure.x,y:0,z:l.structure.z+11.2},yaw:0,icon:'home',
     })),
   ...airports.map((i):FastTravelPoint=>({id:"airport_"+i,label:airportName(i),subtitle:"Passenger terminal • Gate 1",pos:{...airportPoint(i,0,33),y:0},yaw:airportYaw(i)+Math.PI,icon:"highway",districtId:"rural_farmland"})),
-  ...hubs.map((label,i):FastTravelPoint=>({id:"rail_"+i,label,subtitle:civic[i]+(i%2?"":" • Helipad"),pos:{...point(i,0,9),y:0},yaw:i*Math.PI/2,icon:"highway",districtId:"rural_farmland"})),
+  ...stations.map((i):FastTravelPoint=>({id:"rail_"+i,label:hubs[i],subtitle:civic[i]+" • Helipad",pos:{...point(i,0,9),y:0},yaw:i*Math.PI/2,icon:"highway",districtId:"rural_farmland"})),
 ];
 
 export function getFastTravelPointById(id: string): FastTravelPoint | undefined {

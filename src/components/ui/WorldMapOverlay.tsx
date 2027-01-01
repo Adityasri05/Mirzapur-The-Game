@@ -1,3 +1,4 @@
+import {accessRoads,radius as railRadius} from '../../world/transit';
 import {drawPlaces} from './placePins';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -196,8 +197,19 @@ export function WorldMapOverlay() {
       const origin=toScreen(0,0);
       const disc=(r:number)=>{ctx.beginPath();ctx.arc(origin.x,origin.y,r*scale,0,2*Math.PI);};
       disc(1700);ctx.clip();
-      for(const [radius,color] of [[1700,'#72654c'],[1570,'#716f52'],[1444,'#efc263'],[1436,'#716f52'],[1360,'#1a412e'],[830,'#43563c']] as const){
+      for(const [radius,color] of [[1700,'#72654c'],[1580,'#1a412e'],[1120,'#43563c']] as const){
         disc(radius);ctx.fillStyle=color;ctx.fill();
+      }
+      ctx.strokeStyle='#efc263';
+      ctx.lineWidth=Math.max(1.5,4*scale);
+      ctx.beginPath();
+      ctx.arc(origin.x,origin.y,railRadius*scale,Math.PI/2,Math.PI*1.5);
+      ctx.stroke();
+      ctx.strokeStyle='#d2ccc0';
+      for(const [x,z,endX,endZ,width] of accessRoads){
+        const p=toScreen(x,z),q=toScreen(endX,endZ);
+        ctx.lineWidth=Math.max(2,width*scale);
+        ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);ctx.stroke();
       }
       // Subtle 10x10 chunk grid
       ctx.strokeStyle = 'rgba(217, 164, 65, 0.08)';

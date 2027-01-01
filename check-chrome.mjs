@@ -30,6 +30,6 @@ const server=createServer((req,res)=>{
 server.listen(0,'127.0.0.1',()=>{
   const proc=spawn(chrome,['--headless','--no-first-run','--no-default-browser-check','--mute-audio','--user-data-dir='+profile,'--window-size=1280,720','--dump-dom','http://127.0.0.1:'+server.address().port+'/?dev=1'],{windowsHide:true,stdio:['ignore','ignore','pipe']});
   proc.stderr.on('data',d=>{if(/shader error|VALIDATE_STATUS|uncaught/i.test(d))console.error(String(d).slice(0,300))});
-  const timer=setTimeout(()=>{console.log('Timed out');failed=true;finish();proc.kill()},process.env.REGIONAL?390000:240000);
+  const timer=setTimeout(()=>{console.log('Timed out');failed=true;finish();proc.kill()},process.env.REGIONAL?540000:240000);
   proc.on('exit',code=>{clearTimeout(timer);process.exitCode=code||failed||!done?1:0;server.close()});
 });

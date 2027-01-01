@@ -7,9 +7,9 @@ export function createAnimals(){
     return {seed:rand()*6.28,calf:false,moving:true,kind,x,z,hx:x,hz:z,angle:rand()*Math.PI*2,phase:rand()*6,cooldown:0,call:rand()*4,
       wild:species.indexOf(kind)<5,predator:species.indexOf(kind)<3};
   }
-  const list=[make('tiger',928,16),make('deer',910,-21),make('zebra',930,-29),make('lion',-925,12),make('hyena',-950,-15)];
+  const list=[make('tiger',1228,16),make('deer',1210,-21),make('zebra',1230,-29),make('lion',-1225,12),make('hyena',-1250,-15)];
   for(let i=0;i<560;i++){
-    const a=rand()*Math.PI*2,r=850+rand()*248,x=r*Math.cos(a),z=r*Math.sin(a);
+    const a=rand()*Math.PI*2,r=1150+rand()*375,x=r*Math.cos(a),z=r*Math.sin(a);
     if(reserve(x,z))list.push(make(species[i%8<5?i%8:4],x,z));
   }
   // Dog and cat territories on clear patches of pavement.

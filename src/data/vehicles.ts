@@ -684,7 +684,18 @@ export function createInitialFleetMap(
   // Recover parked saves on the tea-stall carriageway into separate kerb spaces.
   const fleet=Object.values(map);
   for(const v of fleet){
-    if(v.id===drivenId || v.x < -32 || v.x > 28 || Math.abs(v.z)>6)continue;
+    if(v.id===drivenId)continue;
+    if((v.category==='truck'||v.category==='pickup') && Math.abs(v.x)<60 && Math.abs(v.z)<60){
+      // Keep recovered freight outside the bazaar even for claimed traffic.
+      for(let i=0;i<=fleet.length;i++){
+        const x=320+(i%6)*12,z=-12-Math.floor(i/6)*5;
+        if(fleet.some(other=>other!==v && Math.abs(other.x-x)<10 && Math.abs(other.z-z)<4))continue;
+        Object.assign(v,{x,y:0,z,yaw:-Math.PI/2});
+        break;
+      }
+      continue;
+    }
+    if(v.x < -32 || v.x > 28 || Math.abs(v.z)>6)continue;
     for(let i=0;i<24;i++){
       const x=-8-9*Math.floor(i/2), z=i%2?7.65:-7.65;
       if(fleet.some(other=>other!==v && Math.abs(other.x-x)<8 && Math.abs(other.z-z)<3))continue;

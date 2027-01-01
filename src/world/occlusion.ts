@@ -34,16 +34,16 @@ const nearby:typeof walls=[];
 // forward/lateral basis so every quarter-turn uses the same projection.
 const rows=Array.from({length:4},(_,i)=>houses.filter(h=>h.i===i).map(h=>point(i,h.x,h.z)));
 let row=-1;
-const terminals=airports.map(i=>({...airportPoint(i,0,46),axis:i===1?Math.SQRT1_2:-Math.SQRT1_2}));
+const terminals=airports.map(i=>({...airportPoint(i,0,46),axis:1}));
 let terminal:typeof terminals[number]|undefined;
 // In terminal coordinates an axis-aligned world box has equal projected
 // half-width and depth. Only reject it if one opaque panel covers all corners.
 function behindTerminal(eye:Vec3,min:THREE.Vector3,max:THREE.Vector3,hall:typeof terminals[number]){
   const sx=eye.x-hall.x,sz=eye.z-hall.z;
-  const x=(sx-sz)*hall.axis,z=(sx+sz)*hall.axis;
+  const x=-sz,z=sx;
   const dx=(min.x+max.x)*.5-eye.x,dz=(min.z+max.z)*.5-eye.z;
-  const u=(dx-dz)*hall.axis,v=(dx+dz)*hall.axis;
-  const half=(max.x-min.x+max.z-min.z)*Math.SQRT1_2*.5;
+  const u=-dz,v=dx;
+  const half=Math.max(max.x-min.x,max.z-min.z)*.5;
   for(let side=0;side<4;side++){
     const ends=side<2,forward=ends?v:u,lateral=ends?u:v;
     const offset=ends?x:z;
@@ -61,10 +61,10 @@ export function selectWalls(eye:Vec3){
   row=-1;
   terminal=undefined;
   if(eye.y>.1&&eye.y<5.4)for(const hall of terminals)if((eye.x-hall.x)**2+(eye.z-hall.z)**2<60**2)terminal=hall;
-  if(eye.y<7&&Math.max(Math.abs(eye.x),Math.abs(eye.z))>1270){
+  if(eye.y<7&&Math.max(Math.abs(eye.x),Math.abs(eye.z))>700){
     const i=Math.round(Math.atan2(eye.x,eye.z)*2/Math.PI+4)%4;
     const center=point(i);
-    if(Math.hypot(center.x-eye.x,center.z-eye.z)<175)row=i;
+    if(Math.hypot(center.x-eye.x,center.z-eye.z)<245)row=i;
   }
   nearby.length=0;
   for(const wall of walls)if(Math.abs(wall.z-eye.z)<40&&Math.abs(wall.x-eye.x)<36)nearby.push(wall);

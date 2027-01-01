@@ -1,4 +1,4 @@
-import {airportPoint,airportYaw} from '../world/transit';
+import {point,airportPoint,airportYaw} from '../world/transit';
 import type { Vec3 } from '../types/game';
 import { INITIAL_PLAYER_SPAWN } from '../data/worldLayout';
 
@@ -84,12 +84,12 @@ export const DEV_TELEPORT_SPOTS: DevTeleportSpot[] = [
   },
   { id: 'mandir_lane', label: 'Mandir Gali', pos: { x: -48, y: 0, z: -12 }, yaw: 0 },
   { id: 'chai_lane', label: 'Chai Gali', pos: { x: -40, y: 0, z: -67 }, yaw: -Math.PI / 2 },
-  {id:'regional_train',label:'South Platform',pos:{x:0,y:0,z:1448},yaw:0},
-  {id:'regional_heli',label:'South Helipad',pos:{x:0,y:0,z:1510},yaw:0},
+  {id:'regional_train',label:'South Platform',pos:{...point(0,0,8),y:0},yaw:0},
+  {id:'regional_heli',label:'South Helipad',pos:{...point(0,0,70),y:0},yaw:0},
   {id:'regional_gate',label:'East Airport',pos:{...airportPoint(1,0,56),y:0},yaw:airportYaw(1)},
   { id:'house_test',label:'Mohalla Door',pos:{x:-24,y:0,z:16.2},yaw:Math.PI },
   { id:'school_test',label:'Public School',pos:{x:181,y:0,z:-6.8},yaw:0 },
-  { id:'forest_tour',label:'Forest Trail',pos:{x:917,y:0,z:4},yaw:-2.4 },
+  { id:'forest_tour',label:'Forest Trail',pos:{x:1217,y:0,z:4},yaw:-2.4 },
   { id:'ghat_tour',label:'Ganga Ghat',pos:{x:676,y:0,z:-566},yaw:Math.PI },
   { id:'ridge_tour',label:'Hill Pass',pos:{x:-1000,y:0,z:-520},yaw:Math.PI/2 },
   { id: 'car_review', label: 'Market Sedan', pos: {x:-20.3,y:0,z:9.3}, yaw:1.12 },

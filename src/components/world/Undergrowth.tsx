@@ -1,3 +1,4 @@
+import {onTransportGround} from '../../world/transit';
 import {useMemo,useRef} from 'react';
 import {useFrame} from '@react-three/fiber';
 import * as THREE from 'three';
@@ -73,7 +74,7 @@ export function Undergrowth({sectors}:{sectors:ReturnType<typeof forest>}){
         const rng=seeded(1337+(i+145)*763+(j+150)*3178);
         for(let n=0;n<36;n++){
           const x=(i+rng())*10,z=(j+rng())*10,h=.13+rng()*.39;
-          if(Math.abs(x-ghatX)<106&&z< -465&&z> -530||isPointInWater(x,z,.4)||isPointOnRoad(x,z,1))continue;
+          if(Math.abs(x-ghatX)<106&&z< -465&&z> -530||isPointInWater(x,z,.4)||onTransportGround(x,z)||isPointOnRoad(x,z,1))continue;
           place(g,x,ridgeHeight(x,z)-.03,z,.82,h,.82,x+z,n%3?'#688944':'#8a893f');
         }
       }

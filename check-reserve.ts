@@ -6,7 +6,7 @@ const all=createAnimals();
 assert.equal(new Set(all.map(a=>a.kind)).size,species.length);
 const tiger=all[0];
 let damage=0;
-for(let i=0;i<200;i++)damage+=advanceAnimal(tiger,.05,i*.05,917,4,false);
+for(let i=0;i<200;i++)damage+=advanceAnimal(tiger,.05,i*.05,1217,4,false);
 assert(damage>=17);
 for(const a of all.filter(a=>a.wild)){
   for(let i=0;i<500;i++){

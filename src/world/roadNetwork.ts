@@ -89,6 +89,8 @@ function neighborhoodStreets(): RoadLineDef[] {
 }
 
 export const ROAD_LINES: RoadLineDef[] = [
+  {id:'airport_link',label:'Airport Road',tier:'lane',orientation:'ew',coord:0,from:576,to:600,width:12},
+  {id:'south_station_link',label:'Station Road',tier:'lane',orientation:'ns',coord:-42,from:492,to:600,width:10},
   // Primary East-West Multi-Lane City Spine: Outer West <-> Mohalla <-> Main Chowk <-> Industrial <-> Outer East
   {
     id: 'ew_main_spine',

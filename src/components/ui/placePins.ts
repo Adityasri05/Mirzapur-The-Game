@@ -1,4 +1,4 @@
-import {airportName,airportPoint,hubs,point,civic} from '../../world/transit';
+import {civicX,districtOffset,airportName,airportPoint,hubs,point,civic} from '../../world/transit';
 import {venues} from '../../world/venues';
 import {LANDMARK_LOCATIONS as town} from '../../data/worldLayout';
 
@@ -28,7 +28,12 @@ const symbols={
 type Kind=keyof typeof symbols;
 const paths=new Map<Kind,Path2D>();
 const places:[Kind,number,number,string][]=[
-  ...hubs.flatMap((name,i):[Kind,number,number,string][]=>{const a=point(i),b=i%2?airportPoint(i,0,46):point(i,0,78),c=point(i,-43,28);return [['rail',a.x,a.z,name],['air',b.x,b.z,i%2?airportName(i):'Helipad'],[i%2?'police':'office',c.x,c.z,civic[i]]]}),
+  ...hubs.flatMap((name,i):[Kind,number,number,string][]=>{
+    const a=point(i),b=point(i,0,78),c=point(i,civicX(i),26+districtOffset(i));
+    if(i%2)return [['police',c.x,c.z,civic[i]]];
+    return [['rail',a.x,a.z,name],['air',b.x,b.z,'Helipad'],['office',c.x,c.z,civic[i]]];
+  }),
+  ['air',airportPoint(1,0,46).x,0,airportName(1)],
   ['home',-24,16.2,'Chowk House'],['ghat',665,-515,'Ganga Ghat'],
   ...venues.map(({category,activity:a}):[Kind,number,number,string]=>[category,a.pos.x,a.pos.z,a.name]),
   ['police',town.policeStation.x,town.policeStation.z,'Thana'],

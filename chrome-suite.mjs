@@ -66,8 +66,8 @@ export async function suite(remote=false,regional=false){
         }
         await report(place+' '+await sample());
         if(place!=='South Helipad'){
-          const expected=place==='East Airport'?'West Airport':'Purab Junction';
-          for(let n=0;n<900&&!read().includes('Arrived • '+expected);n++)await delay(200);
+          const expected=place==='East Airport'?'Mirzapur Airport':'North Campus';
+          for(let n=0;n<1500&&!read().includes('Arrived • '+expected);n++)await delay(200);
           if(!read().includes('Arrived • '+expected))throw Error('Did not reach '+expected);
           await report('Arrived at '+expected);
         }

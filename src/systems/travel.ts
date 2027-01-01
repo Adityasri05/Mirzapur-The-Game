@@ -1,6 +1,6 @@
 import {Camera,Group} from 'three';
 import type {RapierRigidBody} from '@react-three/rapier';
-import {airportPoint,airportName,airportYaw,air,service,point,transit as t,hubs,dwell,period} from '../world/transit';
+import {boardingWait,airportPoint,airportName,airportYaw,air,service,point,transit as t,hubs,period} from '../world/transit';
 import {liveWorld as world} from './liveWorld';
 import {inputManager as keys} from './input';
 import {useGameStore} from '../store/useGameStore';
@@ -28,23 +28,25 @@ export function travelStep(dt:number,body:RapierRigidBody,camera:Camera,model:Gr
     const p=world.playerPos;
     const waiting=t.waiting; t.waiting=-1;
     for(let i=0;i<4;i++){
+      if(i===3)continue;
       const distance=(z:number)=>{const q=(z!==8&&i%2?airportPoint:point)(i,0,z);return Math.hypot(q.x-p.x,q.z-p.z)};
       const airport=!!(i%2);
-      const rail=distance(8)<10;
+      const rail=!airport&&distance(8)<10;
       if(!rail&&distance(78)>12&&distance(56)>9)continue;
       if(waiting>=0&&waiting!==i+(rail?0:4))break;
+      const wait=boardingWait(t.time,rail?i:null);
       t.origin=i;
       if(!rail&&!airport){
         t.ride='heli'; t.id=i;t.heading=i*Math.PI/2+Math.PI;
         Object.assign(t,point(i,0,78),{height:0,speed:0});
         s.pushToast('Space rise • Shift descend • W/S fly • A/D turn • T land on a helipad','gold');
-      }else if(t.time%period>=dwell){
+      }else if(wait>0){
         t.waiting=i+(rail?0:4);
-        if(waiting<0)s.pushToast('Next departure boards in '+Math.ceil(period-t.time%period)+'s • Stay here to board','info');
+        if(waiting<0)s.pushToast('Next departure boards in '+wait+'s • Stay here to board','info');
       }else{
         t.ride=rail?'rail':'air';
-        t.id=((rail?i:(i-1)/2)-Math.floor(t.time/period)%4+4)%(rail?4:2);
-        s.pushToast('Next stop • '+(rail?hubs[(i+1)%4]:airportName(4-i)),'gold');
+        t.id=0;t.departure=Math.floor(t.time/period);
+        s.pushToast('Next stop • '+(rail?hubs[2-i]:'Scenic flight • return to Mirzapur'),'gold');
       }
       break;
     }
@@ -63,8 +65,8 @@ export function travelStep(dt:number,body:RapierRigidBody,camera:Camera,model:Gr
       t.speed+=(axis('KeyW','KeyS')*55-t.speed)*dt*2;
       const x=t.x+Math.sin(t.heading)*t.speed*dt,z=t.z+Math.cos(t.heading)*t.speed*dt;
       const near=[0,2].find(i=>{const p=point(i,0,78);return Math.hypot(x-p.x,z-p.z)<10});
-      if(near===undefined)t.height=Math.max(t.height,Math.min(65,18+Math.max(0,1450-Math.hypot(t.x,t.z))*.6));
-      if((near!==undefined||t.height>=Math.min(65,18+Math.max(0,1450-Math.hypot(x,z))*.6))&&Math.hypot(x,z)<1555){t.x=x;t.z=z}
+      if(near===undefined)t.height=Math.max(t.height,Math.min(65,18+Math.max(0,900-Math.hypot(t.x,t.z))*.6));
+      if((near!==undefined||t.height>=Math.min(65,18+Math.max(0,900-Math.hypot(x,z))*.6))&&Math.hypot(x,z)<1555){t.x=x;t.z=z}
       if(keys.consumePress('KeyT')){
         if(near!==undefined&&t.height<2)arrive(near,70);
         else s.pushToast('Descend onto the north or south helipad first','info');
@@ -75,8 +77,8 @@ export function travelStep(dt:number,body:RapierRigidBody,camera:Camera,model:Gr
     const v=rail?service(t.time,t.id):air(t.time,t.id);
     t.x=v.x;t.z=v.z;
     t.height='y' in v?v.y:0;
-    t.heading='yaw' in v?v.yaw:v.index*Math.PI/2+Math.PI/2;
-    if(v.parked&&v.stop!==t.origin)arrive(v.stop,rail?9:56);
+    t.heading='yaw' in v?v.yaw:v.index*Math.PI/2+v.direction*Math.PI/2;
+    if(v.parked&&Math.floor(t.time/period)>t.departure)arrive(v.stop,rail?9:56);
   }
   if(!world.pendingPlayerTeleport)Object.assign(world.playerPos,{x:t.x,y:t.height+1,z:t.z});
   world.cameraYaw=t.heading+Math.PI;

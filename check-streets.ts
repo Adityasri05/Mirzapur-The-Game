@@ -1,3 +1,4 @@
+import { accessRoads } from './src/world/transit';
 import assert from 'node:assert/strict';
 import { buildChunkData } from './src/world/chunkData';
 import { ROAD_LINES, isPointOnRoad, isPointInWater } from './src/world/roadNetwork';
@@ -12,8 +13,11 @@ const bikes = INITIAL_FLEET_VEHICLES.filter(v => v.id.startsWith('gali_bike_'));
 
 for (const r of lanes) {
   for (const end of [r.from, r.to]) {
-    assert(ROAD_LINES.some(s => s.orientation !== r.orientation && s.coord === end &&
-      s.from <= r.coord && s.to >= r.coord), r.id + ' disconnected at ' + end);
+    const [x,z]=r.orientation==='ew'?[end,r.coord]:[r.coord,end];
+    const continues=accessRoads.some(([a,b,c,d])=>(a===x&&b===z)||(c===x&&d===z));
+    assert(continues || ROAD_LINES.some(s => s!==r && (s.orientation === r.orientation
+      ? s.coord===r.coord && (s.from===end||s.to===end)
+      : s.coord === end && s.from <= r.coord && s.to >= r.coord)), r.id + ' disconnected at ' + end);
   }
   const ew = r.orientation === 'ew';
   for (let a = r.from + 0.5; a < r.to; a++) {

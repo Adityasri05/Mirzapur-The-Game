@@ -576,8 +576,8 @@ function SeatedCharacter({ asset, shirtColor, shadowsEnabled, appearance, animat
   const firstFrame = useRef(true);
 
   useFrame(({ clock }, delta) => {
-    const hidden = rig.scene.parent?.visible === false || rig.scene.parent?.parent?.visible === false;
-    if (hidden || (!animate && !firstFrame.current)) return;
+    if (!animate && !firstFrame.current) return;
+    for(let p=rig.scene.parent;p;p=p.parent)if(!p.visible)return;
     stepClock.current += delta;
     if (driver?.traffic && !firstFrame.current && stepClock.current < 0.125) return;
     const dt = Math.min(stepClock.current, 0.13);

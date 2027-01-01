@@ -30,6 +30,16 @@ interface PoolVisualMeta {
   riderPose?:'knockdown'|'recover'|'mount';
 }
 
+// Three traverses invisible children during matrix propagation. Skip only
+// the visual subtree, never Rapier, and refresh every part on re-entry.
+function trafficMatrixUpdate(this:THREE.Group,force?:boolean){
+  if(!this.visible){
+    this.matrixWorldNeedsUpdate=true;
+    return;
+  }
+  THREE.Group.prototype.updateMatrixWorld.call(this,force);
+}
+
 const TrafficSlot=memo(function TrafficSlot({idx,meta,rbRefs,slotRefs,rigRefs}:{
   idx:number;meta:PoolVisualMeta;
   rbRefs:{current:(RapierRigidBody|null)[]};
@@ -66,6 +76,7 @@ const TrafficSlot=memo(function TrafficSlot({idx,meta,rbRefs,slotRefs,rigRefs}:{
           <group
             ref={(el) => {
               slotRefs.current[idx] = el;
+              if(el)el.updateMatrixWorld=trafficMatrixUpdate;
             }}
             visible={meta.active}
           >
@@ -91,6 +102,7 @@ const TrafficSlot=memo(function TrafficSlot({idx,meta,rbRefs,slotRefs,rigRefs}:{
         </RigidBody>
   );
 });
+const trafficView=new THREE.Frustum(), cameraClip=new THREE.Matrix4();
 const vehicleBox=new THREE.Box3();
 const SIGNAL_JUNCTIONS = ROAD_JUNCTIONS.filter((j) => j.hasSignal);
 
@@ -138,7 +150,7 @@ export function TrafficSystem({ timeOfDay }: { timeOfDay: TimeOfDay }) {
   const currentSlots = useRef(metas);
 
 
-  useFrame(({ clock,camera }, rawDelta) => {
+  useFrame(({ clock,camera,scene }, rawDelta) => {
     const dt = Math.min(rawDelta, 0.05);
     if (phase === 'playing' || phase === 'dialogue' || phase === 'briefing') {
       trafficEngine.step(dt, liveWorld.playerPos.x, liveWorld.playerPos.z);
@@ -149,6 +161,8 @@ export function TrafficSystem({ timeOfDay }: { timeOfDay: TimeOfDay }) {
     const t = clock.getElapsedTime();
     let changes:PoolVisualMeta[]|undefined;
     let activeColliders = 0;
+    camera.updateMatrixWorld();
+    trafficView.setFromProjectionMatrix(cameraClip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
 
     for (let i = 0; i < TRAFFIC_POOL_SIZE; i++) {
       const a = trafficEngine.pool[i];
@@ -178,7 +192,8 @@ export function TrafficSystem({ timeOfDay }: { timeOfDay: TimeOfDay }) {
         const pad=a.category==='truck'?7:4.5;
         vehicleBox.min.set(a.x-pad,-.6,a.z-pad);
         vehicleBox.max.set(a.x+pad,4.8,a.z+pad);
-        grp.visible = inRange && !obscured(camera.position,vehicleBox);
+        grp.visible = inRange && (!!scene.userData.hasRiverReflection ||
+          (trafficView.intersectsBox(vehicleBox) && !obscured(camera.position,vehicleBox)));
         if (inRange) {
           let dyaw = a.yaw - prevYawsRef.current[i];
           while (dyaw > Math.PI) dyaw -= Math.PI * 2;
@@ -187,7 +202,7 @@ export function TrafficSystem({ timeOfDay }: { timeOfDay: TimeOfDay }) {
           const steerEst = THREE.MathUtils.clamp(dyaw / Math.max(0.01, dt) * 0.25, -0.35, 0.35);
 
           const rig = rigRefs.current[i];
-          if (rig) {
+          if (rig && grp.visible) {
             rig.setState(
               a.speed,
               a.wheelSpin,

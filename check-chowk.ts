@@ -113,3 +113,10 @@ import {Group,Mesh,MeshStandardMaterial,BoxGeometry,InstancedMesh,Matrix4,Frustu
   inst.dispose();geo.dispose();mat.dispose();
   console.log('Street instance visibility, buffer reuse, growth, color guards and restoration passed');
 }
+
+for(const category of ['truck','pickup'] as const){
+  const saved={cargo:{category,pos:{x:4,y:0,z:1},yaw:0,health:68,fuel:43}};
+  const recovered=createInitialFleetMap(saved).cargo;
+  assert(recovered.x>=320 && recovered.fuel===43 && recovered.health===68);
+  assert.equal(createInitialFleetMap(saved,'cargo').cargo.x,4);
+}

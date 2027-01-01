@@ -268,7 +268,8 @@ export class TrafficSimulationEngine {
     let chosen = pickDistrictVehicle(district, seed);
     // Freight lanes start in the yards but run straight through the bazaar.
     // Select local traffic upstream so no moving model pops out at the junction.
-    if (chosen.category==='truck' && (lane.roadId==='ew_main_spine'||lane.roadId==='ns_chowk_artery')) {
+    const crossesChowk=Math.abs(lane.fixedCoord)<120&&lane.from<120&&lane.to> -120;
+    if (crossesChowk && (chosen.category==='truck'||chosen.category==='pickup')) {
       chosen=pickDistrictVehicle('main_chowk',seed);
     }
     if (lane.roadId==='ew_main_spine' && x>-32 && x<30) return;

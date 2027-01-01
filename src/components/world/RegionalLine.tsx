@@ -3,7 +3,7 @@ import {useFrame} from '@react-three/fiber';
 import {CuboidCollider,RigidBody,type RapierCollider} from '@react-three/rapier';
 import * as THREE from 'three';
 import {getShopSignTexture} from '../../systems/textures';
-import {approachRadius,airportName,airportPoint,airportYaw,air,commuter,civic,houses,hubs,point,radius,service,transit as t,dwell,period} from '../../world/transit';
+import {accessRoads,crossingX,civicX,districtOffset,airportName,airportPoint,airportYaw,air,commuter,civic,houses,hubs,point,radius,service,transit as t,dwell,period} from '../../world/transit';
 import {liveWorld} from '../../systems/liveWorld';
 import {CharacterMesh} from '../actors/CharacterMesh';
 
@@ -69,17 +69,19 @@ function Hall({x,z,title,subtitle,color}:{x:number;z:number;title:string;subtitl
     <group position={[9,0,-1.6]}><Passenger id={x?4:1}/></group>
   </group>
 }
-function Crossing(){
+function Crossing({i}:{i:number}){
   const barriers=useRef<(RapierCollider|null)[]>([]);
   const arm=useRef<THREE.Group>(null),light=useRef<THREE.MeshBasicMaterial>(null);
   useFrame(()=>{
     const s=t.time%period;
-    const closed=Math.min(1,Math.max(0,(s-dwell+4)/2),Math.max(0,(dwell+9-s)/2));
+    const here=service(t.time,0).stop===i;
+    const closed=here?Math.min(1,Math.max(0,(s-dwell+4)/2),Math.max(0,(dwell+6-s)/2)):
+      Math.min(1,Math.max(0,(s-period+7)/2),Math.max(0,(period-s)/1.6));
     for(const gate of barriers.current)if(gate?.isValid()&&gate.isEnabled()!==(closed>.82))gate.setEnabled(closed>.82);
     arm.current!.rotation.z=(1-closed)*1.48;
     light.current!.color.set(closed>.1?0xff2828:0x00dd88);
   });
-  return <group position={[42,0,0]}>
+  return <group position={[crossingX(i),0,0]}>
     <Blocks data={[[0,.09,9,9,.1,114,'#565961'],[-4,.9,-4,.36,1.8,.36,steel],[4,.9,4,.36,1.8,.36,steel]]}/>
     <RigidBody type="fixed" colliders={false}>{[-4,4].map((z,i)=><CuboidCollider key={i} ref={c=>{barriers.current[i]=c}} args={[4,.8,.14]} position={[0,.8,z]}/>)}</RigidBody>
     <group ref={arm} position={[-4,1.3,-4]}>
@@ -89,15 +91,23 @@ function Crossing(){
   </group>
 }
 function Hub({i}:{i:number}){
-  const p=point(i),airport=i%2===1;
+  const offset=districtOffset(i),p=point(i,0,offset),station=i%2===0;
   const stuff=useMemo(()=>{
-    const b:Block[]=[[10,.04,-16,166,.06,9,"#51535b"],[0,.018,32,104,.025,59,'#a49888'],[0,.07,5,68,.08,6,'#bbb6a7'],[0,.13,2.4,68,.035,.25,gold],
-      [0,5,5,65,.22,7,'#1b5868']];
-    for(let j=-70;j<=90;j+=7)b.push([j,.09,-16,3,.02,.14,cream]);
-    for(let j=-30;j<=30;j+=6)b.push([j,2.5,7,.24,5,.24,steel],[j,4.8,5,.26,.3,6.7,cream]);
-    if(!airport)b.push([0,.04,78,24,.08,24,steel],[-3,.1,78,1,.05,10,cream],[3,.1,78,1,.05,10,cream],[0,.1,78,6,.05,1,cream]);
+    const b:Block[]=[[10,.04,-16,166,.06,9,"#51535b"],[0,.018,32,104,.025,59,'#a49888']];
+    for(let j=-70;j<=90;j+=7)if(i!==1||Math.abs(j)>7)b.push([j,.09,-16,3,.02,.14,cream]);
+    if(station){
+      b.push([0,.07,5,68,.08,6,'#bbb6a7'],[0,.13,2.4,68,.035,.25,gold],[0,5,5,65,.22,7,'#1b5868']);
+      for(let j=-30;j<=30;j+=6){
+        b.push([j,2.5,7,.24,5,.24,steel],[j,4.8,5,.26,.3,6.7,cream],[j,4.54,5,2.65,.1,.19,'#fff3cb']);
+        if(Math.abs(j)>=12)b.push([j,.58,5.9,3.3,.15,.7,'#b66b42'],[j,1,6.22,3.3,.79,.13,steel],
+          [j-1,.32,6,.14,.6,.45,steel],[j+1,.32,6,.14,.6,.45,steel]);
+      }
+      for(let j=-33;j<33;j++)b.push([j,.13,3.05,.66,.025,.28,'#e6b14d']);
+      for(const s of [-1,1])b.push([s*26,2.2,6.8,6,1.86,.22,'#e7bd38']);
+    }
+    if(station)b.push([0,.04,78,24,.08,24,steel],[-3,.1,78,1,.05,10,cream],[3,.1,78,1,.05,10,cream],[0,.1,78,6,.05,1,cream]);
     for(const h of houses)if(h.i===i){
-      const {x,z}=h;
+      const x=h.x,z=h.z-offset;
       const color=['#d2aa76','#9cbfba','#f3d59d','#bd836b'][Math.abs(x)%4];
       b.push([x,2.5,z,13,5,12,color],[x,5.17,z,14,.34,13,cream],[x,1.5,z+6.05,1.8,3,.18,'#523528'],
         [x,3.4,z+6.6,4,.19,1.7,red],[x+3,6,z-3,2,1.6,2,steel]);
@@ -107,16 +117,16 @@ function Hub({i}:{i:number}){
       }
     }
     return b;
-  },[airport,i]);
+  },[station,offset,i]);
   return <group position={[p.x,0,p.z]} rotation-y={i*Math.PI/2}>
-    <Blocks data={stuff}/><Crossing/>
-    <RigidBody type="fixed" colliders={false}>{houses.filter(h=>h.i===i).map(h=><CuboidCollider key={h.id} args={[6.5,2.5,6]} position={[h.x,2.5,h.z]}/>)}</RigidBody>
-    <Hall x={0} z={18} title={hubs[i]} subtitle="PLATFORM 1   •   T TO BOARD" color="#964531"/>
-    <Hall x={-38} z={26} title={civic[i]} subtitle="PUBLIC RECEPTION" color={i%2?'#343f73':'#92532f'}/>
-    {!airport&&<Hall x={0} z={46} title="Helicopter Terminal" subtitle="HELIPAD   •   T TO PILOT" color="#305875"/>}
-    {airport&&<Sign title={'←  '+airportName(i)} line="AIRPORT ROAD   •   1.1 KM" x={0} y={3.4} z={38} flip/>}
-    <Sign title={hubs[i]} line="T • TRAIN EVERY MINUTE" x={0} y={3.5} z={3}/>
-    {[0,1,2,3].map(j=><Commuter hub={i} key={j} id={j} airport={false}/>)}
+    <Blocks data={stuff}/>{station&&<Crossing i={i}/>}
+    <RigidBody type="fixed" colliders={false}>{houses.filter(h=>h.i===i).map(h=><CuboidCollider key={h.id} args={[6.5,2.5,6]} position={[h.x,2.5,h.z-offset]}/>)}</RigidBody>
+    {station&&<Hall x={0} z={18} title={hubs[i]} subtitle="PLATFORM 1   •   T TO BOARD" color="#964531"/>}
+    {station&&[-1,1].map(s=><Sign key={s} title={hubs[i]} line={'01   •   TO '+hubs[2-i]} x={s*23} y={2.7} z={6.55} flip/>)}
+    <Hall x={civicX(i)} z={26} title={civic[i]} subtitle="PUBLIC RECEPTION" color={i%2?'#343f73':'#92532f'}/>
+    {station&&<Hall x={0} z={46} title="Helicopter Terminal" subtitle="HELIPAD   •   T TO PILOT" color="#305875"/>}
+    {station&&<Sign title={hubs[i]} line="T • TRAIN EVERY 2 MIN" x={0} y={3.5} z={3}/>}
+    {station&&[0,1,2,3].map(j=><Commuter hub={i} key={j} id={j} airport={false}/>)}
   </group>
 }
 function Airport({i}:{i:number}){
@@ -148,7 +158,7 @@ function Airport({i}:{i:number}){
     <Blocks data={layout}/>
     <Hall x={0} z={46} title={airportName(i)} subtitle="DEPARTURES   •   GATE 1   •   T TO FLY" color="#305875"/>
     <Sign x={0} y={5.1} z={27} flip title={airportName(i)} line="PASSENGER DROP-OFF   /   DEPARTURES"/>
-    <Sign x={0} y={3.5} z={55} flip title="GATE 1" line={'T   •   '+airportName(4-i)}/>
+    <Sign x={0} y={3.5} z={55} flip title="GATE 1" line="T   •   MIRZAPUR SKY TOUR"/>
     <RigidBody type="fixed" colliders={false}>
       <CuboidCollider position={[36,9,49]} args={[2.5,9,2.5]}/>
       {[-17,-11,-5,5,11,17].map(x=><CuboidCollider key={x} args={[.14,2,.14]} position={[x,2,29]}/>)}
@@ -163,32 +173,38 @@ function Track({sector}:{sector:number}){
     for(let j=0;j<60;j++){
       const a=(sector*60+j)*step;
       const put=(r:number,y:number,w:number,h:number,d:number,c:string)=>b.push([Math.sin(a)*r,y,Math.cos(a)*r,w,h,d,c,a]);
-      // Airport road runs parallel to the railway between each gate and
-      // its nearest east/west station. Leave the terminal curb unobstructed.
-      const n=(sector*60+j)%720;
-      if(n>=190&&n<=367){
-        const r=approachRadius;
-        put(r,.065,6.52,.09,11,'#4c5257');
-        if(n<365)put(r,.124,3.35,.016,.16,cream);
-        for(const s of [-1,1]){
-          if(n<365)put(r+s*5.1,.125,6.51,.016,.12,cream);
-          if(Math.abs(Math.cos(a)*r+556)<40){
-            put(r+s*5.4,.57,6.51,.9,.22,'#a8a6a0');
-            if(s===1)put(r,-.5,6.54,1,11.25,steel);
-          }
-        }
+      if(sector===0&&j>7||sector===11&&j<53)continue;
+      const span=radius*step+.025;
+      put(radius,.04,span,.08,4.1,'#756d65');
+      for(const side of [-1,1])put(radius+side*.78,.17,span,.14,.11,steel);
+      if(j%8===0&&Math.abs(Math.sin(a)*radius)>65){
+        put(radius-3.3,3.5,.18,7,.18,steel);
+        put(radius-1.3,6.8,.16,.14,4.25,steel);
       }
-      put(radius,.04,6.32,.08,4.1,'#756d65');
-      for(const side of [-1,1])put(radius+side*.78,.17,6.32,.14,.11,steel);
+      put(radius,6.55,span,.036,.036,'#3c3429');
       for(let k=0;k<5;k++){
         const angle=a+k*step/5;
         b.push([Math.sin(angle)*radius,.1,Math.cos(angle)*radius,.24,.08,2.6,'#513c32',angle]);
       }
-      if(Math.abs(Math.cos(a)*radius+556)<44)put(radius,-.56,6.36,1.1,5.5,steel);
+      if(Math.abs(Math.cos(a)*radius+556)<44)put(radius,-.56,span,1.1,5.5,steel);
     }
     return b;
   },[sector]);
   return <Blocks data={parts}/>
+}
+function RailWheels(){
+  const ref=useRef<THREE.InstancedMesh>(null);
+  useLayoutEffect(()=>{
+    const m=new THREE.Matrix4().makeRotationX(Math.PI/2);
+    let i=0;
+    for(const car of [-16,0,16])for(const bogie of [-5.2,5.2])
+      for(const axle of [-.94,.94])for(const side of [-1,1])
+        ref.current!.setMatrixAt(i++,m.setPosition(car+bogie+axle,.49,side*1.19));
+    ref.current!.instanceMatrix.needsUpdate=true;
+  },[]);
+  return <instancedMesh ref={ref} args={[undefined,undefined,24]}>
+    <cylinderGeometry args={[.43,.43,.24,16]}/><meshStandardMaterial color="#343639" metalness={.5}/>
+  </instancedMesh>
 }
 function Train({id}:{id:number}){
   const ref=useRef<THREE.Group>(null);
@@ -203,7 +219,15 @@ function Train({id}:{id:number}){
         for(const e of [-1,1])b.push([x+6.7*e,1.92,side*1.59,1.31,2.57,.1,'#778899'],[x+6.7*e,2.31,side*1.66,.75,.78,.1,glass],[x+5.2*e,.5,side*.97,3,.74,.42,'#191d20']);
       }
     }
-    b.push([23.9,2.35,0,.2,1.05,2.68,glass],[24,1.3,0,.18,.26,2.22,'#fff9b1']);
+    for(const s of [-1,1]){
+      b.push([23.9*s,2.35,0,.2,1.05,2.68,glass],[24.03*s,2.36,0,.08,1.09,.09,cream],
+        [23.96*s,1.04,0,.19,.27,2.85,steel],[24*s,.59,0,.56,.26,.4,steel]);
+      for(const side of [-1,1])b.push([24.08*s,1.49,side*.99,.16,.3,.32,'#fff9b1']);
+    }
+    for(const x of [-16,0,16]){
+      b.push([x,3.76,0,3.65,.44,1.9,'#9fa1a3']);
+      for(let j=-3;j<=3;j++)b.push([x+j*.39,4,0,.16,.04,1.41,steel]);
+    }
     return b;
   },[]);
   useFrame(()=>{
@@ -211,18 +235,30 @@ function Train({id}:{id:number}){
     g.position.set(v.x,0,v.z);g.rotation.y=v.index*Math.PI/2;
     g.visible=Math.hypot(v.x-liveWorld.playerPos.x,v.z-liveWorld.playerPos.z)<420;
   });
-  return <group ref={ref}><Blocks data={parts}/></group>
+  return <group ref={ref}><Blocks data={parts}/><RailWheels/></group>
+}
+function Airfoils(){
+  const [wing,fin]=useMemo(()=>{
+    const outline=(points:number[][])=>new THREE.Shape(points.map(([x,y])=>new THREE.Vector2(x,y)));
+    return [outline([[-10.5,-3],[-10.5,-1.8],[-1,2.2],[1,2.2],[10.5,-1.8],[10.5,-3],[1,-2],[-1,-2]]),
+      outline([[5,3],[8.2,6.7],[9.35,6.7],[9,2.55]])];
+  },[]);
+  const options=useMemo(()=>({depth:.22,bevelSize:.07,bevelThickness:.05,bevelSegments:2}),[]);
+  return <>
+    <mesh rotation-x={Math.PI/2} position-y={2.14}><extrudeGeometry args={[wing,options]}/><meshStandardMaterial color="#dddeda"/></mesh>
+    <mesh rotation-y={Math.PI/2} position-x={-.11}><extrudeGeometry args={[fin,options]}/><meshStandardMaterial color={red}/></mesh>
+  </>
 }
 function Aircraft({id,heli=false}:{id:number;heli?:boolean}){
   const ref=useRef<THREE.Group>(null),rotor=useRef<THREE.Group>(null);
   const parts=useMemo(()=>{
     const b:Block[]=heli?[[0,2,-4,.5,.55,6,steel],[0,2.85,-6.7,.21,2.3,1,red],[0,3.55,0,.25,1,.25,steel]]:
-      [[0,2,0,21,.34,3.3,'#dddeda'],[0,3,-8,8,.2,2.1,cream],[0,4.4,-8,.32,4.6,2.6,red]];
+      [[0,3,-8,8,.2,2.1,cream]];
     for(const s of [-1,1]){
       if(heli)b.push([s,.21,0,.17,.18,4.7,steel],[s,.65,0,.15,1,.19,steel]);
       else{
-        for(let j=-6;j<=6;j++)b.push([s*1.55,2.8,j,.12,.45,.45,glass]);
-        b.push([s*1.1,.44,0,.52,.85,1,'#191e25'],[s*10.36,2.41,0,.18,1.02,1.55,red]);
+        for(let j=-6;j<=6;j++)b.push([s*1.61*Math.sqrt(1-j*j/100),2.8,j,.12,.45,.45,glass]);
+        b.push([s*1.1,.44,0,.52,.85,1,'#191e25'],[s*10.36,2.41,-2.36,.18,1.02,1.55,red]);
       }
     }
     return b;
@@ -243,6 +279,7 @@ function Aircraft({id,heli=false}:{id:number;heli?:boolean}){
   });
   return <group ref={ref}>
     <Blocks data={parts}/>
+    {!heli&&<Airfoils/>}
     <mesh position={[0,heli?1.95:2.55,0]} scale={heli?[1.35,1.35,2.63]:[1.66,1.65,10]}>
       <sphereGeometry args={[1,24,16]}/><meshStandardMaterial color={heli?gold:'#efece4'}/>
     </mesh>
@@ -256,23 +293,51 @@ function Aircraft({id,heli=false}:{id:number;heli?:boolean}){
     {heli&&<group ref={rotor} position={[0,4,0]}><Blocks data={[[0,0,0,13,.08,.26,steel],[0,0,0,.26,.08,13,steel]]}/></group>}
   </group>
 }
+function AccessRoads(){
+  const data=useMemo(()=>{
+    const b:Block[]=[];
+    for(const [x,z,ex,ez,w] of accessRoads){
+      const dx=ex-x,dz=ez-z,len=Math.hypot(dx,dz),a=Math.atan2(dx,dz);
+      const paint=(along:number,side:number,y:number,width:number,h:number,d:number,c:string)=>{
+        b.push([x+(along*dx+side*dz)/len,y,z+(along*dz-side*dx)/len,width,h,d,c,a]);
+      };
+      paint(len/2,0,.021,w,.046,len,'#555962');
+      for(const s of [-1,1]){
+        paint(len/2,s*(w*.5+.84),.054,1.66,.11,len,'#b3aa97');
+        paint(len/2,s*(w*.5-.32),.057,.12,.018,len-8,cream);
+        for(let j=18;j<len-10;j+=38){
+          paint(j,s*(w*.5+.7),3,.15,6,.15,steel);
+          paint(j,s*(w*.5+.11),6,1.35,.15,.32,cream);
+        }
+      }
+      for(let j=7;j<len-5;j+=7)paint(j,0,.058,.16,.018,3.4,gold);
+    }
+    return b;
+  },[]);
+  return <><Blocks data={data}/>
+    <Sign x={-52} y={3} z={710} title="Vindhya South" line="STATION ROAD   •   250 M" flip/>
+    <Sign x={-32} y={3} z={-710} title="North Campus" line="STATION ROAD   •   250 M"/>
+    <group position={[750,0,-11]} rotation-y={-Math.PI/2}><Sign x={0} y={3} z={0} title="Mirzapur Airport" line="DEPARTURES   •   250 M"/></group>
+  </>;
+}
 export function RegionalLine(){
   const [area,setArea]=useState(-1);
   const current=useRef(-1);
   useFrame(()=>{
     const {x,z}=liveWorld.playerPos;
     const r=x*x+z*z;
-    const a=r<1000**2?-1:Math.round(Math.atan2(x,z)*12/Math.PI+24)%24;
+    const a=r<530**2?-1:Math.round(Math.atan2(x,z)*12/Math.PI+24)%24;
     if(a!==current.current){current.current=a;setArea(a)}
   });
   if(area<0&&t.ride!=='air'&&t.ride!=='heli')return null;
   return <>
-    {area>=0&&[-2,-1,0,1].map(j=>{const k=(area+j+24)%24;return <Track key={k} sector={k}/>})}
+    <AccessRoads/>
+    {area>=0&&[-2,-1,0,1].map(j=>{const k=(area+j+24)%24;return k===0||k>=11?<Track key={k} sector={k}/>:null})}
     {hubs.map((_,i)=><group key={i}>
       {area>=0&&Math.min(Math.abs(area-i*6),24-Math.abs(area-i*6))<=1&&<Hub i={i}/>}
-      {area>=0&&i%2===1&&Math.abs(area-(i*6-3))<=1&&<Airport i={i}/>}
-      <Train id={i}/>
-      {i%2===0?<Aircraft heli id={i}/>:<Aircraft id={(i-1)/2}/>}
+      {area>=0&&i===1&&Math.abs(area-6)<=2&&<Airport i={i}/>}
+      {i===0&&<Train id={0}/>}
+      {i%2===0?<Aircraft heli id={i}/>:i===1?<Aircraft id={0}/>:null}
     </group>)}
   </>;
 }
