@@ -38,6 +38,7 @@ export interface TrafficLaneDef {
   from: number;
   to: number;
   speedLimit: number;
+  local: boolean;
 }
 
 export interface TrafficAgent {
@@ -64,9 +65,11 @@ export interface TrafficAgent {
 function buildTrafficLanes(): TrafficLaneDef[] {
   const lanes: TrafficLaneDef[] = [];
   for (const r of ROAD_LINES) {
-    if (r.tier === 'lane') continue; // skip narrow internal alley
-    const laneOffset = r.tier === 'highway' ? 3.2 : 2.15;
-    const baseSpeed =
+    const local = r.tier==='lane';
+    // Keep foot alleys clear. Use only long links with room for two opposing riders.
+    if(local && (r.width<4.6 || r.to-r.from<150))continue;
+    const laneOffset = local ? 1.15 : r.tier === 'highway' ? 3.2 : 2.15;
+    const baseSpeed = local ? 4.2 :
       r.tier === 'highway' ? 14.5 : r.tier === 'arterial' ? 10.2 : 8.2;
 
     if (r.orientation === 'ew') {
@@ -79,7 +82,7 @@ function buildTrafficLanes(): TrafficLaneDef[] {
         fixedCoord: r.coord - laneOffset,
         from: r.from + 12,
         to: r.to - 12,
-        speedLimit: baseSpeed,
+        speedLimit: baseSpeed, local,
       });
       lanes.push({
         id: `${r.id}_w`,
@@ -89,7 +92,7 @@ function buildTrafficLanes(): TrafficLaneDef[] {
         fixedCoord: r.coord + laneOffset,
         from: r.from + 12,
         to: r.to - 12,
-        speedLimit: baseSpeed,
+        speedLimit: baseSpeed, local,
       });
     } else {
       // Southbound (+Z) uses east lane (x + offset), northbound (-Z) uses west lane (x - offset)
@@ -101,7 +104,7 @@ function buildTrafficLanes(): TrafficLaneDef[] {
         fixedCoord: r.coord + laneOffset,
         from: r.from + 12,
         to: r.to - 12,
-        speedLimit: baseSpeed,
+        speedLimit: baseSpeed, local,
       });
       lanes.push({
         id: `${r.id}_n`,
@@ -111,7 +114,7 @@ function buildTrafficLanes(): TrafficLaneDef[] {
         fixedCoord: r.coord - laneOffset,
         from: r.from + 12,
         to: r.to - 12,
-        speedLimit: baseSpeed,
+        speedLimit: baseSpeed, local,
       });
     }
   }
@@ -278,6 +281,9 @@ export class TrafficSimulationEngine {
         Math.abs(playerZ)<35 && chosen.category === 'sedan') {
       chosen = {category:'motorcycle',color:'#783723',variant:'standard'};
     }
+    if(lane.local){
+      chosen={category:seed%3?'scooter':'motorcycle',color:chosen.color,variant:'standard'};
+    }
     slot.active = true;
     slot.laneIndex = picked.idx;
     slot.posCoord = posCoord;
@@ -361,6 +367,16 @@ export class TrafficSimulationEngine {
     const pHalfLat = liveWorld.inVehicle ? 2.25 : spec.width * 0.5 + 0.52;
     if (pAlong > 0.5 && pAlong < pReach && pLat < pHalfLat) {
       return true;
+    }
+
+    if(lane.local){
+      for(const id in liveWorld.npcs){
+        const person=liveWorld.npcs[id];
+        if(!person.visible)continue;
+        const dx=person.x-agent.x,dz=person.z-agent.z;
+        const ahead=dx*fx+dz*fz;
+        if(ahead>0 && ahead<4.5 && Math.abs(dx*fz-dz*fx)<1.1)return true;
+      }
     }
 
     // Check static building colliders slightly ahead

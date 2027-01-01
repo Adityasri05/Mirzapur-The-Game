@@ -41,9 +41,10 @@ import {
 import { isPointInWater } from '../world/roadNetwork';
 import { DISTRICTS, getDistrictAt } from '../world/worldConfig';
 
-export const SAVE_V2_KEY = 'mirzapur_open_world_save_v2';
-export const LEGACY_SAVE_V1_KEY = 'mirzapur_s1_save_v1';
-export const SETTINGS_KEY = 'mirzapur_s1_settings_v1';
+const slotPrefix=typeof window!=='undefined' && new URLSearchParams(window.location?.search).get('dev')==='1'?'qa_':'';
+export const SAVE_V2_KEY = slotPrefix+'mirzapur_open_world_save_v2';
+export const LEGACY_SAVE_V1_KEY = slotPrefix+'mirzapur_s1_save_v1';
+export const SETTINGS_KEY = slotPrefix+'mirzapur_s1_settings_v1';
 
 export const DEFAULT_SETTINGS: GameSettings = {
   muted: false,

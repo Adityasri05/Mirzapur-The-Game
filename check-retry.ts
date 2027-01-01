@@ -1,0 +1,44 @@
+import assert from 'node:assert/strict';
+import {useGameStore} from './src/store/useGameStore';
+import {liveWorld} from './src/systems/liveWorld';
+import {createInitialFleetMap} from './src/data/vehicles';
+import {MISSIONS,PRIMARY_MISSION_ID} from './src/data/missions';
+import {readSaveFromStorage} from './src/store/saveSchema';
+const slots=new Map<string,string>();
+Object.assign(globalThis,{window:{setTimeout:()=>0,localStorage:{
+ getItem:(k:string)=>slots.get(k)??null,
+ setItem:(k:string,v:string)=>slots.set(k,v)
+}}});
+const get=useGameStore.getState;
+liveWorld.vehicles=createInitialFleetMap();
+useGameStore.setState({phase:'playing',money:1700,choices:{tea_stall_deal:'practical'}});
+get().advanceMissionStep('mount_bike');
+get().setInVehicle(true);
+assert.equal(get().missionStepId,'deliver_haveli');
+get().setInVehicle(false);
+get().advanceMissionStep('talk_guard');
+get().advanceMissionStep('return_bablu');
+get().advanceMissionStep('complete');
+const earned=get().money;
+assert.equal(earned,4200);
+assert(get().completedMissions.includes(PRIMARY_MISSION_ID));
+get().advanceMissionStep('complete');
+assert.equal(get().money,earned);
+const sedan=Object.values(liveWorld.vehicles).find(v=>v.category==='sedan')!;
+liveWorld.vehicles.qa_car={...sedan,id:'qa_car',health:43,fuel:36,x:106,z:6};
+liveWorld.playerPos.x=-3.4;liveWorld.playerPos.z=7.65;
+assert(get().startMission('m02_shadows_in_bazaar',false));
+const mission=MISSIONS[get().activeMissionId];
+get().advanceMissionStep(mission.steps[1].id);
+liveWorld.playerPos.x=70;
+get().restartMission();
+assert.equal(get().missionStepId,mission.steps[0].id);
+assert.equal(get().money,earned);
+assert.equal(liveWorld.playerPos.x,-3.4);
+assert.equal(liveWorld.vehicles.qa_car.health,43);
+const save=readSaveFromStorage()!.data;
+assert.equal(save.money,earned);
+assert(save.missions.completed.includes(PRIMARY_MISSION_ID));
+assert.equal(save.vehicles.qa_car?.health,43);
+assert.equal(save.vehicles.qa_car.fuel,36);
+console.log('Mission A reward once, mission B restart, persisted car damage and fuel passed');

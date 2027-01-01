@@ -327,7 +327,7 @@ export function NpcSystem({ shadowsEnabled }: { shadowsEnabled: boolean }) {
         stRef.current.mode = nextAnim;
         stRef.current.lod = nextLod;
         stRef.current.seatHeight = rec.seatHeight ?? 0.44;
-        stRef.current.speed = rec.moving ? (rec.behavior === 'flee' ? 6.0 : 2.6) : 0;
+        stRef.current.speed = rec.moving ? (rec.behavior === 'flee' ? 3.25 : rec.behavior==='combat' ? 3.2 : rec.def.walkSpeed ?? 1.45) : 0;
       }
 
       const isActiveZone = rec.zone === 'active';

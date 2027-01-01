@@ -1,3 +1,5 @@
+import {worldSpatialGrid} from '../world/spatialHash';
+import {insideVehicle,blockedByCraft,vehicleProps} from '../world/transportBodies';
 import { VEHICLE_SPECS } from '../data/vehicles';
 import { isPointInsideBuilding } from '../data/worldLayout';
 import { isPointInWater } from '../world/roadNetwork';
@@ -94,7 +96,8 @@ export function findNearestDrivableVehicle(
     const spec = VEHICLE_SPECS[v.category];
     const reach = Math.max(3.4, spec.width * 0.5 + 2.45) + reachBonus;
     const d = Math.hypot(px - v.x, pz - v.z);
-    if (d < reach && d < bestDist) {
+    if (d < reach && d < bestDist && Math.abs(liveWorld.playerPos.y-v.y)<1.8 &&
+        worldSpatialGrid.raycastSegment(px,1,pz,v.x,1,v.z,.18)===1) {
       bestDist = d;
       best = {
         id: v.id,
@@ -126,7 +129,8 @@ export function findNearestDrivableVehicle(
     const spec = VEHICLE_SPECS[a.category];
     const reach = Math.max(3.8, spec.length * 0.45 + 2.2) + reachBonus;
     const d = Math.hypot(px - a.x, pz - a.z);
-    if (d < reach && d < bestDist) {
+    if (d < reach && d < bestDist && Math.abs(liveWorld.playerPos.y-0)<1.8 &&
+        worldSpatialGrid.raycastSegment(px,1,pz,a.x,1,a.z,.18)===1) {
       bestDist = d;
       const movingFast = Math.abs(a.speed) > SAFE_HIJACK_SPEED_MS;
       const actionVerb = movingFast
@@ -168,7 +172,8 @@ export function findNearestDrivableVehicle(
     const spec = VEHICLE_SPECS.jeep;
     const reach = Math.max(4.0, spec.length * 0.45 + 2.2) + reachBonus;
     const d = Math.hypot(px - u.x, pz - u.z);
-    if (d < reach && d < bestDist) {
+    if (d < reach && d < bestDist && Math.abs(liveWorld.playerPos.y-0)<1.8 &&
+        worldSpatialGrid.raycastSegment(px,1,pz,u.x,1,u.z,.18)===1) {
       bestDist = d;
       const movingFast = Math.abs(u.speed) > SAFE_HIJACK_SPEED_MS;
       best = {
@@ -208,7 +213,7 @@ export function findSafeVehicleExitPos(
   yaw: number,
   category: VehicleCategory,
   excludeVehicleId: string,
-): { x: number; z: number } {
+): { x: number; z: number } | null {
   const spec = VEHICLE_SPECS[category];
   const anchor = VEHICLE_SEAT_ANCHORS[category];
   const sinY = Math.sin(yaw);
@@ -231,20 +236,21 @@ export function findSafeVehicleExitPos(
   ];
 
   const isBlocked = (cx: number, cz: number): boolean => {
+    if(worldSpatialGrid.raycastSegment(vx,1,vz,cx,1,cz,.35)<1 || blockedByCraft(cx,cz))return true;
+    for(const prop of vehicleProps)if(insideVehicle(cx,cz,prop))return true;
+    for(const r of npcSimEngine.records)if(r.visible && !r.defeated && Math.hypot(cx-r.x,cz-r.z)<.86)return true;
     if (isPointInsideBuilding(cx, cz, 0.62)) return true;
     if (isPointInWater(cx, cz, 0.85)) return true;
     for (const vid in liveWorld.vehicles) {
       if (vid === excludeVehicleId) continue;
       const ov = liveWorld.vehicles[vid];
       if (!ov.visible) continue;
-      const oSpec = VEHICLE_SPECS[ov.category];
-      if (Math.hypot(ov.x - cx, ov.z - cz) < oSpec.width * 0.5 + 0.55) return true;
+      if (insideVehicle(cx,cz,ov)) return true;
     }
     for (let i = 0; i < trafficEngine.pool.length; i++) {
       const tv = trafficEngine.pool[i];
       if (!tv.active) continue;
-      const tSpec = VEHICLE_SPECS[tv.category];
-      if (Math.hypot(tv.x - cx, tv.z - cz) < tSpec.width * 0.5 + 0.65) return true;
+      if (insideVehicle(cx,cz,tv)) return true;
     }
     for (let i = 0; i < policePursuitEngine.units.length; i++) {
       const pu = policePursuitEngine.units[i];
@@ -255,7 +261,7 @@ export function findSafeVehicleExitPos(
   };
 
   const found = candidates.find((c) => !isBlocked(c.x, c.z));
-  return found ?? candidates[0];
+  return found ?? null;
 }
 
 /**

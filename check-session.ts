@@ -31,3 +31,30 @@ window.localStorage.setItem=()=>{throw Error('quota')};
 assert.equal(writeSaveToStorage(data),false);
 assert.equal(readSaveFromStorage()?.data.savedAt,789);
 console.log('Boarding points, backup recovery and quota failure passed');
+
+import {worldSpatialGrid} from './src/world/spatialHash';
+import {findSafeVehicleExitPos} from './src/systems/vehicleRegistry';
+import {VEHICLE_SPECS} from './src/data/vehicles';
+import {TRAFFIC_LANES} from './src/systems/trafficAi';
+import {ROAD_LINES} from './src/world/roadNetwork';
+import type {VehicleCategory} from './src/types/game';
+for(const category of Object.keys(VEHICLE_SPECS) as VehicleCategory[]){
+  for(const angle of [0,1.1]){
+    const exit=()=>findSafeVehicleExitPos(0,0,angle,category,'qa');
+    const first=exit();
+    assert(first,category);
+    worldSpatialGrid.insert({id:'qa-block',label:'Barrier',kind:'shop',...first,width:.7,depth:.7,height:3});
+    const second=exit();
+    assert(second && Math.hypot(second.x-first.x,second.z-first.z)>1,category);
+    worldSpatialGrid.insert({id:'qa-block',label:'Barrier',kind:'shop',x:0,z:0,width:20,depth:20,height:3});
+    assert.equal(exit(),null,category);
+    worldSpatialGrid.remove('qa-block');
+  }
+}
+const local=TRAFFIC_LANES.filter(l=>l.local);
+assert(local.length>0);
+for(const lane of local){
+ const road=ROAD_LINES.find(r=>r.id===lane.roadId)!;
+ assert(road.tier==='lane' && road.width>=4.6 && lane.speedLimit<=4.2);
+}
+console.log(Object.keys(VEHICLE_SPECS).length,'vehicle exit types and',local.length,'slow lane directions passed');

@@ -432,6 +432,10 @@ function ActiveVehicleRig({
             spec.category,
             vehicleMeta.id,
           );
+          if(!safe){
+            useGameStore.getState().pushToast('No clear exit. Move to an open spot and press F again.', 'info');
+            return;
+          }
 
           if (liveWorld.vehicles[vehicleMeta.id]) {
             const lv = liveWorld.vehicles[vehicleMeta.id];
@@ -604,6 +608,11 @@ function ActiveVehicleRig({
       if (phys.isTwoWheeler && !brakingNow && incoming > 7 &&
           (bounced || (lostSpeed > 5 && actualHoriz < incoming * 0.45))) {
         const safe = findSafeVehicleExitPos(pos.x, pos.z, yawRef.current, spec.category, vehicleMeta.id);
+        if(!safe){
+          body.setLinvel({x:0,y:0,z:0},true);
+          liveWorld.bikeSpeed=0;
+          return;
+        }
         const parked = liveWorld.vehicles[vehicleMeta.id];
         if (parked) Object.assign(parked, { x: pos.x, y: Math.max(0, pos.y - halfY), z: pos.z,
           yaw: yawRef.current, speed: 0, health: healthRef.current, visible: true });

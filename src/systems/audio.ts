@@ -270,11 +270,13 @@ class SoundEngine {
     }
 
     if (this.engineOsc.type !== oscType) this.engineOsc.type = oscType;
-    const baseFreq = base + normSpeed * span + (accelerating ? 10 : 0);
+    // Smooth the rise in revs between shifts. A closed throttle softens the engine.
+    const rpm=normSpeed*(1-.13*Math.tanh((normSpeed-.32)*34)-.1*Math.tanh((normSpeed-.63)*32));
+    const baseFreq = base + rpm * span + (accelerating ? 10 : 0);
     this.engineOsc.frequency.setTargetAtTime(baseFreq, now, 0.06);
     this.engineSubOsc?.frequency.setTargetAtTime(baseFreq * 0.5, now, 0.06);
     this.engineFilter?.frequency.setTargetAtTime(filtBase + normSpeed * filtSpan + (accelerating ? 130 : 0), now, 0.07);
-    this.engineGain?.gain.setTargetAtTime(volBase + normSpeed * 0.065, now, 0.07);
+    this.engineGain?.gain.setTargetAtTime(volBase + normSpeed * (accelerating ? 0.065 : 0.026), now, 0.07);
   }
 
   playHorn(heavy = false) {
