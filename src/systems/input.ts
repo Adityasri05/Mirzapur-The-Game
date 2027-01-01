@@ -56,6 +56,7 @@ class InputManager {
 
   private handleKeyDown(e: KeyboardEvent) {
     const target = e.target as HTMLElement | null;
+    if (target?.closest('[role="dialog"]') || (target?.tagName==='BUTTON' && e.code==='Space')) return;
     if (
       target &&
       (target.tagName === 'INPUT' ||

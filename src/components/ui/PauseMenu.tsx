@@ -29,7 +29,7 @@ export function PauseMenu() {
   const returnToTitle = useGameStore((s) => s.returnToTitle);
 
   return (
-    <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/58 p-6 overflow-y-auto">
+    <div role="dialog" aria-label="Pause" className="fixed inset-0 z-30 flex items-center justify-center bg-black/58 p-6 overflow-y-auto">
       <div className="w-full max-w-md bg-[#161311]/96 border border-white/15 rounded-md p-6 sm:p-7 space-y-5 my-auto">
         <div className="flex items-end justify-between border-b border-white/10 pb-4">
           <div>

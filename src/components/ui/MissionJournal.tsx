@@ -207,7 +207,7 @@ export function MissionJournal() {
   ];
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-4 sm:p-6">
+    <div role="dialog" aria-label="Mission journal" className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-4 sm:p-6">
       <div className="w-full max-w-4xl h-[86vh] flex flex-col bg-[#141210] border border-[#d9a441]/45 rounded-md overflow-hidden text-[#f2e8d5]">
         {/* Header */}
         <div className="flex items-center justify-between gap-4 px-5 py-3.5 border-b border-white/12 bg-[#191613]">

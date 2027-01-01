@@ -5,7 +5,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 const profile=mkdtempSync(join(tmpdir(),'chowk-'));
 console.log('Test profile and screenshots',profile);
-const proc=spawn(process.env.CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',['--headless','--remote-debugging-pipe','--no-first-run','--mute-audio','--window-size=1280,720','--user-data-dir='+profile],{stdio:['ignore','ignore','ignore','pipe','pipe']});
+const proc=spawn(process.env.CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',['--headless',...(process.env.NO_GL?['--disable-webgl']:[]),'--remote-debugging-pipe','--no-first-run','--mute-audio','--window-size=1280,720','--user-data-dir='+profile],{stdio:['ignore','ignore','ignore','pipe','pipe']});
 let passed=false,failed=false;
 let n=0,buf='',sid;
 const pending=new Map();
@@ -47,7 +47,7 @@ try{
    fs.createReadStream(file).pipe(res);
  });
  await new Promise(r=>server.listen(0,'127.0.0.1',r));server.unref();
- await send('Page.navigate',{url:'http://127.0.0.1:'+server.address().port+'/'});
+ await send('Page.navigate',{url:process.env.QA_LIVE?'https://mirzapur-the-game.vercel.app/':'http://127.0.0.1:'+server.address().port+'/'});
  const sleep=ms=>new Promise(r=>setTimeout(r,ms));
  async function read(){return (await send('Runtime.evaluate',{expression:'document.body.innerText',returnByValue:true})).result?.value||''}
  async function shot(name){
@@ -59,7 +59,23 @@ try{
    for(const type of ['keyDown','keyUp']){await send('Input.dispatchKeyEvent',{type,code,key});await sleep(220)}
  }
  async function waitFor(re){for(let i=0;i<140;i++){if(re.test(await read()))return;await sleep(450)}throw Error('Missing '+re)}
- await waitFor(/new game/i);await shot('title');
+ const evaluate=async expression=>(await send('Runtime.evaluate',{expression,returnByValue:true})).result?.value;
+ console.log((await send('Browser.getVersion')).product);
+ if(process.env.NO_GL){
+   await send('Emulation.setDeviceMetricsOverride',{width:683,height:384,deviceScaleFactor:1,mobile:false});
+   await waitFor(/Retry WebGL Check/i);
+   await shot('unavailable');
+   await evaluate("(()=>{const b=[...document.querySelectorAll('button')].find(b=>b.innerText.trim()==='Settings'); b.focus(); b.click()})()");
+   await sleep(450);
+   await key('Tab');
+   console.log('Modal',await evaluate("JSON.stringify([document.activeElement.outerHTML.slice(0,130),document.querySelectorAll('[role=dialog] [aria-pressed]').length,document.querySelector('input[type=range]')?.ariaLabel])"));
+   await shot('settings');
+   await key('Escape');
+   console.log('Returned focus',await evaluate("document.activeElement.tagName+' '+document.activeElement.innerText.slice(0,18)"));
+   passed=!!(await evaluate("document.activeElement.innerText.trim()==='Settings' && document.activeElement.tagName==='BUTTON'"));
+ }else{
+ await waitFor(/new game/i);
+ console.log('GPU',await evaluate("(()=>{let gl=document.querySelector('canvas')?.getContext('webgl2');return gl?.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL)})()"));await shot('title');
  await key('Enter');await waitFor(/A Ledger at the Crossroads/i);await shot('brief');
  await key('Enter');await waitFor(/VISIT THE TEA STALL/i);await sleep(2000);await shot('spawn');
  await send('Input.dispatchKeyEvent',{type:'keyDown',code:'KeyW',key:'w'});try {
@@ -81,4 +97,5 @@ try{
  await waitFor(/new game/i);await key('Enter');
  await sleep(7000);await shot('restored');await waitFor(/MAIN CHOWK/i);await waitFor(/1,?700/);if(!/^100$/m.test(await read()))throw Error('Health changed on approach');
  passed=true;console.log('PASS');
+}
 }finally{clearTimeout(timer);proc.kill();process.exitCode=passed&&!failed?0:1}

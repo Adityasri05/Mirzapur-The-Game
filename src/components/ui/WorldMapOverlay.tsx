@@ -732,7 +732,7 @@ export function WorldMapOverlay() {
   const playerDistrict = DISTRICTS.find((d) => d.id === playerCoords.districtId);
 
   return (
-    <div className="fixed inset-0 z-40 flex flex-col bg-[#0e0c0a]/96 text-[#f2e8d5]">
+    <div role="dialog" aria-label="World map" className="fixed inset-0 z-40 flex flex-col bg-[#0e0c0a]/96 text-[#f2e8d5]">
       {/* Top Bar */}
       <div className="flex items-center justify-between gap-4 px-5 py-3 border-b border-white/12 bg-[#141210]">
         <div className="flex items-center gap-3">

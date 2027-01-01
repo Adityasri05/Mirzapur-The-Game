@@ -634,7 +634,7 @@ export function GameScene({
               </button>
             </div>
             <div className="pt-2 border-t border-white/10 text-[11px] font-mono text-[#b9ab94]">
-              Controls: WASD Move · Shift Sprint · E Interact · F Bike · Space Jump/Brake · V Camera · M Map · Esc Pause
+              Controls: WASD Move · Shift Sprint · E Interact · F Enter/Exit vehicle · Space Jump/Brake · V Camera · M Map · Esc Pause
             </div>
           </div>
         )}

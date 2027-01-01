@@ -71,7 +71,7 @@ export function DialoguePanel() {
   const moodCls = MOOD_COLORS[node.mood ?? 'neutral'] ?? MOOD_COLORS.neutral;
 
   return (
-    <div className="fixed inset-x-0 bottom-0 z-30 flex justify-center p-4 sm:p-6 pointer-events-none">
+    <div role="dialog" aria-label="Conversation" className="fixed inset-x-0 bottom-0 z-30 flex justify-center p-4 sm:p-6 pointer-events-none">
       <div className="w-full max-w-3xl bg-[#14110f]/95 border border-[#d9a441]/45 rounded-md p-5 sm:p-6 pointer-events-auto shadow-2xl">
         <div className="flex items-start justify-between gap-4 mb-3">
           <div>

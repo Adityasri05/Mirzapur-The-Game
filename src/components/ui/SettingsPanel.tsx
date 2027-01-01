@@ -24,8 +24,8 @@ export function SettingsPanel() {
   const hwTag = hw.isSoftwareGl ? 'Software GL' : hw.isLowEndGpu ? 'Integrated GPU' : 'Discrete/Standard GPU';
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/65 p-6">
-      <div className="w-full max-w-md bg-[#161311] border border-white/15 rounded-md p-6 space-y-5">
+    <div role="dialog" aria-label="Settings" className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-2 sm:p-4">
+      <div className="[&_button[aria-pressed=true]]:underline w-full max-w-md max-h-full overflow-y-auto overscroll-contain bg-[#161311] border border-white/15 rounded-md p-6 space-y-5">
         <div className="flex items-center justify-between border-b border-white/10 pb-3.5">
           <h2 className="font-display text-3xl tracking-wide text-[#f2e8d5]">Settings</h2>
           <button
@@ -46,7 +46,7 @@ export function SettingsPanel() {
           <div className="grid grid-cols-3 gap-2">
             {times.map((tod) => (
               <button
-                key={tod}
+                key={tod} aria-pressed={settings.timeOfDay===tod}
                 type="button"
                 onClick={() => updateSettings({ timeOfDay: tod })}
                 className={`py-2 px-3 rounded text-xs font-medium capitalize border transition-colors cursor-pointer ${
@@ -69,7 +69,7 @@ export function SettingsPanel() {
           <div className="grid grid-cols-3 gap-2">
             {qualities.map((q) => (
               <button
-                key={q}
+                key={q} aria-pressed={settings.graphicsQuality===q}
                 type="button"
                 onClick={() => updateSettings({ graphicsQuality: q })}
                 className={`py-2 px-3 rounded text-xs font-medium capitalize border transition-colors cursor-pointer ${
@@ -97,7 +97,7 @@ export function SettingsPanel() {
             min={0}
             max={1}
             step={0.05}
-            value={settings.volume}
+            aria-label="Audio volume" aria-valuetext={Math.round(settings.volume*100)+" percent"} value={settings.volume}
             onChange={(e) =>
               updateSettings({ volume: Number(e.target.value), muted: false })
             }
@@ -127,7 +127,7 @@ export function SettingsPanel() {
             min={0.4}
             max={2.0}
             step={0.1}
-            value={settings.cameraSensitivity}
+            aria-label="Camera sensitivity" aria-valuetext={settings.cameraSensitivity+" times"} value={settings.cameraSensitivity}
             onChange={(e) => updateSettings({ cameraSensitivity: Number(e.target.value) })}
             className="w-full accent-[#c8372d] cursor-pointer"
           />
@@ -200,7 +200,7 @@ export function SettingsPanel() {
             <div className="flex gap-1">
               {([0.75, 0.85, 1.0] as DynamicScaleFloor[]).map((s) => (
                 <button
-                  key={s}
+                  key={s} aria-pressed={renderFx.dynamicScaleFloor===s}
                   type="button"
                   onClick={() => updateRenderSettings({ dynamicScaleFloor: s })}
                   className={`px-2 py-1 rounded text-[11px] font-mono border cursor-pointer ${

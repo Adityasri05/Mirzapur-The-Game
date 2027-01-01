@@ -34,7 +34,7 @@ export function TitleScreen({
     : null;
 
   return (
-    <div className="fixed inset-0 z-20 flex flex-col justify-between pointer-events-none">
+    <div className="fixed inset-0 z-20 flex flex-col justify-between overflow-y-auto">
       {/* Measured directional scrim on the left side for crisp contrast over the live 3D town pan */}
       <div
         className="absolute inset-0 pointer-events-none"
@@ -57,9 +57,9 @@ export function TitleScreen({
       </div>
 
       {/* Main Title Lockup & Menu */}
-      <div className="relative z-10 px-8 sm:px-14 md:px-20 max-w-xl pointer-events-none">
+      <div className="relative z-10 shrink-0 px-5 sm:px-14 md:px-20 max-w-xl">
         <div className="text-xs tracking-[0.26em] text-[#d9a441] font-medium mb-3">
-          OPEN-WORLD CRIME ACTION · SEASON 1
+          DESKTOP · KEYBOARD AND MOUSE · SEASON 1
         </div>
 
         {/* Bespoke inline SVG Mirzapur lockup */}
@@ -107,7 +107,7 @@ export function TitleScreen({
             <span className="flex items-center gap-2.5">
               <Play className="w-4 h-4 fill-current" />
               {webglUnavailable
-                ? '3D View Unavailable (No WebGL)'
+                ? '3D unavailable'
                 : physicsReady
                   ? 'New Game'
                   : 'Loading Physics…'}
@@ -148,7 +148,7 @@ export function TitleScreen({
               </div>
               <p className="leading-relaxed text-[#cfc3ae]">
                 This browser window could not start 3D WebGL graphics. Settings and saved progress
-                remain intact.
+                remain intact. Graphics presets cannot enable missing WebGL support.
               </p>
               {webglDiag?.reason && (
                 <div className="font-mono text-[10px] text-[#a99c85] bg-[#12100e] border border-white/10 rounded px-2.5 py-1.5 break-words">
@@ -210,7 +210,7 @@ export function TitleScreen({
       {/* Single flat control hint line */}
       <div className="relative z-10 px-8 sm:px-14 md:px-20 pb-6 flex flex-wrap items-center justify-between gap-4 text-xs text-[#c7bba6]">
         <span className="font-mono tracking-wide">
-          WASD Move · Shift Sprint · E Interact · F Bike · Space Jump/Brake · V Camera · M Map · Esc Pause
+          WASD Move · Shift Sprint · E Interact · F Enter/Exit vehicle · Space Jump/Brake · V Camera · M Map · Esc Pause
         </span>
         <span className="text-[#9f937f] font-mono">
           Original fictional open-world game · Build {BUILD_ID}

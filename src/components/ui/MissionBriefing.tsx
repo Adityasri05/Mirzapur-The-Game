@@ -25,7 +25,7 @@ export function MissionBriefing() {
 
   if (phase === 'briefing') {
     return (
-      <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/55 p-6">
+      <div role="dialog" aria-label="Mission" className="fixed inset-0 z-30 flex items-center justify-center bg-black/55 p-6">
         <div className="w-full max-w-lg bg-[#161311]/96 border border-[#d9a441]/50 rounded-md p-6 sm:p-7 space-y-5">
           <div>
             <div className="text-xs font-mono tracking-[0.2em] text-[#d9a441] mb-1.5">
@@ -77,7 +77,7 @@ export function MissionBriefing() {
 
   if (phase === 'missionFailed') {
     return (
-      <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/62 p-6">
+      <div role="dialog" aria-label="Mission" className="fixed inset-0 z-30 flex items-center justify-center bg-black/62 p-6">
         <div className="w-full max-w-lg bg-[#181211]/96 border border-[#c8372d]/65 rounded-md p-6 sm:p-7 space-y-5">
           <div className="flex items-center gap-3">
             <AlertTriangle className="w-8 h-8 text-[#e05347] shrink-0" />
@@ -121,7 +121,7 @@ export function MissionBriefing() {
     const choiceEntries = Object.entries(choices);
     const ending = mission.isEndingMission && endingId ? CAMPAIGN_ENDINGS[endingId] : null;
     return (
-      <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/62 p-6">
+      <div role="dialog" aria-label="Mission" className="fixed inset-0 z-30 flex items-center justify-center bg-black/62 p-6">
         <div
           className="w-full max-w-lg bg-[#161311]/96 border rounded-md p-6 sm:p-7 space-y-5"
           style={{ borderColor: ending ? `${ending.accentColor}99` : 'rgba(217,164,65,0.6)' }}

@@ -1,3 +1,4 @@
+import {useOverlayFocus} from './components/ui/useOverlayFocus';
 import { useEffect, useState } from 'react';
 import { GameScene } from './components/scene/GameScene';
 import { TitleScreen } from './components/ui/TitleScreen';
@@ -18,6 +19,7 @@ import { isDevToolsEnabled } from './systems/devMode';
 import { resetWebGlProbe } from './systems/softwareGl';
 
 export default function App() {
+  useOverlayFocus();
   const [webglUnavailable, setWebglUnavailable] = useState(false);
   const [probeKey, setProbeKey] = useState(0);
   const phase = useGameStore((s) => s.phase);
@@ -60,9 +62,14 @@ export default function App() {
     const devEnabled = isDevToolsEnabled();
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.repeat) return;
+      if (e.repeat || e.defaultPrevented) return;
       const st = useGameStore.getState();
 
+      if(st.settingsOpen){
+        if(e.code==='Escape')st.setSettingsOpen(false);
+        return;
+      }
+      if(e.code==='Enter' && e.target instanceof HTMLButtonElement)return;
       if (e.code === 'F2' && devEnabled) {
         e.preventDefault();
         st.toggleDevTools();
@@ -121,7 +128,7 @@ export default function App() {
         return;
       }
 
-      if (e.code === 'Enter' && st.phase === 'title' && !st.settingsOpen && st.physicsReady) {
+      if (e.code === 'Enter' && st.phase === 'title' && !st.settingsOpen && !webglUnavailable && st.physicsReady) {
         if(e.target instanceof HTMLButtonElement)return;
         e.preventDefault();
         if(st.hasSave)st.continueGame();
@@ -137,7 +144,7 @@ export default function App() {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [webglUnavailable]);
 
   return (
     <GameErrorBoundary>
@@ -169,7 +176,7 @@ export default function App() {
         <MissionJournal />
         <WorldMapOverlay />
         <SettingsPanel />
-        <PerfMonitorOverlay />
+        {!webglUnavailable && phase==='playing' && <PerfMonitorOverlay />}
         <DevTestPanel />
       </main>
     </GameErrorBoundary>

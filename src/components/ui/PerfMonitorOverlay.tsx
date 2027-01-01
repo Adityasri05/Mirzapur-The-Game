@@ -11,7 +11,7 @@ export function PerfMonitorOverlay() {
   const [stats, setStats] = useState({ fps: 0, frameMs: 0, calls: 0, tris: 0 });
 
   useEffect(() => {
-    if (!show) return;
+    if (!show || !stats.fps) return;
     const sample = () =>
       setStats({
         fps: liveWorld.fps,
