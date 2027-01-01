@@ -91,3 +91,11 @@ export function visiting(x:number,z:number,hour:number){
   const f=family(x,z);
   return hour>=7&&hour<21&&(f.elder||hour<f.start||hour>=f.end);
 }
+
+// Ride state isn't serialized. Resume at the last safe boarding point.
+export function boardingCheckpoint(){
+  const {ride,origin}=transit;
+  if(!ride)return null;
+  const pos=ride==='air'?airportPoint(origin,0,56):point(origin,0,ride==='rail'?9:70);
+  return {pos:{...pos,y:0},yaw:ride==='air'?airportYaw(origin):origin*Math.PI/2};
+}

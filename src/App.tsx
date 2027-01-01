@@ -42,7 +42,10 @@ export default function App() {
       }
     };
     const onVisibility = () => {
-      if (document.visibilityState === 'hidden') flushSave();
+      if (document.visibilityState !== 'hidden') return;
+      const st = useGameStore.getState();
+      if (st.phase === 'playing' && !st.mapOpen && !st.journalOpen && !st.settingsOpen) st.togglePause();
+      flushSave();
     };
     window.addEventListener('pagehide', flushSave);
     document.addEventListener('visibilitychange', onVisibility);
@@ -119,7 +122,10 @@ export default function App() {
       }
 
       if (e.code === 'Enter' && st.phase === 'title' && !st.settingsOpen && st.physicsReady) {
-        st.startNewGame();
+        if(e.target instanceof HTMLButtonElement)return;
+        e.preventDefault();
+        if(st.hasSave)st.continueGame();
+        else st.startNewGame();
         return;
       }
 

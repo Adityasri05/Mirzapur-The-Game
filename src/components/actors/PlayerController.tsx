@@ -415,9 +415,9 @@ export function PlayerController({ shadowsEnabled }: PlayerControllerProps) {
         computed.preContactVz,
         Boolean(storeSnap.activeInteriorId),
         (reaction, severity) => {
-          soundEngine.playMeleeHit(reaction === 'knockdown');
+          if (reaction === 'knockdown') soundEngine.playMeleeHit(true);
           liveWorld.cameraShake = Math.min(0.42, (reaction === 'knockdown' ? 0.16 : 0.07) + severity * 0.22);
-          const bruise = reaction === 'knockdown' ? Math.max(2, Math.round(severity * 10)) : Math.round(severity * 4);
+          const bruise = reaction === 'knockdown' ? Math.max(2, Math.round(severity * 10)) : 0;
           if (bruise > 0) useGameStore.getState().damagePlayer(bruise);
         },
       );
@@ -496,14 +496,20 @@ export function PlayerController({ shadowsEnabled }: PlayerControllerProps) {
             };
           }
 
-          // Check interactable NPCs (NPC takes priority if very close)
+          const stM = useGameStore.getState();
+          const activeStep = MISSIONS[stM.activeMissionId]?.steps.find(
+            (s) => s.id === stM.missionStepId,
+          );
+          // Keep an in-range mission contact selectable even in a crowd.
+          const contact=activeStep?.targetNpcId;
           for (const npc of NPC_ROSTER) {
             if (!npc.interactable || !npc.dialogueId) continue;
             const live = liveWorld.npcs[npc.id];
+            if(live && !live.visible)continue;
             const nx = live ? live.x : npc.position.x;
             const nz = live ? live.z : npc.position.z;
             const d = Math.hypot(pos.x - nx, pos.z - nz);
-            if (d < 3.3 && (!bestTarget || d < bestTarget.distance - 0.15)) {
+            if (d < 3.3 && (npc.id===contact || !bestTarget || d < bestTarget.distance - 0.15)) {
               bestTarget = {
                 type: 'npc',
                 id: npc.id,
@@ -511,14 +517,11 @@ export function PlayerController({ shadowsEnabled }: PlayerControllerProps) {
                 keyHint: 'E',
                 distance: d,
               };
+              if(npc.id===contact)break;
             }
           }
 
           // Check active mission collect / investigate spot
-          const stM = useGameStore.getState();
-          const activeStep = MISSIONS[stM.activeMissionId]?.steps.find(
-            (s) => s.id === stM.missionStepId,
-          );
           if (
             activeStep &&
             activeStep.markerPos &&

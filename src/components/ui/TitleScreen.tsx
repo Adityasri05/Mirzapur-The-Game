@@ -99,7 +99,9 @@ export function TitleScreen({
           <button
             type="button"
             disabled={!physicsReady || webglUnavailable}
-            onClick={startNewGame}
+            onClick={()=>{
+              if(!hasSave || window.confirm('Start over? This will replace your saved progress on this device.'))startNewGame();
+            }}
             className="flex items-center justify-between px-5 py-3.5 bg-[#c8372d] hover:bg-[#b52f26] disabled:opacity-55 disabled:cursor-not-allowed text-white font-semibold tracking-wider text-sm rounded transition-colors cursor-pointer whitespace-nowrap"
           >
             <span className="flex items-center gap-2.5">
@@ -110,19 +112,19 @@ export function TitleScreen({
                   ? 'New Game'
                   : 'Loading Physics…'}
             </span>
-            {!webglUnavailable && <span className="text-[11px] font-mono opacity-80">Enter</span>}
+            {!hasSave && !webglUnavailable && <span className="text-[11px] font-mono opacity-80">Enter</span>}
           </button>
 
           {hasSave && (
             <button
               type="button"
-              disabled={!physicsReady}
+              disabled={!physicsReady || webglUnavailable}
               onClick={continueGame}
-              className="flex items-center justify-between px-5 py-3 border border-[#d9a441]/55 bg-[#1b1714]/90 hover:bg-[#26201b] disabled:opacity-55 disabled:cursor-wait text-[#f2e8d5] font-medium tracking-wide text-sm rounded transition-colors cursor-pointer whitespace-nowrap"
+              className="order-first flex items-center justify-between px-5 py-3 border border-[#d9a441]/55 bg-[#1b1714]/90 hover:bg-[#26201b] disabled:opacity-55 disabled:cursor-wait text-[#f2e8d5] font-medium tracking-wide text-sm rounded transition-colors cursor-pointer whitespace-nowrap"
             >
               <span className="flex items-center gap-2.5">
                 <RotateCcw className="w-4 h-4 text-[#d9a441]" />
-                Continue
+                Continue <small className="font-mono">Enter</small>
               </span>
               {savedLabel && (
                 <span className="text-[11px] font-mono text-[#b9ab94]">{savedLabel}</span>

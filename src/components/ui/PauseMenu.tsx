@@ -14,6 +14,7 @@ import { useGameStore } from '../../store/useGameStore';
 import { CHARACTER_PROFILES } from '../../data/characters';
 
 export function PauseMenu() {
+  const [saveResult,setSaveResult]=useState<boolean|null>(null);
   const [controlsOpen, setControlsOpen] = useState(false);
   const money = useGameStore((s) => s.money);
   const unlockedCharacters = useGameStore((s) => s.unlockedCharacters);
@@ -79,11 +80,11 @@ export function PauseMenu() {
 
           <button
             type="button"
-            onClick={() => saveGame(false)}
+            onClick={() => setSaveResult(saveGame(false))}
             className="flex items-center gap-3 px-4 py-2.5 border border-[#d9a441]/50 bg-[#1f1a17] hover:bg-[#2a231e] text-[#f2e8d5] font-medium text-sm rounded transition-colors cursor-pointer"
           >
             <Save className="w-4 h-4 text-[#d9a441]" />
-            Save Game
+            <span role="status">{saveResult===null?'Save Game':saveResult?'Saved on this device':'Save failed — check browser storage'}</span>
           </button>
 
           <div className="grid grid-cols-2 gap-2">

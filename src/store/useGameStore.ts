@@ -1,3 +1,4 @@
+import {boardingCheckpoint} from '../world/transit';
 import { create } from 'zustand';
 import type { SaveData, VehicleSaveState } from '../types/game';
 import { INITIAL_BIKE_SPAWN, INITIAL_PLAYER_SPAWN } from '../data/worldLayout';
@@ -231,7 +232,8 @@ export const useGameStore = create<GameStore>((set, get, api) => {
 
     saveGame: (silent = false) => {
       const st = get();
-      if(st.phase==='dead'||st.health<=0)return;
+      if(st.phase==='dead'||st.health<=0||st.phase==='title')return false;
+      const boarding=boardingCheckpoint();
       const savePos =
         st.activeInteriorId && st.returnExteriorPos
           ? { ...st.returnExteriorPos }
@@ -269,8 +271,8 @@ export const useGameStore = create<GameStore>((set, get, api) => {
       const data: SaveData = {
         version: 2,
         savedAt: Date.now(),
-        playerPos: savePos,
-        playerYaw: saveYaw,
+        playerPos: boarding?.pos??savePos,
+        playerYaw: boarding?.yaw??saveYaw,
         activeCharacterId: st.activeCharacterId,
         unlockedCharacters: st.unlockedCharacters,
         activeVehicleId: st.inVehicle ? (st.activeVehicleId ?? 'hero_motorcycle') : null,
@@ -303,13 +305,17 @@ export const useGameStore = create<GameStore>((set, get, api) => {
         crime: crimeSystem.toSaveState(),
         settings: st.settings,
       };
-      writeSaveToStorage(data);
+      if(!writeSaveToStorage(data)){
+        get().pushToast('Save failed. Check available browser storage.', 'danger');
+        return false;
+      }
       writeSettingsToStorage(st.settings);
       set({ hasSave: true, lastSavedAt: data.savedAt });
       if (!silent) {
         soundEngine.playUiConfirm();
         get().pushToast('Progress saved locally.', 'success');
       }
+      return true;
     },
 
     restartMission: () => {

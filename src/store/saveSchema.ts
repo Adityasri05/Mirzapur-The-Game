@@ -522,11 +522,13 @@ export function readSaveFromStorage(): { data: SaveData; migratedFromV1: boolean
   }
 }
 
-export function writeSaveToStorage(data: SaveData): void {
+export function writeSaveToStorage(data: SaveData): boolean {
   try {
     window.localStorage.setItem(SAVE_V2_KEY, JSON.stringify(data));
+    return true;
   } catch (err) {
     console.warn('[MIRZAPUR] Could not persist Save v2 to localStorage:', err);
+    return false;
   }
 }
 

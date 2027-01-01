@@ -134,10 +134,14 @@ export const createMissionSlice: SliceCreator<MissionSlice> = (set, get) => ({
       document.exitPointerLock();
     }
     const prevCount = st.conversationCounts[resolvedId] ?? 0;
-    const startNodeId =
+    // An interrupted deal has already changed cash and reputation. Resume its response.
+    const deal = resolvedId === "dlg_chaiwala" && st.choices.tea_stall_deal
+      ? tree.nodes.root.choices?.find(c => c.effect?.choiceKey === "tea_stall_deal" && c.effect.choiceValue === st.choices.tea_stall_deal)
+      : undefined;
+    const startNodeId = deal?.nextNodeId ?? (
       prevCount > 0 && tree.repeatStartNodeId && tree.nodes[tree.repeatStartNodeId]
         ? tree.repeatStartNodeId
-        : tree.startNodeId;
+        : tree.startNodeId);
     const startNode = tree.nodes[startNodeId];
 
     inputManager.clearAll();

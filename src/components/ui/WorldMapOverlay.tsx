@@ -110,10 +110,10 @@ export function WorldMapOverlay() {
     if (!mapOpen) return;
     const px = liveWorld.playerPos.x;
     const pz = liveWorld.playerPos.z;
-    viewRef.current.cx = 0;
-    viewRef.current.cz = 0;
-    viewRef.current.zoom = 0.54;
-    setZoomPct(54);
+    viewRef.current.cx = px;
+    viewRef.current.cz = pz;
+    viewRef.current.zoom = 1.65;
+    setZoomPct(165);
     const curDistrict = getDistrictAt(px, pz);
     setPlayerCoords({ x: Math.round(px), z: Math.round(pz), districtId: curDistrict });
     const matchFt = FAST_TRAVEL_POINTS.find((p) => p.districtId === curDistrict);
@@ -123,8 +123,8 @@ export function WorldMapOverlay() {
   }, [mapOpen]);
 
   const placeWaypoint = (wx: number, wz: number) => {
-    const cx = Math.round(Math.max(-1190, Math.min(1190, wx)));
-    const cz = Math.round(Math.max(-1190, Math.min(1190, wz)));
+    const limit=Math.min(1,1550/Math.max(1,Math.hypot(wx,wz)));
+    const cx=Math.round(wx*limit),cz=Math.round(wz*limit);
     const dist = DISTRICTS.find((d) => d.id === getDistrictAt(cx, cz));
     const wp = { x: cx, z: cz, label: dist?.shortLabel ?? 'Custom Pin' };
     liveWorld.customWaypoint = wp;
@@ -492,7 +492,7 @@ export function WorldMapOverlay() {
           ctx.closePath();
           ctx.fill();
 
-          if (isSel || isHover || v.zoom >= 0.65) {
+          if (isSel || isHover || v.zoom >= 2.2) {
             ctx.font = `${isSel ? 'bold ' : ''}10px "JetBrains Mono", monospace`;
             ctx.textAlign = 'center';
             ctx.fillStyle = 'rgba(15, 13, 11, 0.85)';
@@ -739,7 +739,7 @@ export function WorldMapOverlay() {
           <Compass className="w-5 h-5 text-[#d9a441]" />
           <div>
             <div className="text-[10px] font-mono tracking-[0.22em] text-[#d9a441]">
-              PURVANCHAL ATLAS · 2.4 KM DIAMETER
+              PURVANCHAL ATLAS · MIRZAPUR
             </div>
             <h2 className="font-display text-2xl leading-none tracking-wide text-[#f2e8d5]">
               Mirzapur World Map

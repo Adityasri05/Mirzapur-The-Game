@@ -14,8 +14,8 @@ export const WORLD_BOUNDS = {
 };
 
 export const INITIAL_PLAYER_SPAWN: { pos: Vec3; yaw: number } = {
-  pos: { x: -4.5, y: 0, z: 12.2 },
-  yaw: 0.28, // facing north-west slightly toward the tea stall and road
+  pos: { x: -3.4, y: 0, z: 7.65 },
+  yaw: Math.PI/2 - .21, // look down the pavement toward Pappu
 };
 
 export const INITIAL_BIKE_SPAWN: { pos: Vec3; yaw: number } = {

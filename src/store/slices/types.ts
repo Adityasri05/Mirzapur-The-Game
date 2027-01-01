@@ -131,7 +131,7 @@ export interface SessionActions {
 
   startNewGame: () => void;
   continueGame: () => boolean;
-  saveGame: (silent?: boolean) => void;
+  saveGame: (silent?: boolean) => boolean;
   restartMission: () => void;
 }
 
