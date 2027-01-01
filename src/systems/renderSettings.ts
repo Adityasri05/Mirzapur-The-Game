@@ -5,7 +5,7 @@ import type { RendererTierConfig } from '../engine/rendererConfig';
  * Visible build tag for the Final Rendering Quality Pass.
  * Stored purely in code (zero changes to Save System v2 schema).
  */
-export const BUILD_ID = 'MZ-R10.3';
+export const BUILD_ID = 'MZ-R10.4';
 
 export type DynamicScaleFloor = 0.75 | 0.85 | 1.0;
 

@@ -2,6 +2,12 @@
 
 **Release decision** Further playtesting required. All 27 findings and 63 acceptance checks are tracked below. The development owner for this pass is Astra. Open means not yet tested. Partial identifies a scoped change or check with remaining acceptance work. Reproduced means observed or source-confirmed. Blocked means the stated equipment or access is missing.
 
+## Public R10.3 and launch follow-up
+
+The public bundle index-BggefWKp.js served MZ-R10.3 after 4a2914c. Both Chrome 159.0.8154.113 and Edge 159.0.4402.78 reported the Intel D3D11 renderer and passed the opening conversation, restart, reload and ₹1,700 continuity check. The forced no-WebGL check timed out once before passing on retry. [Chrome](qa/chrome-r10.jpg) and [Edge](qa/edge-r10.jpg) show the resumed session.
+
+R10.4 adds a static loading message, defers the optional font stylesheet and requests spawn model preloads only with WebGL. Chrome on localhost with WebGL disabled reported 10,536,244 resource transfer bytes before deferring models and 4,929,014 after. These are sums of PerformanceResourceTiming transferSize entries at the fallback check, excluding the HTML and with external fonts disabled by the local test server. First contentful paint was 1,324 ms after the change. This is not a throttled network test or a measure of time to playable graphics.
+
 ## Local R10.3 route
 
 Chrome on Intel UHD, local index-loLzLGxl.js, automated short samples in an isolated QA profile. The initial run hit an input target error. These figures are from the passing rerun after fixing the handler. No sampled frame exceeded 250 ms. Transitions and sustained play are outside the samples.
@@ -41,7 +47,7 @@ Tea stall snapshot reported 1,094 draws and 1,055k triangles. The map and gold h
 | CODE-05 | P1 | Partial | Inspect moving vehicle pivots | check-vehicles passed geometry checks. Seat and door footage pending. |
 | CODE-06 | P1 | Partial | Compare throttle and coast by vehicle | R10.3 synthesis changes. Chrome muted, no listening verdict. |
 | CODE-07 | P1 | Partial | Sample residential traffic | R10.3 adds 58 directions with slow two-wheelers and pedestrian braking. Junction continuity pending. |
-| CODE-08 | P1 | Reproduced | Inspect entry resources | Seven model preloads. Local R10.3 JS 4.58 MB raw. Cold transfer timing pending. |
+| CODE-08 | P1 | Reproduced | Inspect entry resources | R10.4 moved seven upfront preloads to six after GPU detection. Local R10.3 JS 4.58 MB raw. Cold transfer timing pending. |
 | CODE-09 | P1 | Partial | Corrupt primary save then reload | R10.2 previous valid slot and quota tests passed. Travel and interior save explanation added. |
 | CODE-10 | P1 | Partial | Traverse outer boundary | check-world and check-regional passed. Continuous drive pending. |
 | CODE-11 | P1 | Partial | Verify passenger and pilot roles | Rail and air scripted. Safe boarding checks passed. Full journeys pending. |
@@ -107,7 +113,7 @@ Tea stall snapshot reported 1,094 draws and 1,055k triangles. The map and gold h
 | F04 | P1 | Partial | Navigate confirmations by keyboard | See LIVE-02 and CODE-02. Test real browser confirmation UI separately. |
 | F05 | P1 | Blocked | Listen to directional audio | Isolated Chrome uses mute. Headphone listening needed. |
 | F06 | P2 | Partial | Read no-renderer menu | Short label and existing logo visible. Preview pending. |
-| G01 | P0 | Partial | Run GPU browser matrix | Chrome 159 Intel UHD D3D11 verified. Edge Firefox and discrete GPU pending. |
+| G01 | P0 | Partial | Run GPU browser matrix | Chrome 159 Intel UHD D3D11 verified. Edge passed on Intel UHD. Firefox and discrete GPU pending. |
 | G02 | P0 | Open | Measure throttled start and transferred bytes | Pending hands-on check. |
 | G03 | P1 | Open | Record two-minute samples across four routes | Pending hands-on check. |
 | G04 | P1 | Open | Profile CPU and GPU under load | Pending hands-on check. |

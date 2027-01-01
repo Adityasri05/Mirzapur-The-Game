@@ -4,13 +4,6 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/clock.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="preload" as="fetch" href="/assets/models/crowd.glb" crossorigin />
-    <link rel="preload" as="fetch" href="/assets/models/walker.glb" crossorigin />
-    <link rel="preload" as="fetch" href="/assets/models/elder.glb" crossorigin />
-    <link rel="preload" as="fetch" href="/assets/models/hiker.glb" crossorigin />
-    <link rel="preload" as="fetch" href="/assets/models/cruiser.glb" crossorigin />
-    <link rel="preload" as="fetch" href="/assets/models/scooter.glb" crossorigin />
-    <link rel="preload" as="fetch" href="/assets/models/auto.glb" crossorigin />
     <title>Mirzapur – Interactive Season 1</title>
     <meta name="description" content="A 3D open-world action-adventure prototype set in a fictionalized Mirzapur town neighborhood." />
     <meta property="og:title" content="Mirzapur – Interactive Season 1" />
@@ -19,12 +12,19 @@
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=JetBrains+Mono:wght@400;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-    <script type="module" crossorigin src="/assets/index-loLzLGxl.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=JetBrains+Mono:wght@400;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" id="game-fonts" />
+    <script type="module" crossorigin src="/assets/index-Cf1uh-Th.js"></script>
     <link rel="stylesheet" crossorigin href="/assets/index-9_rbn0He.css">
   </head>
   <body class="bg-[#111214] text-[#f2e8d5] overflow-hidden select-none">
-    <div id="root"></div>
+    <div id="root">
+      <div role="status" style="position:fixed;inset:0;display:grid;place-content:center;text-align:center;background:#16120e;color:#f2e8d5;font:16px system-ui">
+        <strong style="letter-spacing:.15em;font-size:clamp(26px,6vw,50px);color:#e8aa45">MIRZAPUR</strong>
+        <p>Loading the game menu…</p>
+        <a style="color:#f2e8d5" href="./">Retry loading</a>
+        <noscript>Enable JavaScript to play.</noscript>
+      </div>
+    </div>
   </body>
 </html>
 

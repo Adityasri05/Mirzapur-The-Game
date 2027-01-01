@@ -506,6 +506,18 @@ export function GameScene({
 
   useEffect(() => {
     onWebGlUnavailable?.(!webglSupported);
+    // Let the menu and GPU probe finish before requesting the spawn models.
+    if(webglSupported && !document.head.querySelector('link[data-spawn-model]')){
+      for(const name of ['walker','crowd','elder','cruiser','scooter','auto']){
+        const link=document.createElement('link');
+        link.dataset.spawnModel=name;
+        link.rel='preload';
+        link.as='fetch';
+        link.crossOrigin='anonymous';
+        link.href='/assets/models/'+name+'.glb';
+        document.head.appendChild(link);
+      }
+    }
     if (!webglSupported) {
       console.warn(
         `[MIRZAPUR] WebGL unavailable in this browser/GPU environment: ${

@@ -11,4 +11,8 @@ if (typeof window !== 'undefined') {
   });
 }
 
+// The system font stays readable if the optional web font cannot load.
+const fonts=document.getElementById('game-fonts') as HTMLLinkElement | null;
+if(fonts)fonts.media='all';
+
 createRoot(document.getElementById('root')!).render(<App />);

@@ -58,17 +58,20 @@ try{
  async function key(code,key=code){
    for(const type of ['keyDown','keyUp']){await send('Input.dispatchKeyEvent',{type,code,key,windowsVirtualKeyCode:({Enter:13,Escape:27,Tab:9})[code]??0});await sleep(220)}
  }
- async function waitFor(re){for(let i=0;i<140;i++){if(re.test(await read()))return;await sleep(450)}throw Error('Missing '+re)}
+ async function waitFor(re){for(let i=0;i<140;i++){if(re.test(await read()))return;await sleep(450)}await shot('timeout');throw Error('Missing '+re)}
  const evaluate=async expression=>(await send('Runtime.evaluate',{expression,returnByValue:true})).result?.value;
  console.log((await send('Browser.getVersion')).product);
  if(process.env.NO_GL){
    await send('Emulation.setDeviceMetricsOverride',{width:683,height:384,deviceScaleFactor:1,mobile:false});
+   await sleep(1500);console.log('Fallback', (await read()).slice(0,160));
    await waitFor(/Retry WebGL Check/i);
+   console.log('Timing',await evaluate("JSON.stringify({ms:performance.now(),paint:performance.getEntriesByType('paint').map(e=>[e.name,e.startTime]),resources:performance.getEntriesByType('resource').reduce((n,r)=>n+r.transferSize,0)})"));
    await shot('unavailable');
    await evaluate("(()=>{const b=[...document.querySelectorAll('button')].find(b=>b.innerText.trim()==='Settings'); b.focus(); b.click()})()");
    await sleep(450);
    await key('Tab');
    console.log('Modal',await evaluate("JSON.stringify([document.activeElement.outerHTML.slice(0,130),document.querySelectorAll('[role=dialog] [aria-pressed]').length,document.querySelector('input[type=range]')?.ariaLabel])"));
+   if(!await evaluate("document.activeElement.closest('[role=dialog]') && document.querySelectorAll('[role=dialog] [aria-pressed]').length===9 && [...document.querySelectorAll('input[type=range]')].every(i=>i.ariaLabel)"))throw Error('Missing settings focus or control labels');
    await shot('settings');
    await key('Escape');
    console.log('Returned focus',await evaluate("document.activeElement.tagName+' '+document.activeElement.innerText.slice(0,18)"));
@@ -78,6 +81,7 @@ try{
  console.log('bundle',await evaluate('document.scripts[0].src'));console.log('GPU',await evaluate("(()=>{let gl=document.querySelector('canvas')?.getContext('webgl2');return gl?.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL)})()"));await shot('title');
  await key('Enter');await waitFor(/A Ledger at the Crossroads/i);await shot('brief');
  await key('Enter');await waitFor(/WASD Move/i);await sleep(2000);await shot('spawn');
+ console.log('At spawn capture including QA input delays',await evaluate("JSON.stringify({ms:performance.now(),heap:performance.memory?.usedJSHeapSize,resources:performance.getEntriesByType('resource').reduce((n,r)=>n+r.transferSize,0),paint:performance.getEntriesByType('paint').map(e=>[e.name,e.startTime])})"));
  await send('Input.dispatchKeyEvent',{type:'keyDown',code:'KeyW',key:'w'});try {
    for(let i=0;i<45;i++){
      if(/Talk to Pappu Chaiwala/i.test(await read()))break;
