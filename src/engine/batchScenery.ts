@@ -14,7 +14,7 @@ export function visitRigid(node:THREE.Object3D,visit:(o:THREE.Object3D)=>void){
 
 // Only use on rigid scenery. Keep React's meshes mounted so changing the
 // district LOD or lighting can restore the originals and rebuild the batches.
-export function batchScenery(root: THREE.Group, cellSize = 30) {
+export function batchScenery(root: THREE.Group, cellSize = 30, staticTown = false) {
   root.updateWorldMatrix(true, true);
   const inverse = root.matrixWorld.clone().invert();
   const buckets = new Map<string, THREE.Mesh[]>();
@@ -145,8 +145,8 @@ export function batchScenery(root: THREE.Group, cellSize = 30) {
   for (const batch of batches) batch.updateMatrixWorld(true);
   const update = root.updateMatrixWorld;
   const moving=fixedWorld.flatMap(parent=>parent.children.filter(c=>c.userData.animated));
-  // Leave independent live rigs alone. Only rigid chunk roots may skip propagation.
-  if (root.name.startsWith('chunk_vis_')) root.updateMatrixWorld = () => {
+  // Town and chunk roots are rigid. Animated subtrees keep their world updates.
+  if (staticTown || root.name.startsWith('chunk_vis_')) root.updateMatrixWorld = () => {
     for(const object of moving)object.updateMatrixWorld(true);
   };
   return () => {

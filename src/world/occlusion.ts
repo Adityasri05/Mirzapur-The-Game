@@ -192,7 +192,7 @@ export function cullTile(group:THREE.Group,eye:Vec3,view:THREE.Frustum,shadows:b
 // Submit rigid meshes through the same world-space buffer as streamed streets.
 const townRoots=new Set<THREE.Group>();
 export function batchTown(group:THREE.Group,size=30){
-  const restore=batchScenery(group,size);
+  const restore=batchScenery(group,size,true);
   group.updateWorldMatrix(true,true);
   const clear=indexTile(group);
   townRoots.add(group);

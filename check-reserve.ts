@@ -185,3 +185,19 @@ import {indexTile} from './src/world/occlusion';
   assert.deepEqual(new THREE.Vector3().setFromMatrixPosition(loaded.matrixWorld).toArray(),[326,0,-22]);
   clear();undo();placeholder.material.dispose();
 }
+{
+  const root=new THREE.Group(),sign=new THREE.Group(),flag=new THREE.Group();
+  root.position.x=12;
+  flag.userData.animated=true;
+  sign.add(flag);root.add(sign);
+  const restore=batchTown(root);
+  let visits=0;
+  const original=sign.updateMatrixWorld;
+  sign.updateMatrixWorld=function(force){visits++;original.call(this,force)};
+  flag.position.x=3;
+  root.updateMatrixWorld(true);
+  assert.equal(visits,0);
+  assert.equal(flag.matrixWorld.elements[12],15);
+  restore();root.updateMatrixWorld(true);
+  assert.equal(visits,1);
+}

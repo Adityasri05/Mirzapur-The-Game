@@ -353,8 +353,8 @@ function PerfSampler({ tierConfig }: { tierConfig: RendererTierConfig }) {
           : tierConfig;
       const nextDpr = worldBudget.sampleAdaptiveDpr(avgMs, now, effectiveConfig);
       if (nextDpr !== null) {
-        setDpr(nextDpr);
-        gl.setPixelRatio(nextDpr);
+        // Fiber applies renderer pixel ratio and canvas size in its viewport subscription.
+        if (Math.abs(gl.getPixelRatio()-nextDpr)>.001) setDpr(nextDpr);
         liveWorld.activeDpr = nextDpr;
       }
 

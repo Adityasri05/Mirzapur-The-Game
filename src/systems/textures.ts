@@ -494,7 +494,7 @@ export function getShopSignTexture(
   textHex: string,
   borderHex = '#d9a441',
 ): THREE.CanvasTexture {
-  const key = `sign_${title}_${subtitle}_${bgHex}`;
+  const key = `sign_${title}_${subtitle}_${bgHex}_${textHex}_${borderHex}`;
   if (textureCache.has(key)) return textureCache.get(key)!;
   const [canvas, ctx] = makeCanvas(512, 144);
 
@@ -517,17 +517,17 @@ export function getShopSignTexture(
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.font = 'bold 46px "Barlow Condensed", sans-serif';
-  ctx.fillText(title.toUpperCase(), 256, subtitle ? 58 : 74);
+  ctx.fillText(title.toUpperCase(), 256, subtitle ? 58 : 74, 470);
 
   if (subtitle) {
     ctx.font = '600 22px "Plus Jakarta Sans", sans-serif';
     ctx.fillStyle = borderHex;
-    ctx.fillText(subtitle, 256, 102);
+    ctx.fillText(subtitle, 256, 102, 470);
   }
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.anisotropy = 8;
   tex.needsUpdate = true;
   textureCache.set(key, tex);
   return tex;
@@ -772,7 +772,7 @@ export function getHindiNoticeTexture(
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.anisotropy = 8;
   tex.needsUpdate = true;
   textureCache.set(key, tex);
   return tex;

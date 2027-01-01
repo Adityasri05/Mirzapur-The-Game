@@ -68,7 +68,7 @@ export function streetMap(floors: number) {
   map.colorSpace = THREE.SRGBColorSpace;
   map.wrapS = THREE.RepeatWrapping;
   if(!floors) map.repeat.x=12;
-  map.anisotropy = 4;
+  map.anisotropy = 8;
   cache.set(floors,map);
   return map;
 }

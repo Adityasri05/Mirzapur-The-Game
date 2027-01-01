@@ -74,7 +74,7 @@ const CINEMATIC_SHADER = {
 
     float computeContactAo(vec2 uv) {
       float dCenter = linearizeDepth(texture2D(tDepth, uv).r);
-      if (dCenter > 110.0) return 1.0;
+      if (dCenter >= 105.0) return 1.0;
       vec2 texel = 1.0 / max(uResolution, vec2(1.0));
       float radiusPx = clamp(24.0 / max(dCenter * 0.16, 1.0), 2.5, 11.0);
       float occ = 0.0;
@@ -101,7 +101,7 @@ const CINEMATIC_SHADER = {
 
       // Rain-gated High-tier wet-road specular/sky sheen on lower foreground plane (never dry mirrors)
       if (uWetReflections > 0.5 && uWetness > 0.25 && vUv.y < 0.48) {
-        float roadBand = smoothstep(0.48, 0.14, vUv.y);
+        float roadBand = 1.0 - smoothstep(0.14, 0.48, vUv.y);
         float dSurf = linearizeDepth(texture2D(tDepth, vUv).r);
         float distMask = smoothstep(2.0, 7.0, dSurf) * (1.0 - smoothstep(28.0, 62.0, dSurf));
         float ripple = 0.68 + 0.32 * sin(vUv.y * 145.0 + vUv.x * 24.0);
@@ -203,6 +203,8 @@ export function PostProcessingRig({
       });
 
       const composer = new EffectComposer(gl, renderTarget);
+      // Explicit targets are already in physical pixels. Avoid a second DPR multiplier.
+      composer.setPixelRatio(1);
       const renderPass = new RenderPass(scene, camera);
       const bloomPass = new UnrealBloomPass(
         new THREE.Vector2(Math.max(1, safeW * 0.5), Math.max(1, safeH * 0.5)),
@@ -219,7 +221,7 @@ export function PostProcessingRig({
       composer.addPass(bloomPass);
       composer.addPass(cinePass);
       composer.addPass(outputPass);
-      return { composer, renderTarget, depthTexture, bloomPass, cinePass };
+      return { composer, renderTarget, depthTexture, bloomPass, cinePass, outputPass };
     } catch (err) {
       console.warn('[MIRZAPUR] PostProcessingRig init failed, falling back to direct render:', err);
       return null;
@@ -230,8 +232,7 @@ export function PostProcessingRig({
   useEffect(() => {
     if (!pipeline || size.width < 2 || size.height < 2) return;
     const pr = Math.min(gl.getPixelRatio(), 2);
-    pipeline.composer.setPixelRatio(pr);
-    pipeline.composer.setSize(size.width, size.height);
+    pipeline.composer.setSize(Math.max(2,Math.floor(size.width*pr)), Math.max(2,Math.floor(size.height*pr)));
     pipeline.bloomPass.resolution.set(
       Math.max(1, size.width * 0.5),
       Math.max(1, size.height * 0.5),
@@ -246,7 +247,8 @@ export function PostProcessingRig({
     return () => {
       pipeline?.depthTexture?.dispose();
       pipeline?.bloomPass.dispose();
-      pipeline?.renderTarget.dispose();
+      pipeline?.cinePass.dispose();
+      pipeline?.outputPass.dispose();
       pipeline?.composer.dispose();
     };
   }, [pipeline]);
