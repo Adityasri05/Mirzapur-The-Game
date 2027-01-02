@@ -196,3 +196,53 @@ camera changes, day/dusk/night, cruiser entry and exit, five faces, action
 poses and all eight driver poses. Only the cruiser has live F-key coverage
 in this script. Full chunk reload continuity, foot contact, dynamic steering,
 all-district lighting, vehicle interiors and sustained play remain open.
+
+## R10.7 vehicle, navigation and sound checks
+
+The client uses the existing road data and transport approaches. A cached
+intersection graph routes custom pins on the atlas and radar. Solid lines
+follow roads. Dashed connectors to the closest road can cross obstacles and
+are not turn-by-turn walking instructions. Dynamic traffic and temporary
+barricades are not included. The graph check covers seven destinations,
+including the ghat, two stations, East Airport and neighbourhood streets.
+
+The auto has a new chassis trim mesh and windshield. Registration plates
+use a shared set of fictional designs. The eight underlying vehicle classes,
+save schema compatibility and traffic density are retained.
+
+Motor and horn audio is original Web Audio synthesis in motorSound.ts and
+audio.ts. MOTOR_QA=1 node check-first-session.mjs renders one second per
+class plus mute in Chrome using OfflineAudioContext. The 16 kHz mono review
+file contains motorcycle, scooter, auto, sedan, SUV, jeep, pickup and truck
+in that order. Measured peaks for the eight classes were 0.165–0.256 to
+rounding across runs and mute was silent. The samples were auditioned.
+This test does not measure speaker output, stereo direction or background
+tab transitions. Samples still sound synthesized.
+
+BENCH=streets node check-chrome.mjs uses fresh profiles with the F2 panel
+closed during the four-second walk-and-stop samples. Local production
+bundles ran consecutively on Windows Chrome 159.0.8154.113 at a 1280 by
+720 window with Intel UHD ANGLE D3D11. Results are FPS / p95 frame time.
+
+| Location | R10.6 d4079ff | R10.7 index-CnxDsBS_ |
+| --- | --- | --- |
+| Main Chowk tea stall | 12 / 102 ms | 13 / 107 ms |
+| Mohalla Door | 21 / 69 ms | 20 / 69 ms |
+
+G03 remains open. Scene contents varied. No frame reached 250 ms in these
+samples. This does not rule out freezes in a long session.
+
+FLEET_QA=1 node check-first-session.mjs uses a local dev profile. Originally
+the QA button placed vehicles by the previous exit and could put the SUV
+inside a building. There is now a building check and a localhost-only
+fixture which stages parked vehicles on separate sections of Airport Road.
+The player must use F to board. The first corrected run drove all eight
+classes with W, used H and Space, and exited with F. This does not cover
+every occupied vehicle, cargo variant, surrounding pedestrian or wall case.
+
+The final run also required F re-entry and a second exit for each class.
+All eight passed. The mission regression exercised the tea stall, ₹500
+reward, pin placement and clearing, pause, manual save, restart cancellation
+and confirmation, then reload and Continue with ₹1,700 and 100 health.
+This covers the opening steps only. Lint, production build and all 17
+check-*.ts suites passed.

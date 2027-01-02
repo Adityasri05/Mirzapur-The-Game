@@ -30,7 +30,7 @@ function send(method,params={}){
     proc.stdio[3].write(JSON.stringify({method,params,id:n,sessionId:sid})+'\0');
   });
 }
-const timer=setTimeout(()=>proc.kill(),300000);
+const timer=setTimeout(()=>proc.kill(),process.env.FLEET_QA?540000:300000);
 try{
  const {targetId}=await send('Target.createTarget',{url:'about:blank'});
  sid=(await send('Target.attachToTarget',{targetId,flatten:true})).sessionId;
@@ -47,7 +47,7 @@ try{
    fs.createReadStream(file).pipe(res);
  });
  await new Promise(r=>server.listen(0,'127.0.0.1',r));server.unref();
- await send('Page.navigate',{url:process.env.QA_LIVE?'https://mirzapur-the-game.vercel.app/':'http://127.0.0.1:'+server.address().port+(process.env.CAST_PAIR?'/?dev=1&castPair':process.env.CAST_QA?'/?dev=1':'/')});
+ await send('Page.navigate',{url:process.env.QA_LIVE?'https://mirzapur-the-game.vercel.app/':'http://127.0.0.1:'+server.address().port+(process.env.FLEET_QA?'/?dev=1&fleetRun':process.env.CAST_PAIR?'/?dev=1&castPair':process.env.CAST_QA?'/?dev=1':'/')});
  const sleep=ms=>new Promise(r=>setTimeout(r,ms));
  async function read(){return (await send('Runtime.evaluate',{expression:'document.body.innerText',returnByValue:true})).result?.value||''}
  async function shot(name){
@@ -61,7 +61,11 @@ try{
  async function waitFor(re){for(let i=0;i<140;i++){if(re.test(await read()))return;await sleep(450)}await shot('timeout');throw Error('Missing '+re)}
  const evaluate=async expression=>(await send('Runtime.evaluate',{expression,returnByValue:true})).result?.value;
  console.log((await send('Browser.getVersion')).product);
- if(process.env.NO_GL){
+ if(process.env.MOTOR_QA && !process.env.QA_LIVE){
+   await waitFor(/New Game/i);
+   const {checkMotorAudio}=await import('./check-motor-audio.mjs');
+   await checkMotorAudio(send,profile);passed=true;
+ }else if(process.env.NO_GL){
    await send('Emulation.setDeviceMetricsOverride',{width:683,height:384,deviceScaleFactor:1,mobile:false});
    await sleep(1500);console.log('Fallback', (await read()).slice(0,160));
    await waitFor(/Retry WebGL Check/i);
@@ -82,7 +86,33 @@ try{
  await key('Enter');await waitFor(/A Ledger at the Crossroads/i);await shot('brief');
  await key('Enter');await waitFor(/WASD Move/i);await sleep(2000);await shot('spawn');
  console.log('At spawn capture including QA input delays',await evaluate("JSON.stringify({ms:performance.now(),heap:performance.memory?.usedJSHeapSize,resources:performance.getEntriesByType('resource').reduce((n,r)=>n+r.transferSize,0),paint:performance.getEntriesByType('paint').map(e=>[e.name,e.startTime])})"));
- if(process.env.CAST_PAIR && !process.env.QA_LIVE){
+ if(process.env.FLEET_QA && !process.env.QA_LIVE){
+   const hold=async(code,key,ms)=>{
+     await send('Input.dispatchKeyEvent',{type:'keyDown',code,key});await sleep(ms);
+     await send('Input.dispatchKeyEvent',{type:'keyUp',code,key});await sleep(300);
+   };
+   const speed=async()=>Number(await evaluate("[...document.querySelectorAll('span')].find(s=>s.textContent==='KM/H')?.previousElementSibling?.textContent"));
+   const failures=[];
+   for(const category of ['bike','scooter','auto','sedan','suv','jeep','pickup','truck']){
+     await key('F2');await sleep(450);
+     const selected=await evaluate("(()=>{const b=[...document.querySelectorAll('button[title]')].find(b=>b.title.startsWith('Mount & test IK')&&b.textContent.trim()==="+JSON.stringify(category)+");if(!b)return false;b.click();return true})()");
+     if(!selected)throw Error('Dev fleet button missing '+category);
+     await sleep(900);await key('F2');await sleep(1300);await shot('parked-'+category);await key('KeyF','f');await waitFor(/KM\/H/i);
+     await key('KeyH','h');await hold('KeyW','w',950);
+     const kmh=await speed();await shot('drive-'+category);
+     await hold('Space',' ',1350);
+     if(await speed()>2)await hold('Space',' ',1800);
+     await key('KeyF','f');await waitFor(/FISTS/i);
+     console.log('Fleet',category,kmh,'km/h before braking, exited');
+     if(!(kmh>0))failures.push(category);
+     await waitFor(/(?:Ride|Drive|Enter) [A-Za-z]/i);
+     await key('KeyF','f');await waitFor(/KM\/H/i);
+     console.log('F re-entry',category);
+     await key('KeyF','f');await waitFor(/FISTS/i);
+   }
+   if(failures.length)throw Error('Speed not verified for '+failures.join(', '));
+   passed=true;
+ }else if(process.env.CAST_PAIR && !process.env.QA_LIVE){
    await key('KeyV','v');await sleep(1200);await shot('pair-a');await sleep(850);await shot('pair-b');
    passed=true;
  }else if(process.env.CAST_QA && !process.env.QA_LIVE){
@@ -111,6 +141,7 @@ try{
  }
  await click('Motorcycle Bay');await key('F2');await sleep(600);
  await key('KeyF','f');await waitFor(/KM\/H/i);await shot('ride');
+ await key('KeyH','h');await key('KeyG','g');await waitFor(/Engine stopped/i);await key('KeyG','g');await waitFor(/Engine started/i);
  await key('KeyV','v');await sleep(800);await shot('ride-first');
  await key('KeyV','v');await key('KeyF','f');await waitFor(/FISTS/i);await shot('on-foot');
  await key('F2');await sleep(800);
@@ -137,6 +168,11 @@ try{
  await waitFor(/Take the ledger/i);await key('Escape');await sleep(600);await key('KeyE','e');await sleep(800);await shot('repeat');await waitFor(/Take the ledger/i);
  await key('Escape');
  await key('KeyM','m');await sleep(1000);await shot('map');await waitFor(/Purvanchal atlas/i);
+ const xy=await evaluate("(()=>{const c=document.querySelector('canvas.touch-none');if(!c)return null;const b=c.getBoundingClientRect();return [b.left+b.width*.69,b.top+b.height*.61]})()");
+ if(!xy)throw Error('Missing local map canvas');
+ for(const type of ['mousePressed','mouseReleased'])await send('Input.dispatchMouseEvent',{type,x:xy[0],y:xy[1],button:'right',buttons:type==='mousePressed'?2:0,clickCount:1});
+ await waitFor(/clear pin/i);await sleep(500);await shot('route');
+ await evaluate("[...document.querySelectorAll('button')].find(b=>/clear pin/i.test(b.innerText))?.click()");
  await key('Escape');await key('Escape');await sleep(500);await shot('pause');
  await send('Runtime.evaluate',{expression:"[...document.querySelectorAll('button')].find(b=>/save game/i.test(b.innerText))?.click()"});
  await waitFor(/Saved on this device/i);

@@ -1,3 +1,4 @@
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {registerVehicle} from '../../engine/fleetDraws';
 import {useThree} from '@react-three/fiber';
 import { beaconLens, vehicleTemplate } from '../../engine/vehicleTemplate';
@@ -56,6 +57,82 @@ function BikeKit({id,color}:{id:string;color:string}){
     </>}
   </group>;
 }
+// Rear body samples in model metres before chassis scale. The backing is
+// attached to the chassis, clear of the moving suspension and rear tyres.
+const plates={
+  motorcycle:[.62,1.12,.23,.105], scooter:[.5,.93,.23,.105],
+  auto:[.56,1.328,.39,.13],sedan:[.62,2.438,.48,.12],
+  suv:[.72,2.34,.48,.12],jeep:[.52,2.155,.44,.125],
+  pickup:[.57,2.672,.48,.13],truck:[.65,2.856,.55,.155],
+} as const;
+const plateFinishes=new Map<string,THREE.MeshStandardMaterial>();
+function Registration({category,identity,commercial,work=false}:{category:keyof typeof plates;identity:string;commercial:boolean;work?:boolean}){
+  const [y,z,w,h]=plates[category],scale=VEHICLE_MODELS[category].scale;
+  let seed=0;
+  for(const ch of identity)seed=(31*seed+ch.charCodeAt(0))>>>0;
+  const compact=w<.3,key=Number(commercial)+'/'+Number(compact)+'/'+(seed%32);
+  let mat=plateFinishes.get(key);
+  if(!mat){
+    const canvas=document.createElement('canvas');
+    canvas.width=256;canvas.height=compact?112:68;
+    const ctx=canvas.getContext('2d')!;
+    ctx.fillStyle=commercial?'#efb924':'#e4e1d2';ctx.fillRect(0,0,256,canvas.height);
+    ctx.strokeStyle='#2c2724';ctx.lineWidth=6;ctx.strokeRect(3,3,250,canvas.height-6);
+    ctx.fillStyle='#214887';ctx.fillRect(7,7,17,canvas.height-14);
+    ctx.fillStyle='#181815';ctx.textAlign='center';ctx.font='bold 43px monospace';
+    const serial=String(1075+((seed%32)*273));
+    if(compact){ctx.fillText('MZ 07',137,47);ctx.fillText('K '+serial,137,96)}
+    else ctx.fillText('MZ 07 K '+serial,137,49,209);
+    const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;
+    mat=new THREE.MeshStandardMaterial({map,roughness:.48,metalness:.18});
+    plateFinishes.set(key,mat);
+  }
+  return <mesh geometry={deck} material={mat} position={[0,work?.81:y*scale[1],work?3.065:z*scale[2]]}
+    scale={[w,h,.029]}/>;
+}
+
+// Chassis-local trim for the shared auto body. Bake solid pieces into one draw.
+function buildAutoTrim(){
+  const trim:THREE.BufferGeometry[]=[];
+  const box=(x:number,y:number,z:number,w:number,h:number,d:number,paint:string,tilt=0)=>{
+    const g=new THREE.BoxGeometry(w,h,d).rotateX(tilt).translate(x,y,z);
+    const color=new THREE.Color(paint),count=g.attributes.position.count;
+    const colors=new THREE.BufferAttribute(new Float32Array(count*3),3);
+    for(let i=0;i<count;i++)colors.setXYZ(i,color.r,color.g,color.b);
+    g.setAttribute('color',colors);trim.push(g);
+  };
+  const rubber='#282621',amber='#ffb626',green='#176345';
+  box(0,1.805,.15,1.42,.096,1.98,rubber);
+  box(0,1.744,-.82,1.34,.12,.074,amber);
+  box(0,1.055,-.806,1.1,.064,.062,rubber);
+  box(0,1.386,-.824,.026,.66,.031,rubber);
+  for(const side of [-1,1]){
+    box(.543*side,1.386,-.824,.044,.68,.046,rubber);
+    box(.672*side,1.171,1.108,.061,1.08,.07,rubber);
+    box(.677*side,1.587,.69,.045,.32,.88,rubber);
+    box(.679*side,1.411,.69,.048,.04,.88,amber);
+    box(.65*side,.595,.75,.048,.33,.74,green);
+    box(.65*side,.758,.75,.054,.042,.75,amber);
+    box(.65*side,1.225,-.79,.205,.022,.033,rubber);
+    box(.755*side,1.257,-.79,.113,.15,.045,rubber);
+    box(.755*side,1.257,-.762,.095,.13,.01,'#91a4a4');
+    box(.394*side,.732,-.803,.121,.054,.048,amber);
+    box(.48*side,.58,1.25,.092,.16,.045,'#ab2422');
+  }
+  box(0,.375,1.285,1.28,.105,.075,rubber);
+  box(0,.377,1.326,1.22,.034,.01,amber);
+  return mergeGeometries(trim)!;
+}
+const autoTrim=buildAutoTrim();
+const autoFinish=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.52,metalness:.18});
+const autoPane=new THREE.MeshStandardMaterial({color:'#93b4b6',transparent:true,opacity:.21,roughness:.16,depthWrite:false});
+function AutoCab(){
+  return <group>
+    <mesh geometry={autoTrim} material={autoFinish}/>
+    <mesh geometry={deck} material={autoPane} scale={[1.07,.66,.012]} position={[0,1.386,-.821]}/>
+  </group>;
+}
+
 function ImportedVehicle({ asset, bikeId, category, color, variant, rigRef, lightsOn = false, shadowsEnabled,
   driver, showDriver = true, lodTier, driverLod, showContactShadow = true }: VehicleMeshProps & {
   asset: GLTF;
@@ -191,6 +268,9 @@ function ImportedVehicle({ asset, bikeId, category, color, variant, rigRef, ligh
       {showContactShadow && <mesh geometry={getSharedUnitGeo('plane')} material={shadow}
         position={[0, 0.046, 0]} rotation={[-Math.PI / 2, 0, 0]} scale={[spec.width + 0.7, spec.length + 0.6, 1]} />}
       <group ref={bounce}>
+        {category==='auto'&&<AutoCab/>}
+        {lodTier!=='low'&&<Registration category={category} identity={bikeId??driver?.id??color}
+          commercial={category==='auto'||category==='truck'||category==='pickup'||variant==='taxi'}/>}
         {category==='motorcycle'&&bikeId?.startsWith('gali_bike_')&&<BikeKit id={bikeId} color={color}/>}
         <primitive object={rig.scene} rotation={[0, Math.PI, 0]}
           scale={[layout.scale[0] * (layout.mirrorCab ? -1 : 1), layout.scale[1], layout.scale[2]]} />
@@ -230,6 +310,7 @@ const WorkVehicle=forwardRef<VehicleRigHandle,VehicleMeshProps>(function WorkVeh
       position={[x,y,z]} scale={[w,h,d]} rotation-x={angle} castShadow={props.shadowsEnabled}/>;
   const cab=loader?0:-2.32;
   return <group>
+    <Registration category="truck" identity={props.bikeId??paint} commercial work/>
     {box(0,.78,0,1.86,.45,6.1,black)}
     {box(0,1.16,cab,2.02,.85,1.92,paint)}
     {box(0,2.85,cab,2.15,.18,2.07,paint)}

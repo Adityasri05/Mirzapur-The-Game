@@ -1,3 +1,4 @@
+import {soundEngine} from '../../systems/audio';
 import {obscured} from '../../world/occlusion';
 import {CharacterMesh} from './CharacterMesh';
 import { memo, useRef, useState } from 'react';
@@ -148,6 +149,7 @@ export function TrafficSystem({ timeOfDay }: { timeOfDay: TimeOfDay }) {
     })),
   );
   const currentSlots = useRef(metas);
+  const sounded=useRef(new Uint8Array(TRAFFIC_POOL_SIZE));
 
 
   useFrame(({ clock,camera,scene }, rawDelta) => {
@@ -169,6 +171,12 @@ export function TrafficSystem({ timeOfDay }: { timeOfDay: TimeOfDay }) {
       const grp = slotRefs.current[i];
       const rb = rbRefs.current[i];
       const dist = a.active ? Math.hypot(a.x - px, a.z - pz) : Infinity;
+      if(!a.active||a.stuckTimer<1)sounded.current[i]=0;
+      if(phase==='playing'&&dist>1&&dist<24&&a.stoppedReason==='obstacle'&&a.stuckTimer>2.4&&!sounded.current[i]){
+        sounded.current[i]=1;
+        const pan=((a.x-px)*camera.matrixWorld.elements[0]+(a.z-pz)*camera.matrixWorld.elements[2])/dist;
+        soundEngine.playHorn(a.category,dist,pan);
+      }
       const old=currentSlots.current[i];
       const riderPose=!a.riderFall?undefined:a.riderFall>1.38?'knockdown':a.riderFall>.63?'recover':'mount';
       const active=a.active&&dist<88;

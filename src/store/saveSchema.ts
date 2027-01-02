@@ -49,6 +49,7 @@ export const SETTINGS_KEY = slotPrefix+'mirzapur_s1_settings_v1';
 export const DEFAULT_SETTINGS: GameSettings = {
   muted: false,
   volume: 0.65,
+  vehicleVolume: .8,
   timeOfDay: 'day',
   cameraSensitivity: 1.0,
   graphicsQuality: 'auto',
@@ -77,6 +78,7 @@ export function sanitizeSettings(raw: unknown): GameSettings {
   const s = raw as Record<string, unknown>;
   return {
     muted: typeof s.muted === 'boolean' ? s.muted : DEFAULT_SETTINGS.muted,
+    vehicleVolume: isFiniteNumber(s.vehicleVolume)?clamp(s.vehicleVolume,0,1):.8,
     volume: isFiniteNumber(s.volume) ? clamp(s.volume, 0, 1) : DEFAULT_SETTINGS.volume,
     timeOfDay: VALID_TIME_OF_DAY.includes(s.timeOfDay as TimeOfDay)
       ? (s.timeOfDay as TimeOfDay)

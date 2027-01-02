@@ -1,3 +1,4 @@
+import {isPointInsideBuilding} from '../../data/worldLayout';
 import {stations} from '../../systems/household';
 import { useEffect, useState } from 'react';
 import { Bug, Car, Clock, MapPin, RotateCcw, Shield, Users, X, Zap } from 'lucide-react';
@@ -1083,13 +1084,26 @@ export function DevTestPanel() {
               key={cat}
               type="button"
               onClick={() => {
-                const candidate = INITIAL_FLEET_VEHICLES.find((v) => v.category === cat);
+                const candidate = INITIAL_FLEET_VEHICLES.find((v) => v.category === cat&&!/^extra_(loader|tanker)/.test(v.id));
                 if (!candidate) return;
+                if(location.hostname==='127.0.0.1'&&new URLSearchParams(location.search).has('fleetRun')){
+                  const vehicle=liveWorld.vehicles[candidate.id];
+                  const x=640+VEHICLE_CATEGORIES.indexOf(cat)*30;
+                  if(vehicle&&teleportPlayer({x,y:0,z:-4.3},-Math.PI/2)){
+                    Object.assign(vehicle,{x,y:0,z:-2,yaw:-Math.PI/2,visible:true});
+                  }
+                  return;
+                }
                 const yaw = liveWorld.playerYaw;
                 const rx = Math.cos(yaw);
                 const rz = -Math.sin(yaw);
                 const vx = liveWorld.playerPos.x + rx * 4.2;
                 const vz = liveWorld.playerPos.z + rz * 4.2;
+                const clearance=Math.hypot(VEHICLE_SPECS[cat].width,VEHICLE_SPECS[cat].length)*.5;
+                if(isPointInsideBuilding(vx,vz,clearance)){
+                  useGameStore.getState().pushToast('Vehicle test needs more room. Move to open ground.', 'info');
+                  return;
+                }
                 if (liveWorld.vehicles[candidate.id]) {
                   liveWorld.vehicles[candidate.id].x = vx;
                   liveWorld.vehicles[candidate.id].y = 0;

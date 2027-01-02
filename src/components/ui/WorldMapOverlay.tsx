@@ -1,3 +1,4 @@
+import {drawRoute} from '../../world/streetRoute';
 import {accessRoads,radius as railRadius} from '../../world/transit';
 import {drawPlaces} from './placePins';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -206,7 +207,7 @@ export function WorldMapOverlay() {
       ctx.arc(origin.x,origin.y,railRadius*scale,Math.PI/2,Math.PI*1.5);
       ctx.stroke();
       ctx.strokeStyle='#d2ccc0';
-      for(const [x,z,endX,endZ,width] of accessRoads){
+      if(layers.roads)for(const [x,z,endX,endZ,width] of accessRoads){
         const p=toScreen(x,z),q=toScreen(endX,endZ);
         ctx.lineWidth=Math.max(2,width*scale);
         ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);ctx.stroke();
@@ -506,17 +507,8 @@ export function WorldMapOverlay() {
       drawPlaces(ctx,toScreen,scale,false,layers.activities);
       // Player-placed custom local waypoint marker + dashed route line
       if (liveWorld.customWaypoint) {
-        const playerPt = toScreen(liveWorld.playerPos.x, liveWorld.playerPos.z);
         const wpPt = toScreen(liveWorld.customWaypoint.x, liveWorld.customWaypoint.z);
-        ctx.strokeStyle = 'rgba(56, 189, 248, 0.65)';
-        ctx.lineWidth = 1.5;
-        ctx.setLineDash([4, 5]);
-        ctx.beginPath();
-        ctx.moveTo(playerPt.x, playerPt.y);
-        ctx.lineTo(wpPt.x, wpPt.y);
-        ctx.stroke();
-        ctx.setLineDash([]);
-
+        drawRoute(ctx,liveWorld.playerPos,liveWorld.customWaypoint,toScreen);
         const wpPulse = 9 + Math.sin(now * 0.007) * 3;
         ctx.strokeStyle = 'rgba(56, 189, 248, 0.72)';
         ctx.lineWidth = 1.6;

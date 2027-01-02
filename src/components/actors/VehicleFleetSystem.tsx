@@ -1,3 +1,4 @@
+import {isPointOnRoad as onStreet} from '../../world/roadNetwork';
 import {trafficEngine} from '../../systems/trafficAi';
 import { useEffect, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
@@ -403,7 +404,7 @@ function ActiveVehicleRig({
         } else {
           engineOnRef.current = !engineOnRef.current;
           liveWorld.activeEngineOn = engineOnRef.current;
-          soundEngine.playBikeMount(engineOnRef.current);
+          if(!engineOnRef.current)soundEngine.playBikeMount(false);
           useGameStore
             .getState()
             .pushToast(engineOnRef.current ? 'Engine started.' : 'Engine stopped.', 'info');
@@ -411,8 +412,7 @@ function ActiveVehicleRig({
       }
 
       if (inputManager.consumePress('KeyH')) {
-        const isHeavy = spec.category === 'truck' || spec.category === 'suv' || spec.category === 'pickup';
-        soundEngine.playHorn(isHeavy);
+        soundEngine.playHorn(spec.category);
         npcSimEngine.triggerDisturbance(pos.x, pos.z, 18, 'noise', 3.0);
       }
 
@@ -459,7 +459,7 @@ function ActiveVehicleRig({
             yaw: yawRef.current,
           };
           liveWorld.cameraPitch = 0.2;
-          soundEngine.updateEngine(false, 0, false, spec.engineTone, phys.maxForwardSpeed);
+          soundEngine.updateEngine(false, 0, false, spec.category, phys.maxForwardSpeed);
           useGameStore.getState().setInVehicle(false);
           return;
         }
@@ -624,7 +624,7 @@ function ActiveVehicleRig({
         liveWorld.playerImpactLeanTimer = liveWorld.playerRecoverTimer = 0;
         liveWorld.cameraShake = 0.32;
         liveWorld.bikeSpeed = 0;
-        soundEngine.updateEngine(false, 0, false, spec.engineTone, phys.maxForwardSpeed);
+        soundEngine.updateEngine(false, 0, false, spec.category, phys.maxForwardSpeed);
         stSnap.setInVehicle(false);
         stSnap.damagePlayer(Math.min(14, Math.round(incoming * 0.65)));
         return;
@@ -683,8 +683,8 @@ function ActiveVehicleRig({
         engineOnRef.current,
         Math.abs(speed),
         throttle,
-        spec.engineTone,
-        phys.maxForwardSpeed,
+        spec.category,
+        phys.maxForwardSpeed, brakingNow, !onStreet(pos.x,pos.z,1),
       );
 
       const { dy } = inputManager.consumeMouseDelta();
@@ -770,7 +770,7 @@ function ActiveVehicleRig({
     } else {
       speedRef.current = THREE.MathUtils.lerp(speedRef.current, 0, 1 - Math.exp(-8 * dt));
       body.setLinvel({ x: 0, y: vel.y, z: 0 }, true);
-      soundEngine.updateEngine(false, 0, false, spec.engineTone, phys.maxForwardSpeed);
+      soundEngine.updateEngine(false, 0, false, spec.category, phys.maxForwardSpeed);
     }
 
     brakingRef.current = brakingNow;

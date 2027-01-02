@@ -1,3 +1,5 @@
+import {motors,horn,motorCycle} from './motorSound';
+import type {VehicleCategory} from '../types/game';
 /**
  * Procedural Web Audio synthesizer for Mirzapur.
  * Zero external audio files — generates engine rumble, footsteps, jump/land,
@@ -6,8 +8,21 @@
 class SoundEngine {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
+  private vehicleBus: GainNode|null=null;
+  private roadGain: GainNode|null=null;
+  private roadFilter: BiquadFilterNode|null=null;
+  private vehicleLevel=.8;
+  private running=false;
+  private nextHorn=0;
+  private nextTraffic=0;
+  setVehicleLevel(level:number){
+    this.vehicleLevel=Math.min(1,Math.max(level,0));
+    if(this.vehicleBus&&this.ctx)this.vehicleBus.gain.setTargetAtTime(this.vehicleLevel,this.ctx.currentTime,.03);
+  }
   private engineOsc: OscillatorNode | null = null;
-  private engineSubOsc: OscillatorNode | null = null;
+  private exhaust:AudioBufferSourceNode|null=null;
+  private exhaustCategory?:VehicleCategory;
+  private exhaustCycles=new Map<VehicleCategory,AudioBuffer>();
   private engineGain: GainNode | null = null;
   private engineFilter: BiquadFilterNode | null = null;
   private noiseBuffer: AudioBuffer | null = null;
@@ -29,6 +44,9 @@ class SoundEngine {
       this.masterGain.gain.value = this.muted ? 0 : this.volume;
       this.masterGain.connect(this.ctx.destination);
       this.createNoiseBuffer();
+      this.vehicleBus=this.ctx.createGain();
+      this.vehicleBus.gain.value=this.vehicleLevel;
+      this.vehicleBus.connect(this.masterGain);
     }
     if (this.ctx.state === 'suspended') {
       void this.ctx.resume();
@@ -213,11 +231,13 @@ class SoundEngine {
     active: boolean,
     speedAbs: number,
     accelerating: boolean,
-    tone: 'thump' | 'buzz' | 'smooth' | 'rumble' | 'diesel' | 'heavy' = 'thump',
-    maxSpeed = 19,
+    category:VehicleCategory='motorcycle',
+    maxSpeed = 19, braking=false, loose=false,
   ) {
     if (!active || this.muted) {
+      this.running=false;
       if (this.engineGain && this.ctx) {
+        this.roadGain?.gain.setTargetAtTime(0,this.ctx.currentTime,.05);
         this.engineGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.08);
       }
       return;
@@ -229,75 +249,79 @@ class SoundEngine {
     if (!this.engineOsc) {
       this.engineOsc = ctx.createOscillator();
       this.engineOsc.type = 'sawtooth';
-      this.engineSubOsc = ctx.createOscillator();
-      this.engineSubOsc.type = 'triangle';
+
       this.engineFilter = ctx.createBiquadFilter();
       this.engineFilter.type = 'lowpass';
       this.engineFilter.frequency.value = 280;
       this.engineGain = ctx.createGain();
       this.engineGain.gain.value = 0;
 
-      this.engineOsc.connect(this.engineFilter);
-      this.engineSubOsc.connect(this.engineFilter);
+      const mechanical=ctx.createGain();mechanical.gain.value=.24;
+      this.engineOsc.connect(mechanical).connect(this.engineFilter);
       this.engineFilter.connect(this.engineGain);
-      this.engineGain.connect(this.masterGain);
+      this.engineGain.connect(this.vehicleBus!);
+      const noise=ctx.createBufferSource();
+      noise.buffer=this.noiseBuffer;noise.loop=true;
+      this.roadFilter=ctx.createBiquadFilter();this.roadFilter.type='bandpass';
+      this.roadGain=ctx.createGain();this.roadGain.gain.value=0;
+      noise.connect(this.roadFilter).connect(this.roadGain).connect(this.vehicleBus!);
+      noise.start();
       this.engineOsc.start();
-      this.engineSubOsc.start();
+
     }
 
     const now = ctx.currentTime;
     const normSpeed = Math.min(1, speedAbs / Math.max(8, maxSpeed));
-    let base = 34;
-    let span = 74;
-    let filtBase = 220;
-    let filtSpan = 520;
-    let volBase = 0.08;
-    let oscType: OscillatorType = 'sawtooth';
-
-    switch (tone) {
-      case 'buzz':
-        base = 72; span = 128; filtBase = 360; filtSpan = 640; volBase = 0.055; oscType = 'square'; break;
-      case 'smooth':
-        base = 52; span = 96; filtBase = 240; filtSpan = 420; volBase = 0.055; oscType = 'triangle'; break;
-      case 'rumble':
-        base = 40; span = 70; filtBase = 190; filtSpan = 410; volBase = 0.085; oscType = 'sawtooth'; break;
-      case 'diesel':
-        base = 30; span = 56; filtBase = 170; filtSpan = 350; volBase = 0.095; oscType = 'sawtooth'; break;
-      case 'heavy':
-        base = 24; span = 42; filtBase = 140; filtSpan = 280; volBase = 0.11; oscType = 'sawtooth'; break;
-      default:
-        break;
+    const spec=motors[category];
+    if(this.exhaustCategory!==category){
+      this.exhaust?.stop();
+      this.exhaust?.disconnect();
+      let cycle=this.exhaustCycles.get(category);
+      if(!cycle){cycle=motorCycle(ctx,category);this.exhaustCycles.set(category,cycle)}
+      this.exhaust=ctx.createBufferSource();
+      this.exhaust.buffer=cycle;this.exhaust.loop=true;
+      this.exhaust.connect(this.engineFilter!);
+      this.exhaust.start();this.exhaustCategory=category;
     }
-
-    if (this.engineOsc.type !== oscType) this.engineOsc.type = oscType;
+    const base=spec.idle,span=spec.rise,filtBase=spec.cut,filtSpan=spec.cut*1.95;
+    const volBase=spec.wave==='square'?.09:.12;
+    if(this.engineOsc.type!==spec.wave)this.engineOsc.type=spec.wave;
+    if(!this.running){
+      this.running=true;
+      const starter=ctx.createOscillator(),amp=ctx.createGain();
+      starter.type='triangle';
+      starter.frequency.setValueAtTime(base*.72,now);
+      starter.frequency.exponentialRampToValueAtTime(base*2.4,now+.13);
+      starter.frequency.exponentialRampToValueAtTime(base,now+.38);
+      amp.gain.setValueAtTime(.001,now);
+      amp.gain.linearRampToValueAtTime(.11,now+.08);
+      amp.gain.exponentialRampToValueAtTime(.001,now+.39);
+      starter.connect(amp).connect(this.vehicleBus!);starter.start(now);starter.stop(now+.4);
+    }
+    this.roadFilter?.frequency.setTargetAtTime(braking?1850:loose?490:890+normSpeed*430,now,.06);
+    this.roadGain?.gain.setTargetAtTime(spec.road*Math.sqrt(normSpeed)*(braking?3.3:loose?1.9:1),now,.06);
     // Smooth the rise in revs between shifts. A closed throttle softens the engine.
-    const rpm=normSpeed*(1-.13*Math.tanh((normSpeed-.32)*34)-.1*Math.tanh((normSpeed-.63)*32));
+    const rpm=category==='scooter'?Math.sqrt(normSpeed):normSpeed*(1-.13*Math.tanh((normSpeed-.32)*34)-.1*Math.tanh((normSpeed-.63)*32));
     const baseFreq = base + rpm * span + (accelerating ? 10 : 0);
     this.engineOsc.frequency.setTargetAtTime(baseFreq, now, 0.06);
-    this.engineSubOsc?.frequency.setTargetAtTime(baseFreq * 0.5, now, 0.06);
+    this.exhaust?.playbackRate.setTargetAtTime(Math.min(3.7,baseFreq/base),now,accelerating?.08:.18);
     this.engineFilter?.frequency.setTargetAtTime(filtBase + normSpeed * filtSpan + (accelerating ? 130 : 0), now, 0.07);
     this.engineGain?.gain.setTargetAtTime(volBase + normSpeed * (accelerating ? 0.065 : 0.026), now, 0.07);
   }
 
-  playHorn(heavy = false) {
-    if (this.muted) return;
-    const ctx = this.ensureContext();
-    if (!ctx || !this.masterGain) return;
-    const now = ctx.currentTime;
-    const f1 = heavy ? 195 : 410;
-    const f2 = heavy ? 245 : 515;
-    [f1, f2].forEach((freq) => {
-      const osc = ctx.createOscillator();
-      osc.type = heavy ? 'sawtooth' : 'square';
-      osc.frequency.setValueAtTime(freq, now);
-      const gain = ctx.createGain();
-      gain.gain.setValueAtTime(0.06, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
-      osc.connect(gain);
-      gain.connect(this.masterGain!);
-      osc.start(now);
-      osc.stop(now + 0.26);
-    });
+  playHorn(category:VehicleCategory, distance=0,pan=0) {
+    if(this.muted||!this.vehicleLevel||distance>26)return;
+    const ctx=distance>0?this.ctx:this.ensureContext();
+    if(!ctx||!this.vehicleBus||ctx.state==='closed')return;
+    if(distance>0){
+      if(ctx.currentTime<this.nextTraffic||ctx.state!=='running')return;
+      this.nextTraffic=ctx.currentTime+5;
+    }else{
+      if(ctx.currentTime<this.nextHorn)return;
+      this.nextHorn=ctx.currentTime+motors[category].duration+.07;
+      this.nextTraffic=ctx.currentTime+2;
+    }
+    horn(ctx,this.vehicleBus,category,distance>0?.4*(1-distance/26)**2:1,pan);
   }
 
   playUiConfirm() {

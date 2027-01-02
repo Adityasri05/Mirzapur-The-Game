@@ -1,3 +1,4 @@
+import {mappedRoads,drawRoute} from '../../world/streetRoute';
 import {drawPlaces} from './placePins';
 import { useEffect, useRef } from 'react';
 import {
@@ -17,7 +18,7 @@ import { useGameStore } from '../../store/useGameStore';
 import { MISSIONS } from '../../data/missions';
 import { BUILDING_COLLIDERS } from '../../data/worldLayout';
 import { INTERIORS } from '../../data/interiors';
-import { ROAD_LINES, WATER_BODIES } from '../../world/roadNetwork';
+import { WATER_BODIES } from '../../world/roadNetwork';
 import { NPC_ROSTER } from '../../data/characters';
 import { VEHICLE_SPECS } from '../../data/vehicles';
 import { WEAPON_ORDER, WEAPON_SPECS } from '../../data/weapons';
@@ -99,7 +100,8 @@ function RadarMinimap() {
 
       // Full interconnected Purvanchal road network
       ctx.fillStyle = '#3a3733';
-      for (const r of ROAD_LINES) {
+      for (const r of mappedRoads) {
+        ctx.fillStyle=r.tier==='highway'?'#56534e':r.tier==='lane'?'#343130':'#464340';
         if (r.orientation === 'ew') {
           const tl = toRel(r.from, r.coord - r.width * 0.5);
           ctx.fillRect(tl.x, tl.y, (r.to - r.from) * scale, r.width * scale);
@@ -210,6 +212,7 @@ function RadarMinimap() {
 
       ctx.restore(); // end rotated world geometry layer
 
+      if(liveWorld.customWaypoint)drawRoute(ctx,liveWorld.playerPos,liveWorld.customWaypoint,toRotatedScreen);
       drawPlaces(ctx,toRotatedScreen,scale,true);
 
       // Custom player-placed local waypoint diamond (clamped to radar edge if off-range)

@@ -466,6 +466,7 @@ export interface MissionDefinition {
 export interface GameSettings {
   muted: boolean;
   volume: number;
+  vehicleVolume?: number;
   timeOfDay: TimeOfDay;
   cameraSensitivity: number;
   graphicsQuality: GraphicsQuality;

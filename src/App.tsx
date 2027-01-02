@@ -26,6 +26,9 @@ export default function App() {
   const muted = useGameStore((s) => s.settings.muted);
   const volume = useGameStore((s) => s.settings.volume);
 
+  const vehicleLevel=useGameStore(s=>s.settings.vehicleVolume??.8);
+  useEffect(()=>soundEngine.setVehicleLevel(vehicleLevel),[vehicleLevel]);
+
   const handleRetryWebGl = () => {
     resetWebGlProbe();
     setProbeKey((k) => k + 1);

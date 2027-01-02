@@ -103,6 +103,13 @@ export function SettingsPanel() {
             }
             className="w-full accent-[#c8372d] cursor-pointer"
           />
+          <label className="block text-xs text-[#d9ceba]">
+            Engines, tyres and horns · {Math.round((settings.vehicleVolume??.8)*100)}%
+            <input type="range" min={0} max={1} step={.05} value={settings.vehicleVolume??.8}
+              aria-label="Vehicle volume" aria-valuetext={Math.round((settings.vehicleVolume??.8)*100)+" percent"}
+              onChange={e=>updateSettings({vehicleVolume:Number(e.target.value)})}
+              className="w-full accent-[#c8372d] cursor-pointer"/>
+          </label>
           <label className="flex items-center gap-2.5 text-xs text-[#d9ceba] cursor-pointer pt-1">
             <input
               type="checkbox"
