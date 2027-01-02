@@ -690,17 +690,20 @@ function RoadsideTeaStall({
   // until the shared renderer loader finishes or if the GLB cannot load.
   const counterAsset = useGameModel('chai_counter');
   const counterScene = useMemo(() => counterAsset?.scene.clone(true), [counterAsset]);
-  useEffect(() => {
+  const stall = useRef<THREE.Group>(null);
+  // Refresh only this stall when the asynchronous model replaces the fallback.
+  useLayoutEffect(() => {
     counterScene?.traverse((obj) => {
       if (obj instanceof THREE.Mesh) {
         obj.castShadow = shadowsEnabled;
         obj.receiveShadow = true;
       }
     });
-  }, [counterScene, shadowsEnabled]);
+    if (stall.current) return batchTown(stall.current);
+  }, [counterScene, shadowsEnabled, lightsOn]);
 
   return (
-    <group position={[x, 0, z]}>
+    <group ref={stall} position={[x, 0, z]}>
       <mesh geometry={box} material={woodMat} position={[0, 0.52, -0.45]} scale={[4.4, 1.04, 1.1]} castShadow={shadowsEnabled} receiveShadow />
       <mesh geometry={box} material={steelTopMat} position={[0, 1.06, -0.45]} scale={[4.5, 0.07, 1.18]} />
       <group position={[-1.55, 0, 0.25]}>
@@ -1199,6 +1202,7 @@ export function BuildingModels({ shadowsEnabled, timeOfDay }: BuildingProps) {
   }, [lightsOn, shadowsEnabled]);
   return (
     <group>
+      <RoadsideTeaStall shadowsEnabled={shadowsEnabled} lightsOn={lightsOn} />
       <group ref={market}>
         {SHOP_SPECS.map((shop) => (
           <MarketShop
@@ -1216,7 +1220,6 @@ export function BuildingModels({ shadowsEnabled, timeOfDay }: BuildingProps) {
             lightsOn={lightsOn}
           />
         ))}
-        <RoadsideTeaStall shadowsEnabled={shadowsEnabled} lightsOn={lightsOn} />
         <TripathiMansion shadowsEnabled={shadowsEnabled} lightsOn={lightsOn} />
         <PoliceStation shadowsEnabled={shadowsEnabled} lightsOn={lightsOn} />
       </group>

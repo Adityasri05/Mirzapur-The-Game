@@ -191,6 +191,16 @@ export function getHumanSkinMaps(): HumanPbrMaps {
   ctx.ellipse(128, 70, 13, 6, 0, 0, Math.PI * 2);
   ctx.fill();
 
+  // Mouth follows the head UVs. Keep its corners tapered and the lip seam
+  // darker than the lower lip even in direct daylight.
+  ctx.fillStyle='rgba(123,48,46,.82)';
+  ctx.beginPath();
+  ctx.moveTo(121,77);ctx.quadraticCurveTo(126,73,128,75);
+  ctx.quadraticCurveTo(130,73,135,77);ctx.quadraticCurveTo(128,82,121,77);
+  ctx.fill();
+  ctx.strokeStyle='rgba(58,23,22,.86)';ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(122,77);ctx.quadraticCurveTo(128,78,134,77);ctx.stroke();
+
   // Skin micro-pore height field -> normal map
   const nSize = 128;
   const heights = new Float32Array(nSize * nSize);

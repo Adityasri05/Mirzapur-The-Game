@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 
-export function configureClothing(material:THREE.MeshStandardMaterial,pants:string,color:string,bounds:THREE.Box3,size:THREE.Vector3){
+export function configureClothing(material:THREE.MeshStandardMaterial,pants:string,color:string,bounds:THREE.Box3,size:THREE.Vector3,skin="#af7451"){
   material.onBeforeCompile = (shader) => {
+    shader.uniforms.skinTone={value:new THREE.Color(skin)};
     shader.uniforms.trouserColor = { value: new THREE.Color(pants) };
     shader.uniforms.fabricColor = { value: new THREE.Color(color) };
     shader.uniforms.bodyMin = { value: bounds.min };
@@ -17,11 +18,15 @@ export function configureClothing(material:THREE.MeshStandardMaterial,pants:stri
         * (1.0 - smoothstep(0.78, 0.83, bindPos.y))
         * (1.0 - smoothstep(0.28, 0.38, abs(bindPos.x - 0.5)));
     `);
-    shader.fragmentShader = `uniform vec3 fabricColor, trouserColor;
+    shader.fragmentShader = `uniform vec3 fabricColor, trouserColor, skinTone;
       varying float garmentX; varying float fabricMask, denimMask, garmentHeight;
       ` + shader.fragmentShader.replace('#include <map_fragment>', `
       #include <map_fragment>
       float luminance = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+      // Preserve authored hair, sclera and shadow detail; tint only warm skin texels.
+      float warmth=smoothstep(.025,.13,diffuseColor.r-diffuseColor.b);
+      float skinMask=warmth*smoothstep(.82,.87,garmentHeight)*smoothstep(.025,.13,luminance);
+      diffuseColor.rgb=mix(diffuseColor.rgb,skinTone*(.14+2.7*luminance),skinMask*.28);
       diffuseColor.rgb = mix(diffuseColor.rgb, trouserColor * (0.16 + 1.6 * luminance), denimMask * 0.52);
       diffuseColor.rgb = mix(diffuseColor.rgb, fabricColor * (0.10 + 1.7 * luminance), fabricMask * 0.83);
       float seam = 1.0-smoothstep(.002,.007,abs(garmentX-.5));

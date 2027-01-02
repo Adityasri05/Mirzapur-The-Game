@@ -1,3 +1,4 @@
+import {faceIndex,skinBody} from '../../systems/castGeometry';
 import { memo, useEffect, useMemo, useRef, type MutableRefObject } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -312,6 +313,8 @@ export const CharacterMesh = memo(function CharacterMesh({
   }, [skinColor, shirtColor, pantsColor, hairColor, scarfColor, accentColor, outfitStyle, footwear]);
 
   // Per-instance 16-bone skeleton + bound SkinnedMeshes (sharing immutable BufferGeometries)
+  const profile=faceIndex(appearance,skinColor);
+  const elapsed=useRef(0);
   const rigBundle = useMemo(() => {
     const rig = createHumanRigSkeleton();
     const bindSkinned = (geo: THREE.BufferGeometry, mat: THREE.Material, castShadow: boolean) => {
@@ -325,11 +328,7 @@ export const CharacterMesh = memo(function CharacterMesh({
 
     const canCast = shadowsEnabled && modelLod !== 'low';
     const meshes: THREE.SkinnedMesh[] = [
-      bindSkinned(bank.core[gender][modelLod], mats.skinMat, canCast),
-      bindSkinned(bank.armL[gender][modelLod], mats.skinMat, canCast),
-      bindSkinned(bank.armR[gender][modelLod], mats.skinMat, canCast),
-      bindSkinned(bank.legL[gender][modelLod], mats.skinMat, canCast),
-      bindSkinned(bank.legR[gender][modelLod], mats.skinMat, canCast),
+      bindSkinned(skinBody(bank,gender,modelLod,profile),mats.skinMat,canCast),
       bindSkinned(
         bank.lowerGarment.get(getLowerGarmentLookupKey(outfitStyle, gender, modelLod))!,
         mats.pantsMat,
@@ -368,7 +367,7 @@ export const CharacterMesh = memo(function CharacterMesh({
       container.add(meshes[i]);
     }
     return { rig, container };
-  }, [bank, gender, modelLod, outfitStyle, footwear, headgear, mats, shadowsEnabled]);
+  }, [bank, gender, modelLod, outfitStyle, footwear, headgear, mats, shadowsEnabled,profile]);
 
   // Attach skinned container, head detail group, and weapon group cleanly onto bones
   useEffect(() => {
@@ -410,6 +409,8 @@ export const CharacterMesh = memo(function CharacterMesh({
     const bones = rigBundle.rig.bones;
     const st = animStateRef?.current;
     if (!animate) return;
+    for(let o:THREE.Object3D|null=skinnedGroupRef.current;o;o=o.parent)if(!o.visible)return;
+    elapsed.current+=Math.min(rawDelta,.1);
 
     if (st?.lod === 'static' && settledStaticRef.current) {
       frameCounterRef.current = (frameCounterRef.current + 1) % 6;
@@ -419,13 +420,14 @@ export const CharacterMesh = memo(function CharacterMesh({
       if (frameCounterRef.current !== 0) return;
     }
 
-    const dt = Math.min(rawDelta, 0.05);
+    const dt = Math.min(elapsed.current,.35);
+    elapsed.current=0;
     const curMode = st ? st.mode : mode;
     const curSpeed = st?.speed ?? 0;
     const curSeatH = st?.seatHeight ?? seatHeight;
     const curSteer = st?.steerAngle ?? steerAngle;
 
-    timeRef.current += st?.lod === 'mid' ? dt * 2 : dt;
+    timeRef.current += dt;
 
     if (st?.vehicleCategory) {
       solveVehicleDriverIk(
@@ -441,7 +443,7 @@ export const CharacterMesh = memo(function CharacterMesh({
     }
 
     const lambda = st?.lod === 'mid' ? targetPose.blendRate * 0.78 : targetPose.blendRate;
-    const effectiveDt = st?.lod === 'mid' ? Math.min(dt * 2, 0.08) : dt;
+    const effectiveDt = Math.min(dt,.16);
     applyPoseToBones(bones, targetPose, lambda, effectiveDt, false);
 
     if (st?.lod === 'static') settledStaticRef.current = true;
@@ -450,7 +452,7 @@ export const CharacterMesh = memo(function CharacterMesh({
     if (modelLod === 'high' && lEyelidRef.current && rEyelidRef.current) {
       const cycle = (timeRef.current + phaseOffset * 0.37) % 4.35;
       const blink = cycle < 0.14 ? Math.sin((cycle / 0.14) * Math.PI) : 0;
-      const lidRotX = -0.82 + blink * 0.98;
+      const lidRotX = 0.82 - blink * 1.88;
       lEyelidRef.current.rotation.x = lidRotX;
       rEyelidRef.current.rotation.x = lidRotX;
     }
@@ -498,14 +500,14 @@ export const CharacterMesh = memo(function CharacterMesh({
                   geometry={bank.eyelid}
                   material={mats.skinMat}
                   position={[-eyeX, 0.019, -0.094]}
-                  rotation={[-0.82, 0, 0]}
+                  rotation={[0.82, 0, 0]}
                 />
                 <mesh
                   ref={rEyelidRef}
                   geometry={bank.eyelid}
                   material={mats.skinMat}
                   position={[eyeX, 0.019, -0.094]}
-                  rotation={[-0.82, 0, 0]}
+                  rotation={[0.82, 0, 0]}
                 />
               </>
             )}
@@ -557,13 +559,13 @@ export const CharacterMesh = memo(function CharacterMesh({
               geometry={bank.glassesLens}
               material={mats.metalMat}
               position={[-eyeX, 0, 0]}
-              rotation={[Math.PI * 0.5, 0, 0]}
+              scale={[1,.76,1]}
             />
             <mesh
               geometry={bank.glassesLens}
               material={mats.metalMat}
               position={[eyeX, 0, 0]}
-              rotation={[Math.PI * 0.5, 0, 0]}
+              scale={[1,.76,1]}
             />
           </group>
         )}

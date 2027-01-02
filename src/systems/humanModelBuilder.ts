@@ -221,7 +221,28 @@ class SkinnedMeshBuilder {
     capTop = false,
   ): void {
     if (stations.length < 2) return;
+    // Station order varies between the torso, sleeves and legs. Determine
+    // which winding faces out from the first non-degenerate ring.
+    const startIndex=this.indices.length;
     const rad = stations[0].rings.length;
+    const centre=(ring:typeof stations[number]['rings'])=>{
+      const v=new THREE.Vector3();
+      for(const p of ring)v.set(v.x+p.x,v.y+p.y,v.z+p.z);
+      return v.divideScalar(rad);
+    };
+    const axis=centre(stations.at(-1)!.rings).sub(centre(stations[0].rings));
+    let flip=false;
+    for(const {rings} of stations){
+      const normal=new THREE.Vector3();
+      for(let i=0;i<rad;i++){
+        const a=rings[i],b=rings[(i+1)%rad];
+        normal.x+=(a.y-b.y)*(a.z+b.z);
+        normal.y+=(a.z-b.z)*(a.x+b.x);
+        normal.z+=(a.x-b.x)*(a.y+b.y);
+      }
+      const signed=normal.dot(axis);
+      if(Math.abs(signed)>1e-10){flip=signed<0;break}
+    }
     const ringStartIdx: number[] = [];
 
     for (let s = 0; s < stations.length; s++) {
@@ -273,6 +294,11 @@ class SkinnedMeshBuilder {
       for (let i = 0; i < rad; i++) {
         this.addTriangle(cIdx, rN + i, rN + i + 1);
       }
+    }
+    if(flip)for(let i=startIndex;i<this.indices.length;i+=3){
+      const b=this.indices[i+1];
+      this.indices[i+1]=this.indices[i+2];
+      this.indices[i+2]=b;
     }
   }
 
@@ -510,7 +536,7 @@ function buildContinuousCoreGeo(gender: HumanGender, lod: ModelLod): THREE.Buffe
       ? [
           0.77, 0.82, 0.88, 0.95, 1.03, 1.12, 1.21, 1.26, 1.31, 1.37, 1.43,
           1.47, 1.515, 1.55,
-          1.568, 1.588, 1.602, 1.612, 1.622, 1.634, 1.648, 1.662, 1.676, 1.69,
+          1.568, 1.588, 1.597, 1.604, 1.612, 1.622, 1.634, 1.641, 1.648, 1.662, 1.676, 1.69,
           1.706, 1.724, 1.745, 1.768, 1.786,
         ]
       : lod === 'mid'
@@ -803,7 +829,7 @@ function buildUpperGarmentGeo(
         const pz = core.z + nz * (ease + lapel);
 
         // Collar V-neck drop at front top ring
-        const neckDrop = y > 1.4 && frontMask > 0.65 ? -0.024 * frontMask : 0;
+        const neckDrop = y > 1.4 ? -.008 * frontMask : 0;
         rings.push({
           x: px,
           y: y + neckDrop,
@@ -842,7 +868,9 @@ function buildUpperGarmentGeo(
     const slim = isFemale ? 0.88 : 1.0;
 
     const sleeveStationsSpec = [
-      { y: 1.435, cx: sx - side * 0.032, r: 0.064 * slim, w: [[BONE_INDEX.TORSO, 0.45], [armBone, 0.55]] as Array<[number, number]> },
+      { y: 1.426, cx: sx - side * 0.1, r: .052 * slim, w: [[BONE_INDEX.TORSO,1]] as Array<[number,number]> },
+      { y: 1.452, cx: sx - side * 0.057, r: 0.038 * slim, w: [[BONE_INDEX.TORSO,.8],[armBone,.2]] as Array<[number,number]> },
+      { y: 1.436, cx: sx - side * 0.032, r: 0.068 * slim, w: [[BONE_INDEX.TORSO, 0.45], [armBone, 0.55]] as Array<[number, number]> },
       { y: 1.385, cx: sx - side * 0.008, r: 0.071 * slim, w: [[BONE_INDEX.TORSO, 0.2], [armBone, 0.8]] as Array<[number, number]> },
       { y: 1.26, cx: sx, r: (isShortSleeve ? 0.063 : 0.062) * slim, w: [[armBone, 1]] as Array<[number, number]> },
     ];
@@ -892,7 +920,7 @@ function buildUpperGarmentGeo(
       }
       return { rings };
     });
-    b.addLoftedStations(sStations, false, false);
+    b.addLoftedStations(sStations, true, false);
   }
 
   // Tailored Collar / Nehru Mandarin Band (high & mid LOD)
@@ -900,12 +928,12 @@ function buildUpperGarmentGeo(
     const colRad = lod === 'high' ? 16 : 10;
     const colHeight = style === 'kurta' || style === 'salwar_kurta' ? 0.036 : 0.044;
     const cStations = [0, 1].map((k) => {
-      const y = 1.44 + k * colHeight;
-      const radScale = 0.072 - k * 0.004;
+      const y = 1.424 + k * (colHeight+.016);
+      const radScale = 0.083 - k * 0.015;
       const rings = [];
       for (let r = 0; r < colRad; r++) {
         const theta = ((r / colRad) - 0.5) * Math.PI * 2;
-        const frontOpen = Math.cos(theta) > 0.72 && style !== 'kurta' ? -0.015 * k : 0;
+        const frontOpen = style==='kurta' ? 0 : -.012*k*Math.max(0,Math.cos(theta));
         rings.push({
           x: Math.sin(theta) * radScale * (isFemale ? 0.92 : 1),
           y: y + frontOpen,
@@ -1328,7 +1356,29 @@ function buildHairGeo(style: HumanHairStyle, gender: HumanGender): THREE.BufferG
     }
   };
 
-  if (style === 'swept_back') {
+  if(style==='female_bun'||style==='female_braid'){
+    // Fit each strand row to the same cranial surface as the skin. A sphere
+    // intersects the temples and crown on the narrower head profile.
+    const rows=10,cols=36;
+    for(let j=0;j<=rows;j++){
+      const t=j/rows;
+      for(let i=0;i<=cols;i++){
+        const theta=(i/cols-.5)*Math.PI*2;
+        const front=Math.cos(theta);
+        const hairline=1.637+.095*front+.005*Math.sin(3*theta);
+        const y=THREE.MathUtils.lerp(1.788,hairline,t);
+        const p=sampleCorePoint(theta,y,gender,'high');
+        const puff=.013+.002*Math.cos(10*theta+t*2)+(style==='female_braid'?.006:0);
+        const f=Math.min(1,t*10);
+        pos.push((p.x+Math.sin(theta)*puff)*f,y-1.655+.012*(1-t),(p.z+.015-Math.cos(theta)*puff)*f);
+        uvs.push(i/cols*2,t);
+        if(j&&i){
+          const k=j*(cols+1)+i;
+          idx.push(k-cols-2,k-cols-1,k,k-cols-2,k,k-1);
+        }
+      }
+    }
+  } else if (style === 'swept_back') {
     pushSphereShell(0, 0.022, 0.008, 0.104, 0.118, 0.116, 0, Math.PI * 0.62, (t, p) => ({
       dr: Math.max(0, Math.cos(t)) * Math.sin(p) * 0.01 + Math.sin(t * 9) * 0.0025,
       dy: Math.max(0, Math.cos(t)) * 0.008,
@@ -1375,7 +1425,7 @@ export interface SharedHumanAssetBank {
   mustache: THREE.TorusGeometry;
   beard: THREE.SphereGeometry;
   glassesBridge: THREE.BoxGeometry;
-  glassesLens: THREE.CylinderGeometry;
+  glassesLens: THREE.TorusGeometry;
   capCrown: THREE.CylinderGeometry;
   capBrim: THREE.CylinderGeometry;
   helmetShell: THREE.SphereGeometry;
@@ -1460,11 +1510,11 @@ export function getSharedHumanAssetBank(): SharedHumanAssetBank {
     hair,
     eyeball: new THREE.SphereGeometry(0.0118, 12, 10),
     eyelid: new THREE.SphereGeometry(0.0128, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.56),
-    eyebrow: new THREE.BoxGeometry(0.028, 0.0055, 0.01),
+    eyebrow: new THREE.BoxGeometry(0.034, 0.004, 0.006),
     mustache: new THREE.TorusGeometry(0.022, 0.0055, 6, 10, Math.PI * 0.72),
     beard: new THREE.SphereGeometry(0.088, 12, 10, -Math.PI * 0.45, Math.PI * 0.9, Math.PI * 0.52, Math.PI * 0.46),
     glassesBridge: new THREE.BoxGeometry(0.024, 0.005, 0.006),
-    glassesLens: new THREE.CylinderGeometry(0.017, 0.017, 0.006, 12),
+    glassesLens: new THREE.TorusGeometry(.022,.0016,5,20),
     capCrown: new THREE.CylinderGeometry(0.095, 0.106, 0.072, 14),
     capBrim: new THREE.CylinderGeometry(0.106, 0.112, 0.012, 12, 1, false, -Math.PI * 0.45, Math.PI * 0.9),
     helmetShell: new THREE.SphereGeometry(0.128, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.68),

@@ -47,7 +47,7 @@ try{
    fs.createReadStream(file).pipe(res);
  });
  await new Promise(r=>server.listen(0,'127.0.0.1',r));server.unref();
- await send('Page.navigate',{url:process.env.QA_LIVE?'https://mirzapur-the-game.vercel.app/':'http://127.0.0.1:'+server.address().port+'/'});
+ await send('Page.navigate',{url:process.env.QA_LIVE?'https://mirzapur-the-game.vercel.app/':'http://127.0.0.1:'+server.address().port+(process.env.CAST_QA?'/?dev=1':'/')});
  const sleep=ms=>new Promise(r=>setTimeout(r,ms));
  async function read(){return (await send('Runtime.evaluate',{expression:'document.body.innerText',returnByValue:true})).result?.value||''}
  async function shot(name){
@@ -82,6 +82,45 @@ try{
  await key('Enter');await waitFor(/A Ledger at the Crossroads/i);await shot('brief');
  await key('Enter');await waitFor(/WASD Move/i);await sleep(2000);await shot('spawn');
  console.log('At spawn capture including QA input delays',await evaluate("JSON.stringify({ms:performance.now(),heap:performance.memory?.usedJSHeapSize,resources:performance.getEntriesByType('resource').reduce((n,r)=>n+r.transferSize,0),paint:performance.getEntriesByType('paint').map(e=>[e.name,e.startTime])})"));
+ if(process.env.CAST_QA && !process.env.QA_LIVE){
+ await key('KeyV','v');await sleep(1400);await shot('first');
+ // Look across the counter from the sidewalk using a real mouse drag.
+ const drag=async(x,y)=>{
+   for(const [type,px,py] of [['mousePressed',620,336],['mouseMoved',620+x,336+y],['mouseReleased',620+x,336+y]]){
+     await send('Input.dispatchMouseEvent',{type,x:px,y:py,button:'left',buttons:type==='mouseReleased'?0:1,clickCount:1});
+     await sleep(160);
+   }
+ };
+ await drag(-174,-114);await sleep(1000);await shot('counter');
+ await drag(174,114);
+ await key('KeyV','v');await sleep(800);
+ for(const label of ['dusk','night','day']){
+   await key('Escape');
+   await evaluate("[...document.querySelectorAll('button')].find(b=>b.innerText.trim().startsWith('Light'))?.click()");
+   await key('Escape');await sleep(1700);await shot(label);
+ }
+ await key('F2');
+ async function click(label){
+   const ok=await evaluate("[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==="+JSON.stringify(label)+")?.click()??null");
+   const found=await evaluate("[...document.querySelectorAll('button')].some(b=>b.textContent.trim()==="+JSON.stringify(label)+")");
+   if(!found&&label!=='Open Studio')throw Error(label);
+   await sleep(1800);
+ }
+ await click('Motorcycle Bay');await key('F2');await sleep(600);
+ await key('KeyF','f');await waitFor(/KM\/H/i);await shot('ride');
+ await key('KeyV','v');await sleep(800);await shot('ride-first');
+ await key('KeyV','v');await key('KeyF','f');await waitFor(/FISTS/i);await shot('on-foot');
+ await key('F2');await sleep(800);
+ await click('Open Studio');await waitFor(/Face CU/i);
+ await evaluate("(()=>{const s=document.createElement('style');s.textContent='main>*:not(:has(canvas)){visibility:hidden!important}';document.head.appendChild(s)})()");
+ await click('Face CU');
+ for(const m of ['Guddu','Renu','Golu','Verma','Masterji']){await click(m);await shot(m)}
+ await click('Guddu');
+ for(const mode of ['Full Body','Walk','Running','Seated','Speaking','Jump/Fall','Stand up','Mount pose','Dismount pose','Driver IK']){await click(mode);await shot(mode.replace('/','-'))}
+ for(const v of ['motorcycle','scooter','auto','sedan','suv','jeep','pickup','truck']){await click('IK '+v);await shot(v)}
+
+ passed=true;
+ }else{
  await send('Input.dispatchKeyEvent',{type:'keyDown',code:'KeyW',key:'w'});try {
    for(let i=0;i<45;i++){
      if(/Talk to Pappu Chaiwala/i.test(await read()))break;
@@ -106,5 +145,6 @@ try{
  await waitFor(/new game/i);await key('Enter');
  await sleep(7000);await shot('restored');await waitFor(/MAIN CHOWK/i);await waitFor(/1,?700/);if(!/^100$/m.test(await read()))throw Error('Health changed on approach');
  passed=true;console.log('PASS');
+}
 }
 }finally{clearTimeout(timer);proc.kill();process.exitCode=passed&&!failed?0:1}

@@ -124,3 +124,37 @@ Tea stall snapshot reported 1,094 draws and 1,055k triangles. The map and gold h
 | G09 | P1 | Partial | Zoom and resize overlays | See CODE-12 |
 | G10 | P1 | Partial | Identify release and verify provenance | Public build checked. License and privacy review pending. |
 | G11 | P1 | Partial | Isolate developer actions | R10.3 prefixes developer save slots. Further route audit pending. |
+
+## R10.5 character and chai counter follow-up
+
+Windows, headless Chrome 159.0.8154.113, Intel UHD 0x4628 ANGLE D3D11,
+1280 by 720 window. Isolated temporary profiles. Local production build.
+Run CHOWK_ONLY=1 node check-chrome.mjs for the three four-second samples.
+Each cell gives FPS followed by p95 frame time in ms.
+
+| Build | Walk and stop | Settled | Idle repeat |
+| --- | --- | --- | --- |
+| 357480a | 14 / 97 | 15 / 91 | 15 / 88 |
+| cf1c9b9 | 15 / 88 | 15 / 90 | 14 / 90 |
+| R10.5 index-lBY8sf55.js | 22 / 57 | 27 / 50 | 28 / 45 |
+
+G03/G04 partial. Final snapshot 1051 draws and 1053k triangles. Traffic,
+camera and streaming state vary across runs. These samples do not isolate
+a speedup, demonstrate sustained 60 FPS or cover the airport or soak test.
+
+- E01/E04/G06 partial. Local check-first-session.mjs passed approach,
+  conversation, reward, map, save, cancelled and confirmed restart, reload
+  and Continue at 100 health and ₹1,700. The full delivery remains open.
+- LIVE-01/02/04. Forced WebGL failure showed the short fallback, labeled
+  settings and returned keyboard focus at 683 by 384.
+- A04/A07/D01/D04/REG-05 partial. CAST_QA captured five faces, daytime,
+  dusk, night, first and third person, actual cruiser entry and exit and
+  eight staged driver poses. The counter initially retained baked fallback
+  cups. After isolating stall batching, counter.jpg showed the new mug,
+  tray, cups and kettle. Screenshots preceded the final NPC distance change.
+- check-cast.ts decoded the four shipped rigs and ten counter meshes.
+  Max neutral hand and foot target distances were 8 and 11 mm across
+  the eight classes. Dynamic steering, pedal contact, clothing seams,
+  entry transitions and full district coverage still need review.
+- Runtime face changes reuse existing assets. The cloud chai asset is the
+  only new Blender model in this release. New authored cast remains open.

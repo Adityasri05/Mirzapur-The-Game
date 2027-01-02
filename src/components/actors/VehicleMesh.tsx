@@ -194,7 +194,7 @@ function ImportedVehicle({ asset, bikeId, category, color, variant, rigRef, ligh
         {category==='motorcycle'&&bikeId?.startsWith('gali_bike_')&&<BikeKit id={bikeId} color={color}/>}
         <primitive object={rig.scene} rotation={[0, Math.PI, 0]}
           scale={[layout.scale[0] * (layout.mirrorCab ? -1 : 1), layout.scale[1], layout.scale[2]]} />
-        {driver && showDriver && <VehicleDriver category={category} shirtColor={driver.shirtColor}
+        {driver && showDriver && <VehicleDriver category={category} shirtColor={driver.shirtColor} appearance={driver.appearance} skinColor={driver.skinColor} pantsColor={driver.pantsColor}
           characterAsset={chooseCharacterAsset(driver, driverLod === 'full')}
           traffic={driverLod !== 'full' || lodTier === 'low'} motion={() => liveMotion.current} />}
         {variant === 'police' && category === 'jeep' && (
@@ -274,7 +274,7 @@ const WorkVehicle=forwardRef<VehicleRigHandle,VehicleMeshProps>(function WorkVeh
     <group ref={lamps} visible={false}>{box(0,1.1,-3.47,1.9,.1,.08,'#fffbd7')}</group>
     <group ref={stops} visible={false}>{box(0,.77,3.48,1.8,.11,.08,'#ff2310')}</group>
     {props.driver&&props.showDriver!==false&&<group position={[0,0,cab+1.59]}>
-      <VehicleDriver category="truck" shirtColor={props.driver.shirtColor} characterAsset="walker" motion={()=>motion.current}/>
+      <VehicleDriver category="truck" shirtColor={props.driver.shirtColor} appearance={props.driver.appearance} skinColor={props.driver.skinColor} pantsColor={props.driver.pantsColor} characterAsset={chooseCharacterAsset(props.driver,props.driverLod==="full")} motion={()=>motion.current}/>
     </group>}
   </group>
 });

@@ -1,3 +1,5 @@
+import {getBiped,poseLimb,driverRig} from '../../systems/bipedIK';
+import {faceIndex,importedHead} from '../../systems/castGeometry';
 import {configureClothing} from '../../engine/clothingShader';
 import { memo, useEffect, useMemo, useRef } from 'react';
 import { createPortal, useFrame } from '@react-three/fiber';
@@ -34,7 +36,7 @@ const singleAction = new Set<CharacterAnimMode>([
 // Three otherwise skins every vertex on the CPU the first time each copy
 // enters the frustum. Compute a padded bind-pose bound once per rig geometry.
 const rigBounds=new WeakMap<THREE.BufferGeometry,THREE.Sphere>();
-function useCharacterRig(asset: GLTF, color: string, shadowsEnabled = false, pants = "#354358") {
+function useCharacterRig(asset: GLTF, color: string, shadowsEnabled = false, pants = "#354358", profile=0, skin?:string) {
   const rig = useMemo(() => {
     const scene = clone(asset.scene);
     scene.updateMatrixWorld(true);
@@ -53,6 +55,7 @@ function useCharacterRig(asset: GLTF, color: string, shadowsEnabled = false, pan
     const meshes: THREE.SkinnedMesh[] = [];
     scene.traverse((part) => {
       if (!(part instanceof THREE.SkinnedMesh)) return;
+      part.geometry=importedHead(part,profile);
       let sphere=rigBounds.get(part.geometry);
       if(!sphere){
         part.computeBoundingSphere();
@@ -69,12 +72,12 @@ function useCharacterRig(asset: GLTF, color: string, shadowsEnabled = false, pan
       if (!geometry.boundingBox) geometry.computeBoundingBox();
       const bounds = geometry.boundingBox!;
       const size = bounds.getSize(new THREE.Vector3());
-      configureClothing(material,pants,color,bounds,size);
+      configureClothing(material,pants,color,bounds,size,skin);
       part.material = material;
       materials.push(material);
     });
     return { scene, meshes, materials };
-  }, [asset, color, pants]);
+  }, [asset, color, pants, profile, skin]);
   useEffect(() => {
     for (const mesh of rig.meshes) mesh.castShadow = shadowsEnabled;
   }, [rig, shadowsEnabled]);
@@ -106,10 +109,10 @@ function Headwear({scene,appearance}:{scene:THREE.Object3D;appearance:CharacterM
   if (!type || type==='none' || !head) return null;
   const hard=type==='helmet', cap=type==='cap';
   const cloth=getSharedStandardMaterial({color:hard?'#272f37':cap?'#344760':appearance?.scarfColor??'#b95224',roughness:hard?.28:.94});
-  return createPortal(<group position={[0,.165,0]}>
+  return createPortal(<group position={[0,hard?.103:cap?.122:.139,0]}>
     <mesh geometry={getSharedUnitGeo('sphere10')} material={cloth}
-      scale={hard?[.138,.137,.153]:[.132,cap?.078:.099,.146]}/>
-    {cap && <mesh geometry={getSharedUnitGeo('sphere10')} material={cloth} position={[0,-.03,.126]} scale={[.102,.014,.093]}/>}
+      scale={hard?[.128,.131,.149]:[.113,cap?.069:.086,.129]}/>
+    {cap && <mesh geometry={getSharedUnitGeo('sphere10')} material={cloth} position={[0,-.028,.111]} scale={[.09,.009,.066]}/>}
     {hard && <mesh geometry={getSharedUnitGeo('sphere10')} material={getSharedStandardMaterial({color:'#14232f',roughness:.15})}
       position={[0,-.038,.072]} scale={[.13,.057,.109]}/>}
     {!cap && !hard && <mesh geometry={getSharedUnitGeo('sphere10')} material={cloth}
@@ -117,10 +120,10 @@ function Headwear({scene,appearance}:{scene:THREE.Object3D;appearance:CharacterM
   </group>,head);
 }
 
-function AnimatedCharacter({ asset, mode = 'idle', shirtColor, pantsColor, appearance, animate = true, weaponId,
+function AnimatedCharacter({ asset, mode = 'idle', shirtColor, pantsColor, skinColor, appearance, animate = true, weaponId,
   phaseOffset = 0, shadowsEnabled, showContactShadow = true, seatHeight = 0.44,
   animStateRef, lodTier = 'full' }: ModelProps & { asset: GLTF }) {
-  const rig = useCharacterRig(asset, shirtColor, shadowsEnabled, pantsColor);
+  const rig = useCharacterRig(asset, shirtColor, shadowsEnabled, pantsColor,faceIndex(appearance,skinColor),skinColor);
   const mixer = useMemo(() => new THREE.AnimationMixer(rig.scene), [rig]);
   const active = useRef<THREE.AnimationAction | null>(null);
   const walkingRate = useRef(1);
@@ -288,72 +291,6 @@ function HeldWeaponMesh({ id }: { id: WeaponId }) {
     {id === 'revolver' && <mesh geometry={bank.pistolBarrel} material={steel}
       position={[0, 0.026, -0.18]} rotation={[Math.PI * 0.5, 0, 0]} />}
   </group>;
-}
-
-const toTarget = new THREE.Vector3();
-const upperPoint = new THREE.Vector3();
-const middlePoint = new THREE.Vector3();
-const endPoint = new THREE.Vector3();
-const direction = new THREE.Vector3();
-const bend = new THREE.Vector3();
-const elbow = new THREE.Vector3();
-const targetWorld = new THREE.Vector3();
-const poleWorld = new THREE.Vector3();
-const turn = new THREE.Quaternion();
-const parentOrientation = new THREE.Quaternion();
-const localTurn = new THREE.Quaternion();
-const from = new THREE.Vector3();
-const to = new THREE.Vector3();
-
-function aimJoint(joint: THREE.Bone, child: THREE.Bone, target: THREE.Vector3) {
-  joint.getWorldPosition(from);
-  child.getWorldPosition(to).sub(from).normalize();
-  from.copy(target).sub(joint.getWorldPosition(upperPoint)).normalize();
-  turn.setFromUnitVectors(to, from);
-  joint.parent!.getWorldQuaternion(parentOrientation);
-  localTurn.copy(parentOrientation).invert().multiply(turn).multiply(parentOrientation);
-  joint.quaternion.premultiply(localTurn);
-  joint.updateWorldMatrix(false, true);
-}
-
-function poseLimb(scene: THREE.Object3D, joints: readonly [THREE.Bone, THREE.Bone, THREE.Bone],
-  target: THREE.Vector3, pole: THREE.Vector3) {
-  const [upper, middle, end] = joints;
-  scene.localToWorld(targetWorld.copy(target));
-  scene.localToWorld(poleWorld.copy(pole));
-  upper.getWorldPosition(upperPoint);
-  middle.getWorldPosition(middlePoint);
-  end.getWorldPosition(endPoint);
-  const lengthA = upperPoint.distanceTo(middlePoint);
-  const lengthB = middlePoint.distanceTo(endPoint);
-  toTarget.copy(targetWorld).sub(upperPoint);
-  const reach = THREE.MathUtils.clamp(toTarget.length(), Math.abs(lengthA - lengthB) + 0.001, lengthA + lengthB - 0.001);
-  direction.copy(toTarget).normalize();
-  bend.copy(poleWorld).sub(upperPoint);
-  bend.addScaledVector(direction, -bend.dot(direction)).normalize();
-  const projected = (lengthA ** 2 - lengthB ** 2 + reach ** 2) / (2 * reach);
-  const height = Math.sqrt(Math.max(0, lengthA ** 2 - projected ** 2));
-  elbow.copy(upperPoint).addScaledVector(direction, projected).addScaledVector(bend, height);
-  targetWorld.copy(upperPoint).addScaledVector(direction, reach);
-  aimJoint(upper, middle, elbow);
-  aimJoint(middle, end, targetWorld);
-}
-
-function getBiped(scene: THREE.Object3D) {
-  const get = (name: string) => scene.getObjectByName(name) as THREE.Bone;
-  const chain = (names: [string, string, string], side: string) =>
-    [get(`${names[0]}_${side}`), get(`${names[1]}_${side}`), get(`${names[2]}_${side}`)] as const;
-  const hips = get('hips');
-  const spine = get('spine');
-  const head = get('head');
-  const leftArm = chain(['upperarm', 'forearm', 'hand'], 'L');
-  const rightArm = chain(['upperarm', 'forearm', 'hand'], 'R');
-  const leftLeg = chain(['thigh', 'calf', 'foot'], 'L');
-  const rightLeg = chain(['thigh', 'calf', 'foot'], 'R');
-  const rest = [hips, spine, get('spine1'), get('chest'), get('shoulder_L'), get('shoulder_R'), head,
-    ...leftArm, ...rightArm, ...leftLeg, ...rightLeg].map((bone) => ({ bone, rotation: bone.quaternion.clone() }));
-  return { hips, spine, head, leftArm, rightArm, leftLeg, rightLeg, rest,
-    target: new THREE.Vector3(), pole: new THREE.Vector3() };
 }
 
 // Solve the arm swing once per imported clip, using the opposite ankle as
@@ -594,18 +531,22 @@ function getActionClip(asset: GLTF, mode: CharacterAnimMode, firearm: boolean, s
 type DriverMotion = { speed: number; steer: number };
 type DriverPose = { category: VehicleCategory; motion: () => DriverMotion; traffic?: boolean };
 
-function SeatedCharacter({ asset, shirtColor, shadowsEnabled, appearance, animate = true, phaseOffset = 0,
+function SeatedCharacter({ asset, shirtColor, pantsColor, skinColor, shadowsEnabled, appearance, animate = true, phaseOffset = 0,
   driver }: Pick<ModelProps, 'shirtColor' | 'shadowsEnabled' | 'appearance' | 'animate' | 'phaseOffset'> & {
   asset: GLTF;
+  pantsColor?: string; skinColor?: string;
   driver?: DriverPose;
 }) {
-  const rig = useCharacterRig(asset, shirtColor, shadowsEnabled);
-  const pose = useMemo(() => getBiped(rig.scene), [rig]);
+  const rig = useCharacterRig(asset, shirtColor, shadowsEnabled,pantsColor,faceIndex(appearance,skinColor),skinColor);
+  const pose = useMemo(() => driverRig(rig.scene), [rig]);
   const layout = driver && VEHICLE_MODELS[driver.category];
   const control = useMemo(() => new THREE.Vector3(...(layout?.control ?? [0, 0, 0])), [layout]);
   const pivot = useMemo(() => new THREE.Vector3(...(layout?.steeringPivot ?? [0, 0, 0])), [layout]);
   const steeringAxis = useMemo(() => new THREE.Vector3(0, Math.cos(layout?.steeringRake ?? 0),
     -Math.sin(layout?.steeringRake ?? 0)), [layout]);
+  // Seat anchors are specified in vehicle metres, independent of the actor's stature.
+  const inverseScale=useMemo(()=>new THREE.Vector3(1/(appearance?.widthScale??1),
+    1/(appearance?.heightScale??1),1/(appearance?.widthScale??1)),[appearance?.heightScale,appearance?.widthScale]);
   const dimensions = useMemo(() => new THREE.Vector3(...(layout?.scale ?? [1, 1, 1])), [layout]);
   const footOnGround = useRef(0);
   const lean = useRef(0);
@@ -628,12 +569,12 @@ function SeatedCharacter({ asset, shirtColor, shadowsEnabled, appearance, animat
     lean.current = THREE.MathUtils.damp(lean.current, layout?.straddle ? Math.min(speed / 16, 1) * 0.12 : 0, 5, dt);
     for (const { bone, rotation } of pose.rest) bone.quaternion.copy(rotation);
     if (layout) {
-      pose.hips.position.set(...layout.saddle).multiply(dimensions);
+      pose.hips.position.set(...layout.saddle).multiply(dimensions).multiply(inverseScale);
       pose.hips.position.x -= 0.018 * footOnGround.current;
     } else {
       pose.hips.position.set(0, 0.55 / (appearance?.heightScale ?? 1), 0);
     }
-    pose.spine.rotateX((layout?.straddle ? 0.18 : 0.07) + lean.current + Math.sin(time * 2.5) * 0.014);
+    pose.spine.rotateX((layout?.straddle ? 0.22 : driver?.category==='truck' ? .135 : 0.07) + lean.current + Math.sin(time * 2.5) * 0.014);
     pose.head.rotateX(-lean.current);
     pose.head.rotateY(layout ? steering * 0.14 + Math.sin(time * 0.85 + phaseOffset) * 0.035
       : Math.sin(time * 0.64 + phaseOffset) * 0.18);
@@ -647,13 +588,13 @@ function SeatedCharacter({ asset, shirtColor, shadowsEnabled, appearance, animat
         } else {
           pose.target.applyAxisAngle(forwardAxis, -steering * 1.08).add(control);
         }
-        pose.target.multiply(dimensions);
+        pose.target.multiply(dimensions).multiply(inverseScale);
         pose.pole.set(pose.hips.position.x + side * 0.55, pose.hips.position.y + 0.12, pose.hips.position.z - 0.18);
       } else {
         pose.target.set(side * 0.15, 0.55, 0.35);
         pose.pole.set(side * 0.46, 0.68, 0);
       }
-      poseLimb(rig.scene, side === 1 ? pose.leftArm : pose.rightArm, pose.target, pose.pole);
+      poseLimb(rig.scene, side === 1 ? pose.leftGrip : pose.rightGrip, pose.target, pose.pole);
 
       if (layout) {
         const planted = side === 1 ? footOnGround.current : 0;
@@ -661,6 +602,7 @@ function SeatedCharacter({ asset, shirtColor, shadowsEnabled, appearance, animat
         pose.target.x += side * (layout.pedalWidth + 0.13 * planted);
         pose.target.y = THREE.MathUtils.lerp(pose.target.y, 0.09, planted);
         pose.target.z -= 0.28 * planted;
+        pose.target.multiply(inverseScale);
         pose.pole.set(pose.hips.position.x + side * (layout.straddle ? 0.43 : 0.16), pose.hips.position.y, pose.target.z + 0.32);
       } else {
         pose.target.set(side * 0.15, 0.09, 0.39);
@@ -671,7 +613,7 @@ function SeatedCharacter({ asset, shirtColor, shadowsEnabled, appearance, animat
   });
 
   const width = appearance?.widthScale ?? 1;
-  return <><Headwear scene={rig.scene} appearance={appearance}/><primitive object={rig.scene} rotation={[0, Math.PI, 0]}
+  return <>{appearance?.hasGlasses&&<Spectacles scene={rig.scene}/>}<Headwear scene={rig.scene} appearance={appearance}/><primitive object={rig.scene} rotation={[0, Math.PI, 0]}
     scale={[width, appearance?.heightScale ?? 1, width]} /></>;
 }
 
@@ -679,7 +621,8 @@ const forwardAxis = new THREE.Vector3(0, 0, 1);
 const playerDriveMotion = () => ({ speed: liveWorld.bikeSpeed, steer: liveWorld.bikeSteer });
 
 export function VehicleDriver({ category, shirtColor, shadowsEnabled, characterAsset = 'walker', motion = playerDriveMotion,
-  traffic = false }: {
+  traffic = false,appearance,skinColor,pantsColor }: {
+  appearance?:CharacterMeshProps['appearance'];skinColor?:string;pantsColor?:string;
   category: VehicleCategory;
   shirtColor: string;
   shadowsEnabled?: boolean;
@@ -689,6 +632,6 @@ export function VehicleDriver({ category, shirtColor, shadowsEnabled, characterA
 }) {
   const rider = useGameModel(characterAsset);
   if (!rider) return null;
-  return <SeatedCharacter asset={rider} shirtColor={shirtColor} shadowsEnabled={shadowsEnabled}
+  return <SeatedCharacter asset={rider} appearance={appearance} skinColor={skinColor} pantsColor={pantsColor} shirtColor={shirtColor} shadowsEnabled={shadowsEnabled}
     driver={{ category, motion, traffic }} />;
 }

@@ -69,3 +69,22 @@ https://github.com/majidmanzarpour/blender-game-skills (blender-image-to-3d).
 It is not a production dependency. Blender's built-in bpy interface and the
 reproducible scripts above suffice; no always-running Blender MCP server is
 required.
+
+## Cast acceptance for R10.5 and later
+
+Start with the hero, adult female and male residents and an elder. Deliver
+editable sources alongside original or licensed texture provenance and an
+uncompressed GLB for clean reimport. Match the 55 named joints and parent
+links in walker.glb. Preserve eye, jaw and finger bones. Target existing
+triangle budgets of 28k for the hero, 9k for nearby civilians and 1.8k
+for the crowd. Use these rigs for vendors, police, riders and passengers.
+Compare clothing fit at shoulders, elbows and hips in seated and falling poses.
+
+Run on a disposable cloud Blender process with an uncompressed candidate.
+
+    blender -b --factory-startup --python-exit-code 1 --python tools/blender/check_cast.py -- candidate.glb
+
+Plain Python runs the same header, parent and clip checks without Blender.
+Run this again on compressed exports. Recheck the actual runtime with
+check-cast.ts and CAST_QA=1 node check-first-session.mjs after integration.
+The new Blender validation branch still requires cloud testing.

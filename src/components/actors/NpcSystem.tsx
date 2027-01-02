@@ -56,8 +56,9 @@ const hpFillGeo = new THREE.PlaneGeometry(0.62, 0.05);
 
 // Keep existing Rapier bodies and rig refs stable when another pedestrian
 // changes zone, enters a vehicle, or switches weapons.
-const Pedestrian=memo(function Pedestrian({npc,idx,isActive,shadowsEnabled,weapon,animRef,rbRefs,groupRefs,hpGroupRefs,hpFillRefs}:{
+const Pedestrian=memo(function Pedestrian({npc,idx,isActive,shadowsEnabled,weapon,detail,animRef,rbRefs,groupRefs,hpGroupRefs,hpFillRefs}:{
   npc:typeof OPEN_WORLD_NPCS[number];idx:number;isActive:boolean;shadowsEnabled:boolean;
+  detail:CharacterAnimLod;
   weapon:import('../../types/game').WeaponId|undefined;
   animRef:{current:CharacterAnimState};
   rbRefs:{current:Record<string,RapierRigidBody|null>};
@@ -94,7 +95,7 @@ const Pedestrian=memo(function Pedestrian({npc,idx,isActive,shadowsEnabled,weapo
           appearance={npc.appearance}
           weaponId={weapon}
           mode="idle"
-          lodTier={isActive ? 'full' : 'mid'}
+          lodTier={detail}
           shadowsEnabled={shadowsEnabled && isActive}
           showContactShadow={isActive}
           animate
@@ -146,6 +147,7 @@ export function NpcSystem({ shadowsEnabled }: { shadowsEnabled: boolean }) {
   const projection=useRef(new THREE.Matrix4());
   const bodyBox=useRef(new THREE.Box3());
   const visibleRef = useRef<Record<string, boolean>>({});
+  const geometryLod=useRef<Record<string,CharacterAnimLod>>({});
   const zoneStateRef = useRef<Record<string, boolean>>({});
   const weaponStateRef = useRef<Record<string, string>>({});
   const ejectedSigRef = useRef('');
@@ -316,12 +318,18 @@ export function NpcSystem({ shadowsEnabled }: { shadowsEnabled: boolean }) {
         rec.sitTransitionTimer,
         rec.seatAnchorId,
       );
+      // Hysteresis keeps the shared procedural bodies from rebinding on every step.
+      const was=geometryLod.current[rec.def.id];
       const nextLod: CharacterAnimLod =
-        !rec.visible || rec.distSqToPlayer > 55 * 55
+        !rec.visible || rec.distSqToPlayer > (was==='static'?55:59)**2
           ? 'static'
-          : rec.distSqToPlayer > 24 * 24
+          : rec.distSqToPlayer > (was==='full'?26:24)**2
             ? 'mid'
             : 'full';
+      if(was!==nextLod){
+        geometryLod.current[rec.def.id]=nextLod;
+        if(rec.visible && rec.def.appearance?.gender==='female')needsReactSync=true;
+      }
       const stRef = animStateRefs.current[rec.def.id];
       if (stRef) {
         stRef.current.mode = nextAnim;
@@ -400,7 +408,7 @@ export function NpcSystem({ shadowsEnabled }: { shadowsEnabled: boolean }) {
         const isActive = zoneStateRef.current[npc.id] ?? false;
         const weapon = rec?.hostile || rec?.faction === 'police' ? rec?.weaponId : 'fists';
         return <Pedestrian key={npc.id} npc={npc} idx={idx} isActive={isActive} shadowsEnabled={shadowsEnabled}
-          weapon={weapon} animRef={animRef} rbRefs={rbRefs} groupRefs={groupRefs}
+          detail={geometryLod.current[npc.id]??'mid'} weapon={weapon} animRef={animRef} rbRefs={rbRefs} groupRefs={groupRefs}
           hpGroupRefs={hpGroupRefs} hpFillRefs={hpFillRefs}/>;
       })}
 

@@ -64,7 +64,7 @@ export function HumanArtTourStage() {
     elapsedRef.current += dt;
 
     const pose = resolveTourPoseMode(tour.view, elapsedRef.current);
-    const speed = pose === 'walk' ? 2.4 : 0;
+    const speed = pose === 'walk' ? 1.48 : pose === 'run' ? 5.7 : 0;
 
     for (let i = 0; i < animRefs.current.length; i++) {
       const ref = animRefs.current[i].current;
@@ -85,7 +85,8 @@ export function HumanArtTourStage() {
       _camGoal.set(activeX + 1.85, STAGE_Y + 1.28, 1.55);
       _lookGoal.set(activeX, STAGE_Y + 0.96, 0);
     } else if (tour.view === 'vehicle_ik') {
-      _camGoal.set(-1.95, STAGE_Y + 1.32, -1.65);
+      const bike=['motorcycle','scooter','auto'].includes(tour.vehicle);
+      _camGoal.set(bike?-1.95:-3.9, STAGE_Y + (bike?1.32:1.9), bike?-1.65:-3.4);
       _lookGoal.set(0, STAGE_Y + 0.85, 0);
     } else if (tour.showAllLineup) {
       _camGoal.set(0.0, STAGE_Y + 1.48, -5.1);
@@ -130,7 +131,7 @@ export function HumanArtTourStage() {
       {tour.view === 'vehicle_ik' ? (
         <group position={[0, 0, 0]}>
           <VehicleMesh
-            category="motorcycle"
+            key={tour.vehicle} category={tour.vehicle}
             color="#9e2a22"
             accentColor="#d9a441"
             shadowsEnabled={false}
@@ -156,7 +157,7 @@ export function HumanArtTourStage() {
                   <mesh geometry={stoolLegGeo} material={stoolMat} position={[0.14, 0.21, 0.1]} />
                 </group>
               )}
-              <CharacterMesh
+              <CharacterMesh playerCharacter={idx===0}
                 shirtColor={member.shirtColor}
                 pantsColor={member.pantsColor}
                 skinColor={member.skinColor}

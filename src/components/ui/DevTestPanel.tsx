@@ -696,7 +696,7 @@ export function DevTestPanel() {
                   ['walk', 'Walk'],
                   ['sit', 'Seated'],
                   ['action', 'Jump/Fall'],
-                  ['vehicle_ik', 'Bike IK'],
+                  ['vehicle_ik', 'Driver IK'], ['talk','Speaking'],['run','Running'],['stand_up','Stand up'],['mount','Mount pose'],['dismount','Dismount pose'],
                 ] as Array<[HumanTourView, string]>
               ).map(([v, label]) => (
                 <button
@@ -718,6 +718,11 @@ export function DevTestPanel() {
                 </button>
               ))}
             </div>
+            {humanTour.view==='vehicle_ik'&&<div className="grid grid-cols-4 gap-1">
+              {(['motorcycle','scooter','auto','sedan','suv','jeep','pickup','truck'] as VehicleCategory[]).map(vehicle=>
+                <button type="button" className="text-xs" aria-pressed={vehicle===humanTour.vehicle}
+                  key={vehicle} onClick={()=>updateHumanArtTour({vehicle})}>IK {vehicle}</button>)}
+            </div>}
           </div>
         )}
       </div>

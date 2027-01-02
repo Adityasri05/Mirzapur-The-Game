@@ -1,8 +1,9 @@
 import { useSyncExternalStore } from 'react';
 import type { CharacterAnimMode } from './characterPose';
-import type { NpcAppearance, OutfitStyle } from '../types/game';
+import type { NpcAppearance, OutfitStyle, VehicleCategory } from '../types/game';
 
 export type HumanTourView =
+  | 'run' | 'talk' | 'mount' | 'dismount' | 'stand_up'
   | 'face'
   | 'front'
   | 'side_back'
@@ -128,6 +129,7 @@ export interface HumanArtTourState {
   active: boolean;
   castIndex: number; // 0..4
   showAllLineup: boolean;
+  vehicle: VehicleCategory;
   view: HumanTourView;
 }
 
@@ -135,6 +137,7 @@ let state: HumanArtTourState = {
   active: false,
   castIndex: 0,
   showAllLineup: false,
+  vehicle:'motorcycle',
   view: 'front',
 };
 
@@ -177,6 +180,7 @@ export function useHumanArtTour(): HumanArtTourState {
 
 export function resolveTourPoseMode(view: HumanTourView, elapsedSec: number): CharacterAnimMode {
   switch (view) {
+    case 'run': case 'talk': case 'mount': case 'dismount': case 'stand_up': return view;
     case 'walk':
       return 'walk';
     case 'sit':

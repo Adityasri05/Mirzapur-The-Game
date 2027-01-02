@@ -1,4 +1,4 @@
-export async function suite(remote=false,regional=false){
+export async function suite(remote=false,regional=false,chowkOnly=false){
   const report=msg=>remote?console.log(msg):fetch('/report',{method:'POST',body:String(msg).slice(0,240)});
   addEventListener('error',e=>report('ERROR '+e.message));
   addEventListener('unhandledrejection',e=>report('ERROR '+e.reason));
@@ -92,6 +92,12 @@ export async function suite(remote=false,regional=false){
       if(place==='Tea Stall Spawn'){
         await report(read().match(/GL: .{0,115}/)?.[0]??'Renderer unavailable');
         await report('Main Chowk settled '+await sample());
+        if(chowkOnly){
+          const counter=performance.getEntriesByType('resource').find(r=>r.name.endsWith('/chai_counter.glb'));
+          await report('Counter bytes '+counter?.decodedBodySize);
+          await report('Idle repeat '+await sample());
+          await report('PASS');return;
+        }
         await press('F2');await press('KeyM');
         await wait(()=>button('Jobs & Spots'),'world map');
         await delay(800);
