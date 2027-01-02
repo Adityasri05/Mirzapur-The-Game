@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 
-export function configureClothing(material:THREE.MeshStandardMaterial,pants:string,color:string,bounds:THREE.Box3,size:THREE.Vector3,skin="#af7451"){
+export function configureClothing(material:THREE.MeshStandardMaterial,pants:string,color:string,bounds:THREE.Box3,size:THREE.Vector3,skin="#af7451",portrait=false){
   material.onBeforeCompile = (shader) => {
+    shader.uniforms.portraitWeight={value:portrait?1:0};
     shader.uniforms.skinTone={value:new THREE.Color(skin)};
     shader.uniforms.trouserColor = { value: new THREE.Color(pants) };
     shader.uniforms.fabricColor = { value: new THREE.Color(color) };
@@ -18,7 +19,7 @@ export function configureClothing(material:THREE.MeshStandardMaterial,pants:stri
         * (1.0 - smoothstep(0.78, 0.83, bindPos.y))
         * (1.0 - smoothstep(0.28, 0.38, abs(bindPos.x - 0.5)));
     `);
-    shader.fragmentShader = `uniform vec3 fabricColor, trouserColor, skinTone;
+    shader.fragmentShader = `uniform float portraitWeight; uniform vec3 fabricColor, trouserColor, skinTone;
       varying float garmentX; varying float fabricMask, denimMask, garmentHeight;
       ` + shader.fragmentShader.replace('#include <map_fragment>', `
       #include <map_fragment>
@@ -29,6 +30,8 @@ export function configureClothing(material:THREE.MeshStandardMaterial,pants:stri
       diffuseColor.rgb=mix(diffuseColor.rgb,skinTone*(.14+2.7*luminance),skinMask*.28);
       diffuseColor.rgb = mix(diffuseColor.rgb, trouserColor * (0.16 + 1.6 * luminance), denimMask * 0.52);
       diffuseColor.rgb = mix(diffuseColor.rgb, fabricColor * (0.10 + 1.7 * luminance), fabricMask * 0.83);
+      float neck=portraitWeight*smoothstep(.818,.847,garmentHeight)*smoothstep(.005,.05,diffuseColor.r-diffuseColor.b)*(1.-smoothstep(.055,.113,abs(garmentX-.5)));
+      diffuseColor.rgb=mix(diffuseColor.rgb,skinTone*(.42+.39*luminance),neck);
       float seam = 1.0-smoothstep(.002,.007,abs(garmentX-.5));
       float stripe = smoothstep(.81,.98,cos(garmentHeight*181.));
       float check = smoothstep(.77,.95,cos(garmentX*122.));

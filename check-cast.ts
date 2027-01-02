@@ -1,3 +1,5 @@
+import {portrait,portraitFinish,belowJaw} from './src/systems/portrait';
+import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import * as THREE from 'three';
@@ -49,6 +51,22 @@ for(const name of ['walker','crowd','elder','hiker','chai_counter']){
    assert(moved>5 && moved<a.count*.4,name+' '+moved);
    for(const attr of ['skinWeight','skinIndex','uv'])assert.deepEqual(shape.attributes[attr].array,mesh.geometry.attributes[attr].array);
  }
+ if(name==='walker'){
+   const joint=mesh.skeleton.bones.findIndex(b=>b.name==='head');
+   const body=belowJaw(importedHead(mesh,0),mesh.skeleton.boneInverses[joint].clone().multiply(mesh.bindMatrix));
+   assert(body.index!.count<mesh.geometry.index!.count);
+   assert.deepEqual(body.attributes.skinIndex.array,mesh.geometry.attributes.skinIndex.array);
+ }
+ // Identical source rig, two independent playback clocks.
+ const a=clone(asset.scene),second=clone(asset.scene);
+ const walk=asset.animations.find(clip=>clip.name==='walk')!;
+ const left=new THREE.AnimationMixer(a),right=new THREE.AnimationMixer(second);
+ left.clipAction(walk).play();right.clipAction(walk).play();
+ left.update(.18);right.update(.49);
+ const legA=a.getObjectByName('thigh_L')!,legB=second.getObjectByName('thigh_L')!;
+ assert(legA.quaternion.angleTo(legB.quaternion)>.001);
+ const old=legB.quaternion.clone();
+ left.update(.12);assert(legB.quaternion.equals(old));
  const pose=driverRig(asset.scene);
  const lengths=new THREE.Vector3(),target=new THREE.Vector3();
  const worst={hand:0,foot:0};
@@ -87,4 +105,16 @@ const bank=getSharedHumanAssetBank();
 for(const gender of ['male','female'] as const)for(const lod of ['high','mid','low'] as const){
  const body=skinBody(bank,gender,lod,0);
  assert.equal(body.index!.count,[bank.core,bank.armL,bank.armR,bank.legL,bank.legR].reduce((sum,g)=>sum+g[gender][lod].index!.count,0));
+}
+
+for(const female of [true,false])for(let profile=0;profile<4;profile++){
+ const full=portrait(female,profile);
+ assert.equal(full,portrait(female,profile));
+ assert(full.index!.count>portrait(female,profile,true).index!.count);
+ for(const key of ['position','normal','color'])assert(full.attributes[key].array.every(Number.isFinite));
+ assert.equal(full.attributes.position.count,full.morphAttributes.position![0].count);
+ const a=new THREE.Mesh(full,portraitFinish),b=new THREE.Mesh(full,portraitFinish);
+ a.morphTargetInfluences![0]=1;
+ assert.equal(b.morphTargetInfluences![0],0);
+ assert.notEqual(full,portrait(female,(profile+1)%4));
 }

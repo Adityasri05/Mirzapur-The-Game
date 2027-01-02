@@ -181,3 +181,16 @@ export function HumanArtTourStage() {
     </group>
   );
 }
+
+// Opt-in local renderer fixture. Two instances share the same base rig, with
+// independent animation clocks and wardrobe. No simulation or save entities.
+export function BazaarCastCheck(){
+  if(location.hostname!=='127.0.0.1'||!new URLSearchParams(location.search).has('castPair'))return null;
+  return <>{[1,2].map((i)=>{
+    const person=HUMAN_TOUR_CAST[i];
+    return <group key={person.id} position={[-5.9,0,6.7+i*.87]} rotation-y={-Math.PI/2}>
+      <CharacterMesh {...person} shirtColor={i===1?'#873929':'#305872'} phaseOffset={i*1.32}
+        mode={i===1?'talk':'idle'} lodTier="full" animate showContactShadow/>
+    </group>;
+  })}</>;
+}

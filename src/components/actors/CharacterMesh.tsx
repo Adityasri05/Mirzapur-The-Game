@@ -1,3 +1,4 @@
+import {complexion,portrait,portraitFinish,belowJaw} from '../../systems/portrait';
 import {getBiped,poseLimb,driverRig} from '../../systems/bipedIK';
 import {faceIndex,importedHead} from '../../systems/castGeometry';
 import {configureClothing} from '../../engine/clothingShader';
@@ -36,7 +37,7 @@ const singleAction = new Set<CharacterAnimMode>([
 // Three otherwise skins every vertex on the CPU the first time each copy
 // enters the frustum. Compute a padded bind-pose bound once per rig geometry.
 const rigBounds=new WeakMap<THREE.BufferGeometry,THREE.Sphere>();
-function useCharacterRig(asset: GLTF, color: string, shadowsEnabled = false, pants = "#354358", profile=0, skin?:string) {
+function useCharacterRig(asset: GLTF, color: string, shadowsEnabled = false, pants = "#354358", profile=0, skin?:string, detailed=false) {
   const rig = useMemo(() => {
     const scene = clone(asset.scene);
     scene.updateMatrixWorld(true);
@@ -56,6 +57,15 @@ function useCharacterRig(asset: GLTF, color: string, shadowsEnabled = false, pan
     scene.traverse((part) => {
       if (!(part instanceof THREE.SkinnedMesh)) return;
       part.geometry=importedHead(part,profile);
+      const bones=part.skeleton.bones;
+      const joint=bones.findIndex(b=>b.name==='head');
+      if(joint>=0 && detailed){
+        part.geometry=belowJaw(part.geometry,part.skeleton.boneInverses[joint].clone().multiply(part.bindMatrix));
+        const face=new THREE.Mesh(portrait(false,profile),portraitFinish);
+        face.name='Portrait';
+        face.position.set(0,.048,0);
+        bones[joint].add(face);
+      }
       let sphere=rigBounds.get(part.geometry);
       if(!sphere){
         part.computeBoundingSphere();
@@ -72,12 +82,12 @@ function useCharacterRig(asset: GLTF, color: string, shadowsEnabled = false, pan
       if (!geometry.boundingBox) geometry.computeBoundingBox();
       const bounds = geometry.boundingBox!;
       const size = bounds.getSize(new THREE.Vector3());
-      configureClothing(material,pants,color,bounds,size,skin);
+      configureClothing(material,pants,color,bounds,size,detailed?complexion(false,profile):skin,detailed);
       part.material = material;
       materials.push(material);
     });
     return { scene, meshes, materials };
-  }, [asset, color, pants, profile, skin]);
+  }, [asset, color, pants, profile, skin,detailed]);
   useEffect(() => {
     for (const mesh of rig.meshes) mesh.castShadow = shadowsEnabled;
   }, [rig, shadowsEnabled]);
@@ -120,10 +130,11 @@ function Headwear({scene,appearance}:{scene:THREE.Object3D;appearance:CharacterM
   </group>,head);
 }
 
-function AnimatedCharacter({ asset, mode = 'idle', shirtColor, pantsColor, skinColor, appearance, animate = true, weaponId,
+function AnimatedCharacter({ asset, characterAsset, mode = 'idle', shirtColor, pantsColor, skinColor, appearance, animate = true, weaponId,
   phaseOffset = 0, shadowsEnabled, showContactShadow = true, seatHeight = 0.44,
   animStateRef, lodTier = 'full' }: ModelProps & { asset: GLTF }) {
-  const rig = useCharacterRig(asset, shirtColor, shadowsEnabled, pantsColor,faceIndex(appearance,skinColor),skinColor);
+  const rig = useCharacterRig(asset, shirtColor, shadowsEnabled, pantsColor,faceIndex(appearance,skinColor),skinColor,characterAsset==='walker');
+  const portraitMesh=useMemo(()=>rig.scene.getObjectByName('Portrait') as THREE.Mesh|undefined,[rig]);
   const mixer = useMemo(() => new THREE.AnimationMixer(rig.scene), [rig]);
   const active = useRef<THREE.AnimationAction | null>(null);
   const walkingRate = useRef(1);
@@ -181,6 +192,10 @@ function AnimatedCharacter({ asset, mode = 'idle', shirtColor, pantsColor, skinC
       currentWeapon.current = weaponId;
     }
     if (!animate || !active.current) return;
+    if(portraitMesh?.morphTargetInfluences){
+      const cycle=(mixer.time+phaseOffset+1)%4.1;
+      portraitMesh.morphTargetInfluences[0]=cycle<.16?Math.sin(cycle*Math.PI/.16):0;
+    }
     sampleTime.current += Math.min(delta, 0.1);
     const lod = state?.lod ?? lodTier;
     if (lod !== 'full' && sampleTime.current < (lod === 'mid' ? 0.075 : 0.15)) return;
@@ -531,13 +546,13 @@ function getActionClip(asset: GLTF, mode: CharacterAnimMode, firearm: boolean, s
 type DriverMotion = { speed: number; steer: number };
 type DriverPose = { category: VehicleCategory; motion: () => DriverMotion; traffic?: boolean };
 
-function SeatedCharacter({ asset, shirtColor, pantsColor, skinColor, shadowsEnabled, appearance, animate = true, phaseOffset = 0,
-  driver }: Pick<ModelProps, 'shirtColor' | 'shadowsEnabled' | 'appearance' | 'animate' | 'phaseOffset'> & {
+function SeatedCharacter({ asset, characterAsset, shirtColor, pantsColor, skinColor, shadowsEnabled, appearance, animate = true, phaseOffset = 0,
+  driver }: Pick<ModelProps, 'characterAsset' | 'shirtColor' | 'shadowsEnabled' | 'appearance' | 'animate' | 'phaseOffset'> & {
   asset: GLTF;
   pantsColor?: string; skinColor?: string;
   driver?: DriverPose;
 }) {
-  const rig = useCharacterRig(asset, shirtColor, shadowsEnabled,pantsColor,faceIndex(appearance,skinColor),skinColor);
+  const rig = useCharacterRig(asset, shirtColor, shadowsEnabled,pantsColor,faceIndex(appearance,skinColor),skinColor,characterAsset==='walker');
   const pose = useMemo(() => driverRig(rig.scene), [rig]);
   const layout = driver && VEHICLE_MODELS[driver.category];
   const control = useMemo(() => new THREE.Vector3(...(layout?.control ?? [0, 0, 0])), [layout]);
@@ -632,6 +647,6 @@ export function VehicleDriver({ category, shirtColor, shadowsEnabled, characterA
 }) {
   const rider = useGameModel(characterAsset);
   if (!rider) return null;
-  return <SeatedCharacter asset={rider} appearance={appearance} skinColor={skinColor} pantsColor={pantsColor} shirtColor={shirtColor} shadowsEnabled={shadowsEnabled}
+  return <SeatedCharacter characterAsset={characterAsset} asset={rider} appearance={appearance} skinColor={skinColor} pantsColor={pantsColor} shirtColor={shirtColor} shadowsEnabled={shadowsEnabled}
     driver={{ category, motion, traffic }} />;
 }

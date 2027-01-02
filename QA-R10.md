@@ -158,3 +158,41 @@ a speedup, demonstrate sustained 60 FPS or cover the airport or soak test.
   entry transitions and full district coverage still need review.
 - Runtime face changes reuse existing assets. The cloud chai asset is the
   only new Blender model in this release. New authored cast remains open.
+
+## R10.6 portrait and street review
+
+The new head is original Three.js geometry in systems/portrait.ts with
+a shared vertex-colour PBR material, a per-mesh blink morph and cached
+geometry. The walker retains its 55-bone skeleton. Facial movement follows
+the head and blink, with no independent jaw or eye tracking on the new mesh.
+Renu and Golu use the existing procedural body and animation system. The
+elder and crowd GLBs and distant procedural heads still use earlier artwork.
+No new Blender source was available for this batch.
+
+Windows headless Chrome 159.0.8154.113, 1280 by 720 window, Intel UHD
+0x4628 ANGLE D3D11. Each sample spans four seconds. Run CHOWK_ONLY=1
+node check-chrome.mjs. The earlier R10.5 result was 22/27/28 FPS.
+Replaying the old committed JS and CSS with the same local assets gave
+lower rates during this session. Each entry is FPS / p95 frame time in ms.
+
+| Local bundle | Walk and stop | Settled | Idle repeat |
+| --- | --- | --- | --- |
+| R10.5 index-lBY8sf55 | 12 / 112 | 12 / 102 | 13 / 108 |
+| R10.6 index-BNAe0Szx | 12 / 113 | 13 / 101 | 13 / 100 |
+| R10.6 index-BHUfRseZ | 12 / 108 | 12 / 107 | 13 / 100 |
+
+G03/G04 remain open. No samples reached 250 ms. Snapshot draw counts
+and triangles differed with traffic and streaming (732 / 657k on R10.5
+and 1011 / 1080k on the last run). These runs cannot establish sustained
+performance. No changes to traffic count or render scale.
+
+A07/C08 partial. CAST_PAIR=1 node check-first-session.mjs stages two
+procedural residents in Main Chowk with different attire and poses.
+Pair screenshots were taken before the final hair and neckline adjustments.
+check-cast.ts tests separate mixers on cloned GLB rigs, independent blink
+weights, geometry cache identity and neutral grip/pedal distances.
+A04/C03/D04 partial. CAST_QA=1 node check-first-session.mjs captures
+camera changes, day/dusk/night, cruiser entry and exit, five faces, action
+poses and all eight driver poses. Only the cruiser has live F-key coverage
+in this script. Full chunk reload continuity, foot contact, dynamic steering,
+all-district lighting, vehicle interiors and sustained play remain open.

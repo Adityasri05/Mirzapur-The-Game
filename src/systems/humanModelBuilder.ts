@@ -399,7 +399,7 @@ function sampleCorePoint(
     } else {
       // Upper chest -> Trapezius -> Neck root (1.32 .. 1.46)
       const k = (yWorld - 1.32) / 0.14;
-      rx = THREE.MathUtils.lerp(0.205 * shoulderW, 0.062 * faceSlim, Math.pow(k, 0.85));
+      rx = THREE.MathUtils.lerp(0.205 * shoulderW, 0.062 * faceSlim, Math.pow(k, 2.6));
       rzF = THREE.MathUtils.lerp(0.122, 0.06, k);
       rzB = THREE.MathUtils.lerp(0.118, 0.064, k);
       centerZ = THREE.MathUtils.lerp(-0.004, -0.008, k);
@@ -778,7 +778,7 @@ function buildUpperGarmentGeo(
   const isJacket = style === 'jacket' || style === 'vest';
   const isCholi = style === 'sari';
   const startY = isLongSkirt ? 0.56 : isCholi ? 1.12 : isJacket ? 0.81 : 0.86;
-  const endY = 1.44;
+  const endY = 1.46;
 
   const yList: number[] = [];
   const steps = lod === 'high' ? 16 : lod === 'mid' ? 9 : 6;
@@ -817,7 +817,7 @@ function buildUpperGarmentGeo(
                 [sideLeg, legWeight],
               ];
       } else {
-        const core = sampleCorePoint(theta, Math.min(1.44, y), gender, 'mid');
+        const core = sampleCorePoint(theta, Math.min(1.46, y), gender, 'mid');
         const ease = isJacket ? 0.016 : style === 'uniform' ? 0.012 : 0.01;
         const radialDist = Math.hypot(core.x, core.z);
         const nx = radialDist > 1e-4 ? core.x / radialDist : sinT;
@@ -825,7 +825,7 @@ function buildUpperGarmentGeo(
 
         // Open front lapel/placket relief
         const lapel = (style === 'jacket' || style === 'vest') && frontMask > 0.85 ? 0.004 : 0;
-        const px = core.x + nx * (ease + lapel);
+        const px = core.x + nx * (ease + lapel + .029*gaussian(y,1.4,.04));
         const pz = core.z + nz * (ease + lapel);
 
         // Collar V-neck drop at front top ring
@@ -868,9 +868,9 @@ function buildUpperGarmentGeo(
     const slim = isFemale ? 0.88 : 1.0;
 
     const sleeveStationsSpec = [
-      { y: 1.426, cx: sx - side * 0.1, r: .052 * slim, w: [[BONE_INDEX.TORSO,1]] as Array<[number,number]> },
-      { y: 1.452, cx: sx - side * 0.057, r: 0.038 * slim, w: [[BONE_INDEX.TORSO,.8],[armBone,.2]] as Array<[number,number]> },
-      { y: 1.436, cx: sx - side * 0.032, r: 0.068 * slim, w: [[BONE_INDEX.TORSO, 0.45], [armBone, 0.55]] as Array<[number, number]> },
+      { y: 1.425, cx: sx - side * 0.133, r: .074 * slim, w: [[BONE_INDEX.TORSO,1]] as Array<[number,number]> },
+      { y: 1.439, cx: sx - side * 0.073, r: 0.079 * slim, w: [[BONE_INDEX.TORSO,.8],[armBone,.2]] as Array<[number,number]> },
+      { y: 1.419, cx: sx - side * 0.032, r: 0.068 * slim, w: [[BONE_INDEX.TORSO, 0.45], [armBone, 0.55]] as Array<[number, number]> },
       { y: 1.385, cx: sx - side * 0.008, r: 0.071 * slim, w: [[BONE_INDEX.TORSO, 0.2], [armBone, 0.8]] as Array<[number, number]> },
       { y: 1.26, cx: sx, r: (isShortSleeve ? 0.063 : 0.062) * slim, w: [[armBone, 1]] as Array<[number, number]> },
     ];
@@ -929,7 +929,7 @@ function buildUpperGarmentGeo(
     const colHeight = style === 'kurta' || style === 'salwar_kurta' ? 0.036 : 0.044;
     const cStations = [0, 1].map((k) => {
       const y = 1.424 + k * (colHeight+.016);
-      const radScale = 0.083 - k * 0.015;
+      const radScale = 0.099 - k * 0.023;
       const rings = [];
       for (let r = 0; r < colRad; r++) {
         const theta = ((r / colRad) - 0.5) * Math.PI * 2;
@@ -1153,7 +1153,8 @@ function buildAccentDrapeGeo(
       const len = kind === 'dupatta' ? 0.92 : 1.06;
       const path = [
         { cx: sx * 0.72, y: 1.44, z: 0.06, r: 0.032, w: [[BONE_INDEX.TORSO, 0.75], [BONE_INDEX.NECK, 0.25]] as Array<[number, number]> },
-        { cx: sx, y: 1.41, z: -0.04, r: 0.042, w: [[BONE_INDEX.TORSO, 0.85], [armB, 0.15]] as Array<[number, number]> },
+        { cx: sx, y: 1.446, z: -0.045, r: 0.042, w: [[BONE_INDEX.TORSO, 0.85], [armB, 0.15]] as Array<[number, number]> },
+        { cx: sx * .94, y: 1.385, z: -.115, r: .039, w: [[BONE_INDEX.TORSO,1]] as Array<[number,number]> },
         { cx: sx * 0.92, y: 1.24, z: -0.145 - offset, r: 0.044, w: [[BONE_INDEX.TORSO, 1]] as Array<[number, number]> },
         { cx: sx * 0.84, y: len, z: -0.135 - offset, r: 0.038, w: [[BONE_INDEX.TORSO, 0.75], [BONE_INDEX.HIPS, 0.25]] as Array<[number, number]> },
       ];

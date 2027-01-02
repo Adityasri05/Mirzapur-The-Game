@@ -202,6 +202,15 @@ export function getMultiLaneAsphaltTexture(repeatX = 10, repeatY = 1): THREE.Can
       ctx.fillRect(x, y, 2, 2);
     }
     weatherRoad(ctx, 77 + repeatX);
+    for(const lane of [65,189,323,447]){
+      for(const offset of [-31,31]){
+        const band=ctx.createLinearGradient(0,lane+offset-16,0,lane+offset+16);
+        band.addColorStop(0,'rgba(18,17,16,0)');
+        band.addColorStop(.5,'rgba(18,17,16,.24)');
+        band.addColorStop(1,'rgba(18,17,16,0)');
+        ctx.fillStyle=band;ctx.fillRect(0,lane+offset-16,512,32);
+      }
+    }
     tex.needsUpdate = true;
   });
 
@@ -225,6 +234,12 @@ export function getSidewalkTexture(repeatX = 8, repeatY = 1): THREE.CanvasTextur
     ctx.fillRect(x + 2, 4, tileW - 4, 120);
   }
 
+  // Abraded slab corners and dust accumulating where concrete meets the kerb.
+  for(let i=0;i<820;i++){
+    const x=rand()*256, y=Math.pow(rand(),2)*60;
+    ctx.fillStyle=rand()>.32?'rgba(95,65,37,.24)':'rgba(246,216,165,.29)';
+    ctx.fillRect(x,i%2?y:128-y,1+rand()*3,1+rand()*2);
+  }
   // Crisp joint lines
   ctx.fillStyle = 'rgba(72,78,76,0.42)';
   for (let x = 0; x < 256; x += tileW) {
@@ -260,7 +275,7 @@ export function getGrassLawnTexture(repeatX = 8, repeatY = 8): THREE.CanvasTextu
   const rand = seededRandom(211);
 
   // Lush North Indian lawn green immediately
-  ctx.fillStyle = '#4f7a3c';
+  ctx.fillStyle = '#777b47';
   ctx.fillRect(0, 0, 512, 512);
 
   // Natural turf patches
@@ -270,7 +285,7 @@ export function getGrassLawnTexture(repeatX = 8, repeatY = 8): THREE.CanvasTextu
     const r = 34 + rand() * 78;
     const grad = ctx.createRadialGradient(x, y, 4, x, y, r);
     const bright = rand() > 0.45;
-    grad.addColorStop(0, bright ? 'rgba(98,142,64,0.28)' : 'rgba(54,88,42,0.26)');
+    grad.addColorStop(0, bright ? 'rgba(166,141,82,0.46)' : 'rgba(54,72,38,0.51)');
     grad.addColorStop(1, 'rgba(79,122,60,0)');
     ctx.fillStyle = grad;
     ctx.fillRect(x - r, y - r, r * 2, r * 2);
@@ -415,6 +430,23 @@ export function getPlasterTexture(baseHex: string, seed = 7, repeatX = 1, repeat
     ctx.fillRect(rand() * 256, 256 - rand() * 28, 1 + rand() * 5, 12);
   }
 
+  // Local plaster loss exposes staggered courses of fired brick and joint mortar.
+  for(let patch=0;patch<2;patch++){
+    const start=14+rand()*207;
+    ctx.save();
+    ctx.beginPath();
+    for(let n=0;n<24;n++){
+      const angle=n*Math.PI/12,radius=11+rand()*14;
+      ctx.lineTo(start+radius*Math.cos(angle),232+radius*Math.sin(angle)*.7);
+    }
+    ctx.closePath();ctx.clip();
+    ctx.fillStyle='#a38b70';ctx.fillRect(start-26,210,52,46);
+    for(let row=0;row<7;row++)for(let col=-3;col<3;col++){
+      ctx.fillStyle=rand()>.48?'#915b42':'#a16a4a';
+      ctx.fillRect(start+col*12+(row%2)*6,211+row*6,11,5);
+    }
+    ctx.restore();
+  }
   // Damp staining near base of walls
   const baseStain = ctx.createLinearGradient(0, 175, 0, 256);
   baseStain.addColorStop(0, 'rgba(72,56,40,0)');

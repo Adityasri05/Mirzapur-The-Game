@@ -47,9 +47,9 @@ function buildProceduralHdri(
         const up = Math.max(0, dir.y);
         const horiz = Math.pow(1 - up, 3.2);
         if (dir.y >= 0) {
-          r = THREE.MathUtils.lerp(0.24, 0.92, horiz);
-          g = THREE.MathUtils.lerp(0.58, 1.04, horiz);
-          b = THREE.MathUtils.lerp(1.25, 1.18, horiz);
+          r = THREE.MathUtils.lerp(0.31, 1.02, horiz);
+          g = THREE.MathUtils.lerp(0.51, .98, horiz);
+          b = THREE.MathUtils.lerp(.89, .94, horiz);
           const sunDot = Math.max(0, dir.dot(sunDir));
           const mie = Math.pow(sunDot, 12) * 1.4;
           const disc = Math.pow(sunDot, 220) * 9.5;
@@ -195,8 +195,8 @@ const SKY_FRAG = /* glsl */ `
     float up = clamp(dir.y, 0.0, 1.0);
     float horiz = pow(1.0 - up, 3.0);
 
-    vec3 dayZenith = vec3(0.18, 0.48, 0.88);
-    vec3 dayHoriz = vec3(0.68, 0.84, 0.96);
+    vec3 dayZenith = vec3(0.30, 0.49, 0.69);
+    vec3 dayHoriz = vec3(0.84, 0.84, 0.80);
     vec3 daySky = mix(dayZenith, dayHoriz, horiz);
 
     vec3 twiZenith = vec3(0.22, 0.31, 0.56);

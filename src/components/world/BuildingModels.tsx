@@ -421,8 +421,10 @@ function MarketShop({
                 <group key={x} position={[x, 1.64, front - 0.48]}>
                   <mesh geometry={box} material={capMat} scale={[1.49, 1.58, 0.12]} />
                   <mesh geometry={box} position={[0, 0, 0.08]} scale={[1.29, 1.38, 0.06]}
-                    material={getSharedStandardMaterial({ color: lightsOn && x !== 0 ? '#ffd48b' : '#293f47', roughness: 0.32 })} />
+                    material={getSharedStandardMaterial({ color: lightsOn && x !== 0 ? '#ffd48b' : '#304550', roughness: 0.19, metalness: .24 })} />
                   <mesh geometry={box} material={capMat} position={[0, 0, 0.13]} scale={[0.065, 1.4, 0.06]} />
+                  <mesh geometry={box} material={capMat} position={[0,.21,.13]} scale={[1.32,.05,.06]}/>
+                  <mesh geometry={box} material={sillMat} position={[0,-.75,.14]} scale={[1.61,.09,.31]}/>
                   <mesh geometry={box} material={sillMat} position={[0, 0.83, 0.15]}
                     scale={[1.75, 0.1, 0.53]} castShadow={shadowsEnabled} />
                 </group>

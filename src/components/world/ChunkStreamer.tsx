@@ -1287,10 +1287,18 @@ export function ChunkStreamer({ shadowsEnabled }: { shadowsEnabled: boolean }) {
       const vy = cPos.getY(i);
       const vz = cPos.getZ(i);
       const n = valueNoise3D(vx * 0.72 + 4, vy * 0.72 + 2, vz * 0.72 + 7, 137);
-      const disp = 0.8 + n * 0.42;
+      const sprays=valueNoise3D(vx*2.1,vy*2.1,vz*2.1,51);
+      const disp = 0.69 + n * 0.47 + sprays*.2;
       cPos.setXYZ(i, vx * disp, vy * disp * 0.84, vz * disp);
     }
     canopyGeo.computeVertexNormals();
+    // Blend triangle normals toward the branch cluster direction.
+    const normals=canopyGeo.attributes.normal, radial=new THREE.Vector3(), normal=new THREE.Vector3();
+    for(let i=0;i<cPos.count;i++){
+      radial.fromBufferAttribute(cPos,i).normalize();
+      normal.fromBufferAttribute(normals,i).lerp(radial,.7).normalize();
+      normals.setXYZ(i,normal.x,normal.y,normal.z);
+    }
 
     // Foliage canopy material with muted natural green, unified SSS shader key + wind sway
     const canopyMat = new THREE.MeshStandardMaterial({

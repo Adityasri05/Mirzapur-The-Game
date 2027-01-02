@@ -21,7 +21,7 @@ import { NpcSystem } from '../actors/NpcSystem';
 import { PolicePursuitSystem } from '../actors/PolicePursuitSystem';
 import { CombatEffects } from '../actors/CombatEffects';
 import { MissionMarker } from '../actors/MissionMarker';
-import { HumanArtTourStage } from '../world/HumanArtTourStage';
+import { BazaarCastCheck, HumanArtTourStage } from '../world/HumanArtTourStage';
 import { useGameStore } from '../../store/useGameStore';
 import { MISSIONS } from '../../data/missions';
 import { soundEngine } from '../../systems/audio';
@@ -772,7 +772,7 @@ export function GameScene({
           </Suspense>
         </SceneSectionBoundary>
 
-        {devEnabled && <HumanArtTourStage />}
+        {devEnabled && <><HumanArtTourStage /><BazaarCastCheck /></>}
 
         {!activeInteriorId && (
           <>

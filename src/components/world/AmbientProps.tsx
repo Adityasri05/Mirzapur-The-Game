@@ -53,12 +53,18 @@ function createSculptedCanopyGeometry(radius: number, detail = 2): THREE.BufferG
     v.fromBufferAttribute(pos, i);
     const n1 = valueNoise3D(v.x * 0.8 + 10, v.y * 0.8, v.z * 0.8 + 4, 37);
     const n2 = valueNoise3D(v.x * 1.65, v.y * 1.65 + 7, v.z * 1.65, 83) * 0.36;
-    const disp = 0.78 + (n1 + n2 * 0.5) * 0.36;
+    const disp = 0.65 + n1*.48 + n2*.76;
     v.multiplyScalar(disp);
     v.y *= 0.74; // wide spreading Indian neem/banyan silhouette
     pos.setXYZ(i, v.x, v.y, v.z);
   }
   geo.computeVertexNormals();
+  const normal=geo.attributes.normal, n=new THREE.Vector3();
+  for(let i=0;i<pos.count;i++){
+    v.fromBufferAttribute(pos,i).normalize();
+    n.fromBufferAttribute(normal,i).lerp(v,.62).normalize();
+    normal.setXYZ(i,n.x,n.y,n.z);
+  }
   return ensureAoUv(geo);
 }
 

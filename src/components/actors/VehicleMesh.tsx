@@ -96,9 +96,9 @@ function ImportedVehicle({ asset, bikeId, category, color, variant, rigRef, ligh
       replacements.set(material, copy);
       if (paint) {
         copy.color.set(color);
-        copy.metalness = .38;
-        copy.roughness = .34;
-        copy.envMapIntensity = .86;
+        copy.metalness = .23;
+        copy.roughness = .29;
+        copy.envMapIntensity = 1.02;
         if (copy instanceof THREE.MeshPhysicalMaterial) {
           copy.defines = {STANDARD:'', PHYSICAL:''};
           copy.clearcoat = .85;

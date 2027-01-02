@@ -47,7 +47,7 @@ try{
    fs.createReadStream(file).pipe(res);
  });
  await new Promise(r=>server.listen(0,'127.0.0.1',r));server.unref();
- await send('Page.navigate',{url:process.env.QA_LIVE?'https://mirzapur-the-game.vercel.app/':'http://127.0.0.1:'+server.address().port+(process.env.CAST_QA?'/?dev=1':'/')});
+ await send('Page.navigate',{url:process.env.QA_LIVE?'https://mirzapur-the-game.vercel.app/':'http://127.0.0.1:'+server.address().port+(process.env.CAST_PAIR?'/?dev=1&castPair':process.env.CAST_QA?'/?dev=1':'/')});
  const sleep=ms=>new Promise(r=>setTimeout(r,ms));
  async function read(){return (await send('Runtime.evaluate',{expression:'document.body.innerText',returnByValue:true})).result?.value||''}
  async function shot(name){
@@ -82,7 +82,10 @@ try{
  await key('Enter');await waitFor(/A Ledger at the Crossroads/i);await shot('brief');
  await key('Enter');await waitFor(/WASD Move/i);await sleep(2000);await shot('spawn');
  console.log('At spawn capture including QA input delays',await evaluate("JSON.stringify({ms:performance.now(),heap:performance.memory?.usedJSHeapSize,resources:performance.getEntriesByType('resource').reduce((n,r)=>n+r.transferSize,0),paint:performance.getEntriesByType('paint').map(e=>[e.name,e.startTime])})"));
- if(process.env.CAST_QA && !process.env.QA_LIVE){
+ if(process.env.CAST_PAIR && !process.env.QA_LIVE){
+   await key('KeyV','v');await sleep(1200);await shot('pair-a');await sleep(850);await shot('pair-b');
+   passed=true;
+ }else if(process.env.CAST_QA && !process.env.QA_LIVE){
  await key('KeyV','v');await sleep(1400);await shot('first');
  // Look across the counter from the sidewalk using a real mouse drag.
  const drag=async(x,y)=>{

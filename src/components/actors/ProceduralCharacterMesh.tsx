@@ -1,3 +1,4 @@
+import {complexion,portrait,portraitFinish,belowJaw} from '../../systems/portrait';
 import {faceIndex,skinBody} from '../../systems/castGeometry';
 import { memo, useEffect, useMemo, useRef, type MutableRefObject } from 'react';
 import { useFrame } from '@react-three/fiber';
@@ -121,6 +122,7 @@ export const CharacterMesh = memo(function CharacterMesh({
   const frameCounterRef = useRef(Math.floor(phaseOffset * 7) % 6);
   const settledStaticRef = useRef(false);
 
+  const faceRef=useRef<THREE.Mesh>(null);
   const lEyelidRef = useRef<THREE.Mesh>(null);
   const rEyelidRef = useRef<THREE.Mesh>(null);
   const headAttachRef = useRef<THREE.Group>(null);
@@ -313,7 +315,9 @@ export const CharacterMesh = memo(function CharacterMesh({
   }, [skinColor, shirtColor, pantsColor, hairColor, scarfColor, accentColor, outfitStyle, footwear]);
 
   // Per-instance 16-bone skeleton + bound SkinnedMeshes (sharing immutable BufferGeometries)
+  const newFace=gender==='female'&&modelLod!=='low';
   const profile=faceIndex(appearance,skinColor);
+  const bodyFinish=useMemo(()=>newFace?getSharedHumanMaterial('portraitSkin'+profile,()=>new THREE.MeshStandardMaterial({color:new THREE.Color(complexion(true,profile)).multiplyScalar(.56),roughness:.75})):mats.skinMat,[newFace,profile,mats]);
   const elapsed=useRef(0);
   const rigBundle = useMemo(() => {
     const rig = createHumanRigSkeleton();
@@ -328,7 +332,7 @@ export const CharacterMesh = memo(function CharacterMesh({
 
     const canCast = shadowsEnabled && modelLod !== 'low';
     const meshes: THREE.SkinnedMesh[] = [
-      bindSkinned(skinBody(bank,gender,modelLod,profile),mats.skinMat,canCast),
+      bindSkinned(newFace?belowJaw(skinBody(bank,gender,modelLod,profile)):skinBody(bank,gender,modelLod,profile),bodyFinish,canCast),
       bindSkinned(
         bank.lowerGarment.get(getLowerGarmentLookupKey(outfitStyle, gender, modelLod))!,
         mats.pantsMat,
@@ -367,7 +371,7 @@ export const CharacterMesh = memo(function CharacterMesh({
       container.add(meshes[i]);
     }
     return { rig, container };
-  }, [bank, gender, modelLod, outfitStyle, footwear, headgear, mats, shadowsEnabled,profile]);
+  }, [bank, gender, modelLod, outfitStyle, footwear, headgear, mats, shadowsEnabled,profile,bodyFinish]);
 
   // Attach skinned container, head detail group, and weapon group cleanly onto bones
   useEffect(() => {
@@ -448,6 +452,10 @@ export const CharacterMesh = memo(function CharacterMesh({
 
     if (st?.lod === 'static') settledStaticRef.current = true;
 
+    if(faceRef.current?.morphTargetInfluences){
+      const cycle=(timeRef.current+phaseOffset*.37)%4.35;
+      faceRef.current.morphTargetInfluences[0]=cycle<.16?Math.sin(cycle*Math.PI/.16):0;
+    }
     // Natural involuntary eyelid blink (~every 4.2s staggered per actor, high LOD only)
     if (modelLod === 'high' && lEyelidRef.current && rEyelidRef.current) {
       const cycle = (timeRef.current + phaseOffset * 0.37) % 4.35;
@@ -477,6 +485,8 @@ export const CharacterMesh = memo(function CharacterMesh({
 
       {/* Head attachments automatically parented to Head bone */}
       <group ref={headAttachRef}>
+        {newFace && <mesh ref={faceRef} args={[portrait(true,profile,modelLod!=='high','none',hairStyle==='female_braid'),portraitFinish]} dispose={null} position={[0,-.013,0]} rotation-y={Math.PI} />}
+        {!newFace && <>
         {modelLod !== 'low' && (
           <>
             {/* Inset eyeballs nested inside sculpted orbital cavities */}
@@ -552,8 +562,9 @@ export const CharacterMesh = memo(function CharacterMesh({
             />
           </>
         )}
+        </>}
         {modelLod !== 'low' && hasGlasses && (
-          <group position={[0, 0.02, -0.11]}>
+          <group position={[0, newFace?-.013:.02, -0.11]}>
             <mesh geometry={bank.glassesBridge} material={mats.metalMat} />
             <mesh
               geometry={bank.glassesLens}
@@ -593,7 +604,7 @@ export const CharacterMesh = memo(function CharacterMesh({
           </group>
         ) : headgear === 'cap' ? (
           <group>
-            <mesh geometry={hairGeo} material={mats.hairMat} />
+            <mesh visible={!newFace} geometry={hairGeo} material={mats.hairMat} />
             <mesh geometry={bank.capCrown} material={mats.capMat} position={[0, 0.088, 0.004]} />
             <mesh
               geometry={bank.capBrim}
@@ -603,7 +614,7 @@ export const CharacterMesh = memo(function CharacterMesh({
             />
           </group>
         ) : (
-          <mesh geometry={hairGeo} material={mats.hairMat} castShadow={shadowsEnabled && modelLod === 'high'} />
+          <mesh visible={!newFace} geometry={hairGeo} material={mats.hairMat} castShadow={shadowsEnabled && modelLod === 'high'} />
         )}
       </group>
 
