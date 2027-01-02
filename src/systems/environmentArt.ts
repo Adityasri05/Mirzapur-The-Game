@@ -564,7 +564,7 @@ export const REGIONAL_SIGN_CATALOG: readonly HindiSignSpec[] = [
 export const SKYLINE_SILHOUETTES: readonly SkylineSilhouetteDef[] = [
   // North riverfront distant ghat arches & domes across the Ganga
   { id: 'sky_n1', x: -240, z: -618, yaw: 0, width: 34, height: 18, depth: 12, kind: 'domed_pavilion', color: '#b89f82', trimColor: '#8d5b44' },
-  { id: 'sky_n2', x: -160, z: -626, yaw: 0.08, width: 42, height: 13, depth: 10, kind: 'arch_arcade', color: '#c4ab8c', trimColor: '#915c42' },
+  { id: 'sky_n2', x: -145, z: -626, yaw: 0.08, width: 42, height: 13, depth: 10, kind: 'arch_arcade', color: '#c4ab8c', trimColor: '#915c42' },
   { id: 'sky_n3', x: -75, z: -622, yaw: -0.05, width: 28, height: 21, depth: 14, kind: 'minaret_pair', color: '#b59d82', trimColor: '#7d503c' },
   { id: 'sky_n4', x: 18, z: -632, yaw: 0.03, width: 46, height: 15, depth: 11, kind: 'stepped_haveli', color: '#c7af91', trimColor: '#8a4b38' },
   { id: 'sky_n5', x: 120, z: -624, yaw: -0.06, width: 32, height: 19, depth: 12, kind: 'domed_pavilion', color: '#b39a7d', trimColor: '#844e39' },
@@ -577,11 +577,11 @@ export const SKYLINE_SILHOUETTES: readonly SkylineSilhouetteDef[] = [
   { id: 'sky_w4', x: -624, z: 220, yaw: Math.PI * 0.5, width: 32, height: 19, depth: 12, kind: 'minaret_pair', color: '#bfa78a', trimColor: '#7d4e39' },
   // East skyline
   { id: 'sky_e1', x: 620, z: -190, yaw: -Math.PI * 0.5, width: 34, height: 17, depth: 12, kind: 'stepped_haveli', color: '#c2aa8d', trimColor: '#844e39' },
-  { id: 'sky_e2', x: 628, z: -20, yaw: -Math.PI * 0.5, width: 30, height: 20, depth: 12, kind: 'domed_pavilion', color: '#b69f84', trimColor: '#7e4e3a' },
+  { id: 'sky_e2', x: 628, z: -38, yaw: -Math.PI * 0.5, width: 30, height: 20, depth: 12, kind: 'domed_pavilion', color: '#b69f84', trimColor: '#7e4e3a' },
   { id: 'sky_e3', x: 622, z: 140, yaw: -Math.PI * 0.5, width: 44, height: 13, depth: 10, kind: 'arch_arcade', color: '#b8a086', trimColor: '#82523d' },
   // South horizon beyond highway corridor
   { id: 'sky_s1', x: -240, z: 624, yaw: Math.PI, width: 38, height: 16, depth: 12, kind: 'arch_arcade', color: '#b9a287', trimColor: '#804f3a' },
-  { id: 'sky_s2', x: -40, z: 632, yaw: Math.PI, width: 32, height: 21, depth: 13, kind: 'domed_pavilion', color: '#c4ab8e', trimColor: '#8b4e38' },
+  { id: 'sky_s2', x: -8, z: 632, yaw: Math.PI, width: 32, height: 21, depth: 13, kind: 'domed_pavilion', color: '#c4ab8e', trimColor: '#8b4e38' },
   { id: 'sky_s3', x: 165, z: 626, yaw: Math.PI, width: 34, height: 18, depth: 12, kind: 'minaret_pair', color: '#b69f84', trimColor: '#7b4c39' },
 ];
 

@@ -47,7 +47,7 @@ try{
    fs.createReadStream(file).pipe(res);
  });
  await new Promise(r=>server.listen(0,'127.0.0.1',r));server.unref();
- await send('Page.navigate',{url:process.env.QA_LIVE?'https://mirzapur-the-game.vercel.app/':'http://127.0.0.1:'+server.address().port+(process.env.FLEET_QA?'/?dev=1&fleetRun':process.env.CAST_PAIR?'/?dev=1&castPair':process.env.CAST_QA?'/?dev=1':'/')});
+ await send('Page.navigate',{url:process.env.QA_LIVE?'https://mirzapur-the-game.vercel.app/':'http://127.0.0.1:'+server.address().port+(process.env.RIVER_QA?'/?dev=1':process.env.FLEET_QA?'/?dev=1&fleetRun':process.env.CAST_PAIR?'/?dev=1&castPair':process.env.CAST_QA?'/?dev=1':'/')});
  const sleep=ms=>new Promise(r=>setTimeout(r,ms));
  async function read(){return (await send('Runtime.evaluate',{expression:'document.body.innerText',returnByValue:true})).result?.value||''}
  async function shot(name){
@@ -86,7 +86,25 @@ try{
  await key('Enter');await waitFor(/A Ledger at the Crossroads/i);await shot('brief');
  await key('Enter');await waitFor(/WASD Move/i);await sleep(2000);await shot('spawn');
  console.log('At spawn capture including QA input delays',await evaluate("JSON.stringify({ms:performance.now(),heap:performance.memory?.usedJSHeapSize,resources:performance.getEntriesByType('resource').reduce((n,r)=>n+r.transferSize,0),paint:performance.getEntriesByType('paint').map(e=>[e.name,e.startTime])})"));
- if(process.env.FLEET_QA && !process.env.QA_LIVE){
+ if(process.env.RIVER_QA && !process.env.QA_LIVE){
+   console.log('Hindi voices',await evaluate("speechSynthesis.getVoices().filter(v=>v.lang.startsWith('hi')).length"));
+   await key('KeyX','x');
+   for(const label of ['West Crossing','East Crossing','Ganga Ghat']){
+     await key('F2');
+     await waitFor(/Tea Stall Spawn/i);
+     const ok=await evaluate("(()=>{const b=[...document.querySelectorAll('button')].find(b=>b.textContent.trim().startsWith("+JSON.stringify(label)+"));if(!b)return false;b.click();return true})()");
+     if(!ok)throw Error('No QA location '+label);
+     await sleep(1500);await key('F2');await sleep(2600);
+     await shot(label);
+     await send('Input.dispatchKeyEvent',{type:'keyDown',code:'ShiftLeft',key:'Shift'});
+     await send('Input.dispatchKeyEvent',{type:'keyDown',code:'KeyW',key:'w'});
+     await sleep(label==='Ganga Ghat'?23000:9000);
+     await send('Input.dispatchKeyEvent',{type:'keyUp',code:'KeyW',key:'w'});
+     await send('Input.dispatchKeyEvent',{type:'keyUp',code:'ShiftLeft',key:'Shift'});
+     await shot(label+'-walk');
+   }
+   passed=true;
+ }else if(process.env.FLEET_QA && !process.env.QA_LIVE){
    const hold=async(code,key,ms)=>{
      await send('Input.dispatchKeyEvent',{type:'keyDown',code,key});await sleep(ms);
      await send('Input.dispatchKeyEvent',{type:'keyUp',code,key});await sleep(300);

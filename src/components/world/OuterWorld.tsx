@@ -1,3 +1,6 @@
+import {SKYLINE_SILHOUETTES} from '../../systems/environmentArt';
+import {ROAD_LINES,isPointOnRoad} from '../../world/roadNetwork';
+import {onRegionalBridge} from '../../world/transit';
 import {Undergrowth} from './Undergrowth';
 import {memo,useState,useEffect,useLayoutEffect,useMemo,useRef} from 'react';
 import * as THREE from 'three';
@@ -58,13 +61,18 @@ function Batch({kind,rows}:{kind:keyof typeof forms;rows:Stamp[]}){
 const sand='#cc8850',cream='#f7d293',red='#9e4030',gold='#eeae37';
 function architecture(){
   const box:Stamp[]=[],pillar:Stamp[]=[],dome:Stamp[]=[],spire:Stamp[]=[],flag:Stamp[]=[];
+  // Paved landings link the terrace to the Kashi Marg shoulder.
+  for(const x of [-44,11,66]){
+    box.push([x,.012,-468,6,.024,8.2,'#be9069']);
+    for(let i=0;i<8;i++)box.push([x,.026,-471.8+i,6,.006,.04,'#886248']);
+  }
   // Ghats ascend from the river to a broad processional terrace.
   for(let i=0;i<16;i++){
     const height=.11*(i+1);
     for(let j=-9;j<10;j++){
       box.push([j*10+(i%2?2:0),height+.003,-527.55+i*.9,.035,.009,.89,'#885332']);
     }
-    box.push([0,height/2,-527.55+i*.9,200,height,.91,i%3? sand:'#dfa76b']);
+    box.push([0,height/2,-527.55+i*.9,200,height,.91,i<2?'#926344':i%3? sand:'#dfa76b']);
     box.push([0,height-.04,-527.97+i*.9,200,.045,.05,'#825037']);
   }
   box.push([0,.88,-499.8,200,1.76,27.6,'#d9a373']);
@@ -124,6 +132,52 @@ function architecture(){
   }
   return {box,pillar,dome,spire,flag};
 }
+
+// All dimensions in metres. Keep approach markings clear of the river road
+// junction. One instanced batch per crossing, independent of chunk boundaries.
+function Crossing({x,width}:{x:number;width:number}){
+  const rows=useMemo(()=>{
+    const boxes:Stamp[]=[];
+    for(let i=-5;i<=5;i++)boxes.push([x,.085,-556+i*5,.14,.009,2.7,'#f6db94']);
+    for(const side of [-1,1]){
+      const rail=x+side*(width/2+.25);
+      boxes.push([x+side*(width/2-.32),.086,-556,.11,.009,56,'#e1ded1']);
+      boxes.push([rail,1.39,-556,.46,.08,56,'#c6bfb0']);
+      boxes.push([rail,.23,-556,.46,.32,56,'#b4ab95']);
+      for(let i=0;i<28;i++){
+        boxes.push([rail,.42,-583+i*2,.46,.29,1.99,i%2?'#343234':'#dfb045']);
+        if(i%2===0)boxes.push([rail,1,-583+i*2,.47,.14,.24,'#f4dd96']);
+      }
+      for(const end of [-1,1])for(let i=0;i<4;i++)
+        boxes.push([x+side*width*.25,.087,-556+end*(28.5+i*1.15),width*.37,.008,.16,'#ece4c8']);
+    }
+    return boxes;
+  },[x,width]);
+  return <Batch kind="box" rows={rows}/>;
+}
+
+function RiverMargin({x,side}:{x:number;side:number}){
+  const parts=useMemo(()=>{
+    const bank:Stamp[]=[],reeds:Stamp[]=[];
+    for(let i=0;i<160;i++){
+      const px=x+i*3, z=-556+side*28;
+      if(Math.abs(px-300)<11 || Math.abs(px+180)<11 || (side>0 && Math.abs(px-ghatX)<106) ||
+        isPointOnRoad(px,z+side*1.7,2) || onRegionalBridge(px,z))continue;
+      const f=.5+.5*Math.sin(i*83+x);
+      bank.push([px,.005,z+side*.95,3.01,.035,1.9,f>.45?'#927452':'#977856']);
+      bank.push([px,.012,z+side*.18,3.01,.038,.36,'#694f38']);
+      if(f<.48)continue;
+      for(let j=0;j<5;j++){
+        const h=.16+.32*Math.abs(Math.sin(i+j*53));
+        reeds.push([px+Math.sin(i+j*3),h*.5,z+side*(.45+f+j*.1),.1,h,.09,
+          j%2?'#798238':'#56622b',i+j]);
+      }
+    }
+    return {bank,reeds};
+  },[x,side]);
+  return <><Batch kind="box" rows={parts.bank}/><Batch kind="spire" rows={parts.reeds}/></>;
+}
+const banks=Array.from({length:4},(_,i)=>i*480-960);
 
 function Ghat(){
   const parts=useMemo(architecture,[]);
@@ -204,6 +258,9 @@ export const OuterWorld=memo(function OuterWorld(){
   return <>
     <mesh geometry={ridge}><meshLambertMaterial vertexColors customProgramCacheKey={()=>'ridge'} onBeforeCompile={riverCut('z')}/></mesh>
     <RigidBody type="fixed" colliders={false} collisionGroups={GROUPS_WORLD}>
+      {SKYLINE_SILHOUETTES.map(s=><CuboidCollider key={s.id}
+        position={[s.x,s.height/2,s.z]} rotation={[0,s.yaw,0]}
+        args={[s.width/2,s.height/2,s.depth/2]}/>)}
       <TrimeshCollider args={[ridge.attributes.position.array as Float32Array,indices]}/>
     </RigidBody>
     <mesh position={[0,-.035,0]} rotation={[-Math.PI/2,0,0]} receiveShadow>
@@ -212,6 +269,8 @@ export const OuterWorld=memo(function OuterWorld(){
     <Undergrowth sectors={sectors}/>
     {sectors.map((sector,index)=><Grove key={index} sector={sector} index={index}/>)}
     <Trunks sectors={sectors}/>
+    {ROAD_LINES.filter(r=>r.bridgeSpan).map(r=><Crossing key={r.id} x={r.coord} width={r.width}/>)}
+    {banks.map(x=><group key={x}><RiverMargin x={x} side={1}/><RiverMargin x={x} side={-1}/></group>)}
     <Ghat/>
     <Wildlife/>
   </>;

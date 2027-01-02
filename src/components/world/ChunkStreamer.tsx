@@ -1,3 +1,4 @@
+import {awningDepth} from '../../world/roadNetwork';
 import {sceneryVehicle,vehicleProps} from '../../world/transportBodies';
 import {StreetBatches} from '../../engine/streetBatches';
 import {shopFor} from '../../world/shopfronts';
@@ -254,7 +255,8 @@ function DistrictStructureMesh({
     s.kind !== 'garage' &&
     s.height >= 4.8 &&
     (s.kind === 'haveli' || roll(1) < profile.jharokhaChance);
-  const showDrapedAwning =
+  const overhang=useMemo(()=>awningDepth(s),[s]);
+  const showDrapedAwning = overhang>.55 &&
     !isFar &&
     s.kind !== 'warehouse' &&
     s.kind !== 'police' &&
@@ -277,7 +279,7 @@ function DistrictStructureMesh({
     (s.kind === 'haveli' || roll(7) < profile.domeChance);
   const showArchCrown =
     !isFar && s.kind !== 'warehouse' && roll(8) < profile.archCrownChance;
-  const showHanging = isDetail && showDrapedAwning && roll(9) < profile.hangingWaresChance;
+  const showHanging = overhang>=1.8 && isDetail && showDrapedAwning && roll(9) < profile.hangingWaresChance;
   const showHindiSign =
     isDetail &&
     s.kind !== 'pump' &&
@@ -484,7 +486,7 @@ function DistrictStructureMesh({
                   <DrapedAwning
                     position={[0, Math.min(3.05, s.height * 0.58), s.depth * 0.5 + 0.06]}
                     width={s.width * 0.86}
-                    projection={1.85}
+                    projection={overhang}
                     baseColor={awningPick.base}
                     stripeColor={awningPick.stripe}
                     withPoles={isDetail}
@@ -1100,7 +1102,7 @@ const StreamedChunkNode = memo(function StreamedChunkNode({
             {/* Asphalt roadway */}
             <mesh
               geometry={assets.planeGeo}
-              position={[r.x, r.isBridge ? 0.08 : r.tier === 'lane' ? (isNS ? 0.023 : 0.025) : 0.028, r.z]}
+              position={[r.x, r.isBridge ? 0.044 : r.tier === 'lane' ? (isNS ? 0.023 : 0.025) : 0.028, r.z]}
               rotation={[-Math.PI * 0.5, 0, isNS ? Math.PI * 0.5 : 0]}
               scale={[len, w, 1]}
               material={mat}
@@ -1459,12 +1461,10 @@ export function ChunkStreamer({ shadowsEnabled }: { shadowsEnabled: boolean }) {
       waterMat,
       bridgeDeckMat: (() => {
         const m = new THREE.MeshStandardMaterial({
-          color: '#5a6066',
+          color: '#44474b',
           normalMap: junctionPbr.normalMap,
           roughnessMap: junctionPbr.roughnessMap,
           roughness: 1.0,
-          polygonOffset: true,
-          polygonOffsetFactor: -2,
         });
         applyRoadWetnessShader(m);
         return m;

@@ -87,6 +87,8 @@ export const DEV_TELEPORT_SPOTS: DevTeleportSpot[] = [
   {id:'regional_train',label:'South Platform',pos:{...point(0,0,8),y:0},yaw:0},
   {id:'regional_heli',label:'South Helipad',pos:{...point(0,0,70),y:0},yaw:0},
   {id:'regional_gate',label:'East Airport',pos:{...airportPoint(1,0,56),y:0},yaw:airportYaw(1)},
+  { id:'west_span',label:'West Crossing',pos:{x:-182,y:0,z:-534},yaw:0 },
+  { id:'east_span',label:'East Crossing',pos:{x:302,y:0,z:-534},yaw:0 },
   { id:'house_test',label:'Mohalla Door',pos:{x:-24,y:0,z:16.2},yaw:Math.PI },
   { id:'school_test',label:'Public School',pos:{x:181,y:0,z:-6.8},yaw:0 },
   { id:'forest_tour',label:'Forest Trail',pos:{x:1217,y:0,z:4},yaw:-2.4 },

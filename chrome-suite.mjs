@@ -53,7 +53,7 @@ export async function suite(remote=false,regional=false,chowkOnly=false){
     await press('Enter');await delay(800);await press('Enter');await delay(1500);await press('F2');
     await wait(()=>button('Tea Stall Spawn'),'start');
     if(regional==='streets'){
-      for(const place of ['Tea Stall Spawn','Mohalla Door']){
+      for(const place of ['Tea Stall Spawn','Mohalla Door','West Crossing','East Crossing','Ganga Ghat']){
         await wait(()=>button(place),place);button(place).click();await delay(3600);
         const stats=read().match(/Draws \/ Tris.{0,25}/)?.[0];
         await press('F2');await delay(600);

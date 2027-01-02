@@ -509,7 +509,9 @@ export function PlayerController({ shadowsEnabled }: PlayerControllerProps) {
             const nx = live ? live.x : npc.position.x;
             const nz = live ? live.z : npc.position.z;
             const d = Math.hypot(pos.x - nx, pos.z - nz);
-            if (d < 3.3 && (npc.id===contact || !bestTarget || d < bestTarget.distance - 0.15)) {
+            // Retain the shown contact across one small walking step at the edge of range.
+            const range=npc.id===contact && stM.interactionTarget?.id===contact ? 3.75 : 3.3;
+            if (d < range && (npc.id===contact || !bestTarget || d < bestTarget.distance - 0.15)) {
               bestTarget = {
                 type: 'npc',
                 id: npc.id,

@@ -5,7 +5,7 @@ type Source={
   key:string;matrices:Float32Array;mesh:THREE.Mesh;
   paint?:{base:THREE.BufferGeometry;colors:Float32Array;finish?:Float32Array};
 };
-type Pool={draw:THREE.InstancedMesh;items:Source[];used:number;count:number;dirty:boolean;idle:number};
+type Pool={draw:THREE.InstancedMesh;items:Source[];used:number;count:number;dirtyFrom:number;idle:number};
 
 // Chunk transforms are frozen at mount. Retain the exact per-object matrices,
 // including rotations, rather than rebuilding them on the render thread.
@@ -81,12 +81,12 @@ export class StreetBatches extends THREE.Group{
     const {key,matrices}=source;
     let pool=this.pools.get(key);
     if(!pool){
-      pool={draw:this.allocate(source,matrices.length/16),items:[],used:0,count:0,dirty:true,idle:0};
+      pool={draw:this.allocate(source,matrices.length/16),items:[],used:0,count:0,dirtyFrom:0,idle:0};
       this.pools.set(key,pool);
     }
     if(pool.items[pool.used]!==source){
       pool.items[pool.used]=source;
-      pool.dirty=true;
+      pool.dirtyFrom=Math.min(pool.dirtyFrom,pool.count);
     }
     pool.used++;
     pool.count+=matrices.length/16;
@@ -105,14 +105,16 @@ export class StreetBatches extends THREE.Group{
       if(p.count>p.draw.instanceMatrix.count){
         this.release(p.draw);
         p.draw=this.allocate(p.items[0],p.count);
-        p.dirty=true;
+        p.dirtyFrom=0;
       }
       p.draw.visible=true;
-      if(p.dirty||p.items.length!==p.used){
+      if(p.dirtyFrom<p.count||p.items.length!==p.used){
         p.items.length=p.used;
         const finish=p.draw.geometry.getAttribute('surfaceFinish');
         let offset=0;
         for(const s of p.items){
+          // Entries before the first changed source already occupy the right slots.
+          if(offset<p.dirtyFrom*16){offset+=s.matrices.length;continue;}
           p.draw.instanceMatrix.array.set(s.matrices,offset);
           if(s.paint){
             p.draw.instanceColor!.array.set(s.paint.colors,offset/16*3);
@@ -120,15 +122,18 @@ export class StreetBatches extends THREE.Group{
           }
           offset+=s.matrices.length;
         }
-        if(p.draw.instanceColor)p.draw.instanceColor.needsUpdate=true;
-        if(finish)finish.needsUpdate=true;
+        if(p.dirtyFrom<p.count){
+          uploadSuffix(p.draw.instanceMatrix,p.dirtyFrom,p.count);
+          if(p.draw.instanceColor)uploadSuffix(p.draw.instanceColor,p.dirtyFrom,p.count);
+          if(finish instanceof THREE.BufferAttribute)uploadSuffix(finish,p.dirtyFrom,p.count);
+        }
         p.draw.count=p.count;
         // A previously visible group can move entirely behind the camera.
         // Refit only when membership changes, including shadow-only casters.
         p.draw.computeBoundingSphere();
-        p.draw.instanceMatrix.needsUpdate=true;
+
       }
-      p.dirty=false;p.idle=p.used=p.count=0;
+      p.dirtyFrom=Infinity;p.idle=p.used=p.count=0;
     }
   }
   dispose(){
@@ -136,4 +141,13 @@ export class StreetBatches extends THREE.Group{
     this.clear();
     this.pools.clear();
   }
+}
+
+function uploadSuffix(attr:THREE.BufferAttribute,first:number,count:number){
+  // Offscreen batches may still have a pending upload from the previous frame.
+  // Merge that range so returning to view never exposes stale transforms.
+  for(const range of attr.updateRanges)first=Math.min(first,range.start/attr.itemSize);
+  attr.clearUpdateRanges();
+  attr.addUpdateRange(first*attr.itemSize,(count-first)*attr.itemSize);
+  attr.needsUpdate=true;
 }

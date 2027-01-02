@@ -210,12 +210,25 @@ export class NpcSimulationEngine {
       rec.seatHeight=null;
       rec.y=0;
     }
+    // Consistent temperament across reloads. A person hit by a vehicle
+    // seeks safety instead of fighting a moving car.
+    const civilian=rec.combatProfile==='civilian';
+    const cautious=civilian && (liveWorld.inVehicle || rec.def.appearance?.ageGroup==='senior' ||
+      /^(shift_|crosswalk_)/.test(rec.def.id));
+    if(cautious){
+      const help=rec.def.id.startsWith('crosswalk_') || rec.def.appearance?.ageGroup==='senior';
+      rec.fleeTimer=help?7:5;
+      rec.behavior='flee';
+      liveWorld.ambientSubtitle={npcId:rec.def.id,speaker:rec.def.name,
+        text:help?'अरे भइया, ज़रा मदद करो!':'हटो, गाड़ी से दूर रहो!',expiresAt:performance.now()*.001+3};
+      return;
+    }
     rec.hostile=true;
     rec.retaliation=12;
     rec.attackCooldown=.85;
     rec.fleeTimer=0;
     liveWorld.ambientSubtitle={npcId:rec.def.id,speaker:rec.def.name,
-      text:'Dekh ke chalo! Dhakka kyun diya?',expiresAt:performance.now()*.001+2.5};
+      text:'देख के चलो! धक्का क्यों दिया?',expiresAt:performance.now()*.001+2.5};
   }
 
   // One local dispute at a time. Never use the player damage or crime path here.
@@ -432,6 +445,17 @@ export class NpcSimulationEngine {
     rec.health = Math.max(0, rec.health - damage);
     rec.awareness = 100;
     rec.hitStunTimer = 0.28;
+    if (rec.health>0 && knockbackStrength>=3 && rec.recoverTimer<=0 && rec.knockdownTimer<=0) {
+      if(rec.seatAnchorId){
+        seatRegistry.releaseSeat(npcId);
+        rec.seatAnchorId=null;
+        rec.seatHeight=null;
+        rec.y=0;
+      }
+      rec.knockdownTimer=Math.min(1.6,.65+knockbackStrength*.12);
+      rec.moving=false;
+      rec.hitStunTimer=0;
+    }
 
     const dx = rec.x - attackerX;
     const dz = rec.z - attackerZ;
@@ -635,6 +659,11 @@ export class NpcSimulationEngine {
         nextZone = 'culled';
         culledCount++;
       }
+      // Stable distant walkers have no render or contact consumers. Their
+      // schedule is resolved from the clock as soon as they re-enter range.
+      if (nextZone==='culled' && rec.zone==='culled' && !rec.visible && !rec.hostile &&
+          !rec.knockdownTimer && !rec.recoverTimer && !rec.seatAnchorId && !rec.retaliation &&
+          def.id!==talkingNpcId && def.roleCategory==='pedestrian' && !liveWorld.collisionLab.activeScenario) continue;
       rec.zone = nextZone;
 
       // Talking NPC stays stationary & visible facing player (releases seat cleanly to converse)
@@ -711,7 +740,7 @@ export class NpcSimulationEngine {
       let schedBehavior = sched?.behavior ?? def.defaultBehavior ?? 'idle';
       // Short breaks near a workplace keep mission contacts within reach of their markers.
       const anchor=sched?.anchor??def.position;
-      const onBreak=nextZone!=='culled' && (schedBehavior==='idle' || schedBehavior==='work') &&
+      const onBreak=def.id!=='npc_chaiwala' && nextZone!=='culled' && (schedBehavior==='idle' || schedBehavior==='work') &&
         (this.walkingTime+i*7)%36<14 && !rec.hostile && !rec.seatAnchorId;
       if(onBreak && (!rec.stroll || (rec.stroll.length && rec.stroll[1]!==anchor))){
         rec.stroll=[];
@@ -1037,6 +1066,7 @@ export class NpcSimulationEngine {
                 if (other.zone !== 'active' || !other.visible) continue;
                 const ox = rec.x - other.x;
                 const oz = rec.z - other.z;
+                if (Math.abs(ox)>=3.4 || Math.abs(oz)>=3.4) continue;
                 const od = Math.hypot(ox, oz);
                 if (od > 0.05 && od < 1.35) {
                   const push = (1.35 - od) * 1.15;

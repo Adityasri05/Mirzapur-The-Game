@@ -1,3 +1,5 @@
+import {npcSimEngine} from '../../systems/npcAi';
+import {playVoiceLine,stopVoiceLine} from '../../systems/voiceHook';
 import {mappedRoads,drawRoute} from '../../world/streetRoute';
 import {drawPlaces} from './placePins';
 import { useEffect, useRef } from 'react';
@@ -633,6 +635,7 @@ function ObjectiveDistance() {
  * Lightweight ambient subtitle banner driven directly from liveWorld (zero React churn).
  */
 function AmbientSubtitleStrip() {
+  const spoken=useRef<typeof liveWorld.ambientSubtitle>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const speakerRef = useRef<HTMLSpanElement>(null);
   const textRef = useRef<HTMLSpanElement>(null);
@@ -647,6 +650,20 @@ function AmbientSubtitleStrip() {
       const box = boxRef.current;
       if (!box) return;
       const sub = liveWorld.ambientSubtitle;
+      const {settings,phase}=useGameStore.getState();
+      if(liveWorld.talkingNpcId) spoken.current=null; // Mission dialogue owns the voice.
+      else if(!sub || settings.muted || phase!=='playing' || document.hidden){
+        if(spoken.current)stopVoiceLine();
+        spoken.current=null;
+      }else if(spoken.current!==sub){
+        const actor=npcSimEngine.byId.get(sub.npcId);
+        spoken.current=sub;
+        if(actor?.visible && actor.distSqToPlayer<18**2){
+          playVoiceLine({speaker:sub.speaker,text:sub.text,voiceLineId:'street_'+sub.npcId,
+            gender:actor.def.appearance?.gender,language:/[\u0900-\u097F]/.test(sub.text)?'hi-IN':'en-IN',
+            volume:settings.volume*(1-Math.sqrt(actor.distSqToPlayer)/18)**2});
+        }
+      }
       if (!sub || liveWorld.talkingNpcId) {
         box.style.opacity = '0';
         return;
@@ -655,8 +672,20 @@ function AmbientSubtitleStrip() {
       if (textRef.current) textRef.current.textContent = `“${sub.text}”`;
       box.style.opacity = '1';
     };
+    const skip=(e:KeyboardEvent)=>{
+      if(e.code==='KeyX' && !liveWorld.talkingNpcId && liveWorld.ambientSubtitle){
+        liveWorld.ambientSubtitle=null;
+        stopVoiceLine();
+        spoken.current=null;
+      }
+    };
+    window.addEventListener('keydown',skip);
     rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
+    return () => {
+      window.removeEventListener('keydown',skip);
+      if(spoken.current && !liveWorld.talkingNpcId)stopVoiceLine();
+      cancelAnimationFrame(rafId);
+    };
   }, []);
 
   return (
@@ -666,7 +695,7 @@ function AmbientSubtitleStrip() {
       className="transition-opacity duration-200 max-w-lg bg-[#141210]/90 border border-white/15 rounded px-3.5 py-2 text-center"
     >
       <span ref={speakerRef} className="text-[11px] font-mono uppercase tracking-wider text-[#d9a441] mr-2" />
-      <span ref={textRef} className="text-xs text-[#efe5d1]" />
+      <span ref={textRef} className="text-xs text-[#efe5d1]" /><kbd className="ml-3 text-xs">X Skip</kbd>
     </div>
   );
 }

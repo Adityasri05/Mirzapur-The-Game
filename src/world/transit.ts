@@ -78,7 +78,7 @@ export function commuter(seconds:number,airport:boolean,hub:number,slot:number){
 export const transit={waiting:-1,time:0,ride:'' as ''|'rail'|'air'|'heli',id:0,origin:0,departure:0,heading:0,height:0,x:0,z:0,speed:0};
 export const civic=['District Magistrate Office','East Police Station','Mirzapur College','West Police Station'];
 export const houses=hubs.flatMap((_,i)=>Array.from({length:8},(_,j)=>{
-  const x=(-65+j*17+(j>=6?21:0)+(i===1&&j>=4?16:0))*(i===0?-1:1),z=-33+districtOffset(i);
+  const x=(-65+j*17+(j>=6?21:0)+(i===1?(j>=4?16:-2):0))*(i===0?-1:1),z=-33+districtOffset(i);
   const pos={...point(i,x,z+7.7),y:0};
   return {i,x,z,id:'regional_'+i+'_'+j,doorPos:pos,exitPos:pos,exitYaw:i*Math.PI/2+Math.PI,doorYaw:i*Math.PI/2,
     label:'Knock',districtId:'rural_farmland' as const,interiorId:j%2?'indigo_home' as const:'courtyard_home' as const};

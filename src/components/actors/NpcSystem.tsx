@@ -200,7 +200,7 @@ export function NpcSystem({ shadowsEnabled }: { shadowsEnabled: boolean }) {
     };
 
     if (st.phase !== 'paused') {
-      // Single centralized AI tick across all 62 NPCs
+      // Single centralized AI tick across the resident roster
       npcSimEngine.step(
         dt,
         gameHour,
@@ -254,6 +254,8 @@ export function NpcSystem({ shadowsEnabled }: { shadowsEnabled: boolean }) {
         visibleRef.current[rec.def.id] = rec.visible;
         needsReactSync = true;
       }
+      // No mounted refs or animation bindings to refresh for an offscreen resident.
+      if (!rec.visible && !rbRefs.current[rec.def.id]) continue;
       const isShown = rec.visible && !rec.defeated;
       const colliderActive = isShown && rec.distSqToPlayer < 55 * 55 && rec.knockdownTimer <= 0.05;
 

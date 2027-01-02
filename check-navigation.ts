@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {mappedRoads,streetRoute} from './src/world/streetRoute';
 const home={x:-3,z:7};
-for(const [x,z] of [[975,0],[-42,920],[-42,-920],[760,-460],[-313,94],[-236,-53],[300,-300]]){
+for(const [x,z] of [[60,-592],[-180,-592],[300,-592],[975,0],[-42,920],[-42,-920],[760,-460],[-313,94],[-236,-53],[300,-300]]){
   const path=streetRoute(home,{x,z});
   assert(path.length>1);
   assert.deepEqual(path.at(-1),{x,z});

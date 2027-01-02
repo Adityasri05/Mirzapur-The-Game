@@ -68,6 +68,38 @@ function marketWalker(
   };
 }
 
+// Stagger shifts on three surveyed pavements per district. Stable IDs keep
+// identities independent of chunk loading order and of the active camera.
+const beats = {
+  main_chowk:['चौक में आज मिट्टी के कुल्हड़ आए हैं।','घंटाघर के नीचे मिलना, ठीक है?','गरम जलेबी चाहिए तो गली में मुड़ो।'],
+  residential_mohalla:['छत से पतंग उतार लाए क्या?','गली में दूधवाले की घंटी सुनी?','आँगन में बड़ी ठंडी हवा है।'],
+  industrial_yards:['पारी बदलते ही बस आएगी।','माल तौल के रसीद रख लेना।','गोदाम की चाबी मुंशी के पास है।'],
+  admin_thana:['कचहरी में पर्ची पहले कटवा लो।','कागज़ की दो नकल रखना।','थाने के पीछे फोटो की दुकान है।'],
+  rural_farmland:['आज नहर में पानी छोड़ा है।','मटर की फली देखो, खूब भरी है।','हाट में गुड़ का भाव पूछा?'],
+  highway_corridor:['अगले ढाबे की दाल चखना।','पहिया देख लो, हवा कम है।','चुंगी से आगे बस रुकेगी।'],
+  riverfront_outskirts:['घाट की सीढ़ी पर काई है, सँभलना।','उस पार से मल्लाह लौट आया।','आरती के दीये यहीं मिलेंगे।'],
+  tripathi_estate:['फाटक पर नाम लिखवा दिया?','बगीचे में अमरूद पक गए।','हवेली की तरफ़ से बारात आएगी।']
+};
+const shiftCounts=new Map<string,number>();
+const commuters=streetRoutes.flatMap(([x,z,ew,district],i):NpcDefinition[]=>{
+  const slot=shiftCounts.get(district)??0;
+  if(slot>=3)return [];
+  shiftCounts.set(district,slot+1);
+  const female=(i+slot)%3!==0;
+  const name=(female?['मंजू','आरती','सईदा','पूजा','सीमा','निधि','शमा','रानी']:['अजय','फ़ैज़','संदीप','अनिल','सूरज','रवि','हरि','शरद'])[Object.keys(beats).indexOf(district)]+' '+['पाण्डेय','वर्मा','राय'][slot];
+  const at=(a:number)=>({x:x+(ew?a:0),y:0,z:z+(ew?0:a)});
+  const route=[at(8),at(-8)];
+  const start=[6,8,10][slot],end=[15,18,22][slot];
+  const person=marketWalker('shift_'+i,name,['Courier','Tailor','Bookseller'][slot],
+    female?'salwar_kurta':slot?'kurta':'shirt',['#317483','#994239','#756039'][slot],
+    {gender:female?'female':'male',ageGroup:slot===1?'senior':'adult',heightScale:.93+i%5*.025,
+     hasGlasses:slot===2,hairStyle:female?'female_braid':undefined},x,x,z,1.03+slot*.19,beats[district][slot]);
+  return [{...person,districtId:district,position:at(-5),waypoints:route,
+    ambientLines:[beats[district][slot],['डाक देनी है, पता ज़रा पढ़ना।','सिलाई कल तक हो जाएगी।','नई किताबें अभी खुली हैं।'][slot]],
+    schedule:[{startHour:start,endHour:end,behavior:'walk',waypoints:route,walkSpeed:person.walkSpeed},
+      {startHour:end,endHour:start,behavior:'indoor',anchor:at(-5)}]}];
+});
+
 export const OPEN_WORLD_NPCS: NpcDefinition[] = [
   // =========================================================================
   ...streetRoutes.flatMap(([x,z,ew,districtId],i):NpcDefinition[]=>{
@@ -86,7 +118,7 @@ export const OPEN_WORLD_NPCS: NpcDefinition[] = [
       x,x,z,senior?.94:1.14+i%6*.093,['आज बाज़ार में कितनी रौनक है।','मौसम बदल रहा है।','घाट तक पैदल चलें?','चाय पीने चलोगे?'][i%4]);
     const at=(a:number)=>({x:x+(ew?a:0),y:0,z:z+(ew?0:a)});
     const waypoints=[at(10*sign),at(-10*sign)];
-    const local:NpcDefinition={...n,districtId,waypoints,skinColor:['#965839','#c28763','#a97053','#73462f','#a66547'][i%5],
+    const local:NpcDefinition={...n,districtId,waypoints,ambientLines:[...n.ambientLines!,beats[districtId][i%3]],skinColor:['#965839','#c28763','#a97053','#73462f','#a66547'][i%5],
       hairColor:senior?'#77706b':'#211915',pantsColor:['#323747','#4e423b','#655847'][i%3],
       schedule:[{startHour:0,endHour:24,behavior:'walk',waypoints,walkSpeed:n.walkSpeed}]};
     // Offset the second walker in space and time, keeping both on the surveyed pavement.
@@ -99,7 +131,7 @@ export const OPEN_WORLD_NPCS: NpcDefinition[] = [
       {gender:woman?'female':'male',ageGroup:'adult',hairStyle:woman?(i%4===1?'female_bun':'female_braid'):undefined,
        scarfColor:woman?'#ffc969':undefined,heightScale:.93+i%5*.025},x,x,z,1.06+i%5*.109,'Aage bazaar tak chaloge?');
     const path=[at(-9*sign),at(9*sign)];
-    return [local,{...other,position:at(7*sign),districtId,waypoints:path,
+    return [local,{...other,ambientLines:[beats[districtId][(i+1)%3],beats[districtId][(i+2)%3]],position:at(7*sign),districtId,waypoints:path,
       schedule:[{startHour:0,endHour:24,behavior:'walk',waypoints:path,walkSpeed:other.walkSpeed}]}];
   }),
   ...neighbours.map(([x,z,districtId,name,role,gender,ageGroup,color,line,extra],i):NpcDefinition=>{
@@ -1811,6 +1843,7 @@ export const OPEN_WORLD_NPCS: NpcDefinition[] = [
     talkPrompt: 'Talk to Guddu Pandit',
     relationshipKey: 'npc_guddu',
   },
+  ...commuters,
 ];
 
 export const NPC_BY_ID: Record<string, NpcDefinition> = Object.fromEntries(

@@ -1,9 +1,10 @@
+import {streetMap} from './streetArt';
 import { batchTown } from '../../world/occlusion';
 import { useLayoutEffect, useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { SKYLINE_SILHOUETTES, createSeededRng } from '../../systems/environmentArt';
-import { getSharedStandardMaterial, getSharedUnitGeo } from '../../engine/materialRegistry';
+import { getSharedStandardMaterial, getSharedUnitGeo, getSharedTexturedMaterial } from '../../engine/materialRegistry';
 import { LANDMARK_LOCATIONS } from '../../data/worldLayout';
 
 const STEAM_COUNT = 28;
@@ -181,7 +182,9 @@ export function AtmosphereDetails() {
       {/* Distant original domed & masonry-arch skyline silhouettes along horizons */}
       <group ref={skyline} name="skyline">
       {SKYLINE_SILHOUETTES.map((sil) => {
-        const bodyMat = getSharedStandardMaterial({ color: sil.color, roughness: 0.94 });
+        const bodyMat = getSharedTexturedMaterial('riverside_'+sil.id,()=>new THREE.MeshStandardMaterial({
+          color:sil.color,roughness:.94,map:streetMap(Math.min(5,Math.round(sil.height/3.6)))
+        }));
         const trimMat = getSharedStandardMaterial({ color: sil.trimColor, roughness: 0.9 });
         return (
           <group

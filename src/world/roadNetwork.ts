@@ -230,6 +230,9 @@ export const ROAD_LINES: RoadLineDef[] = [
   {id:'ghat_turn',label:'Ghat Approach',orientation:'ns',tier:'secondary',coord:540,from:-512,to:-460,width:8},
   {id:'ghat_market',label:'Kashi Marg',orientation:'ew',tier:'secondary',coord:-460,from:540,to:769,width:8},
   ...neighborhoodStreets(),
+  // Connect both bridgeheads inside the final streamed row. Keep the apron
+  // between the river edge and the rural plots outside the bends.
+  {id:'north_bank_link',label:'Uttar Tat Marg',orientation:'ew',tier:'secondary',coord:-592,from:-185.4,to:305.9,width:7.6},
 ];
 
 export const WATER_BODIES: WaterBodyDef[] = [
@@ -523,4 +526,20 @@ export function immersionAt(x:number,z:number) {
     water = Math.max(water,u*u*(3-2*u));
   }
   return water;
+}
+
+// Reserve a continuous pedestrian strip ahead of north/south facing shops.
+export function awningDepth(b:{x:number;z:number;width:number;depth:number;facesNorth?:boolean}){
+  const sign=b.facesNorth?-1:1;
+  let projection=1.85;
+  const front=b.z+sign*(b.depth/2+.06);
+  for(const road of ROAD_LINES){
+    const ew=road.orientation==='ew';
+    const edge=ew?road.coord-sign*road.width/2:sign>0?road.from:road.to;
+    if(ew?(b.x+b.width/2<road.from||b.x-b.width/2>road.to):
+      Math.abs(b.x-road.coord)>b.width/2+road.width/2+1.2)continue;
+    const gap=sign*(edge-front);
+    if(gap>=0)projection=Math.min(projection,gap-(road.tier==='lane'?1.2:2.5));
+  }
+  return Math.max(0,projection);
 }
