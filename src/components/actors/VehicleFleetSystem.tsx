@@ -1,3 +1,4 @@
+import {accelerate,roadKmh} from '../../systems/drive';
 import {isPointOnRoad as onStreet} from '../../world/roadNetwork';
 import {trafficEngine} from '../../systems/trafficAi';
 import { useEffect, useRef, useState } from 'react';
@@ -418,7 +419,7 @@ function ActiveVehicleRig({
 
       // Speed-checked & collision-tested safe dismount (F)
       if (inputManager.consumePress('KeyF')) {
-        const absSpd = Math.abs(speedRef.current);
+        const absSpd = Math.hypot(vel.x,vel.z);
         const safety = evaluateDismountSafety(absSpd);
         if (!safety.allowed) {
           // Strongly brake first so mid-motion dismount never teleports into walls/air
@@ -486,7 +487,7 @@ function ActiveVehicleRig({
           1 - Math.exp(-phys.handbrakeDecel * brakeGripMul * dt),
         );
       } else if (throttle) {
-        speed += phys.acceleration * accelGripMul * dt;
+        speed = accelerate(speed, phys, dt, accelGripMul);
       } else if (brakeRev) {
         if (speed > 0.5) {
           speed -= phys.braking * brakeGripMul * dt;
@@ -517,96 +518,18 @@ function ActiveVehicleRig({
         speed *= 0.22;
       }
 
-      const myRad = Math.max(spec.width * 0.5, spec.length * 0.36);
-      let nextX = pos.x;
-      let nextZ = pos.z;
-      let bounced = false;
-
-      if (Math.abs(speed) > 0.4) {
-        for (const vid in liveWorld.vehicles) {
-          if (vid === vehicleMeta.id) continue;
-          const ov = liveWorld.vehicles[vid];
-          if (!ov.visible) continue;
-          const oSpec = VEHICLE_SPECS[ov.category];
-          const minDist = myRad + Math.max(oSpec.width * 0.5, oSpec.length * 0.34);
-          const dx = pos.x - ov.x;
-          const dz = pos.z - ov.z;
-          const d = Math.hypot(dx, dz);
-          if (d > 0.001 && d < minDist) {
-            const push = minDist - d + 0.02;
-            nextX += (dx / d) * push;
-            nextZ += (dz / d) * push;
-            if (Math.abs(speed) > 3.2) {
-              applyDamage(Math.min(20, Math.abs(speed) * 1.05), pos.x, pos.z, now);
-            }
-            speed *= -0.18;
-            bounced = true;
-            break;
-          }
-        }
-
-        if (!bounced) {
-          for (let i = 0; i < liveWorld.trafficPositions.length; i++) {
-            const tv = liveWorld.trafficPositions[i];
-            const tSpec = VEHICLE_SPECS[tv.category];
-            const minDist = myRad + Math.max(tSpec.width * 0.5, tSpec.length * 0.34);
-            const dx = pos.x - tv.x;
-            const dz = pos.z - tv.z;
-            const d = Math.hypot(dx, dz);
-            if (d > 0.001 && d < minDist) {
-              const push = minDist - d + 0.05;
-              nextX += (dx / d) * push;
-              nextZ += (dz / d) * push;
-              if (Math.abs(speed) > 2.8) {
-                applyDamage(Math.min(24, Math.abs(speed) * 1.25), pos.x, pos.z, now);
-                if (Math.abs(speed) > 6.0) {
-                  crimeSystem.reportCrime('vehicle_ram', pos.x, pos.z, npcSimEngine.getWitnessCandidates());
-                }
-              }
-              trafficEngine.knockOffRider(tv.id,Math.abs(speed));
-              speed *= -0.22;
-              bounced = true;
-              break;
-            }
-          }
-        }
-
-        // Real proportional vehicle-vs-NPC impact contacts (stumble / knockdown + stand-up recover)
-        if (Math.abs(speed) > 2.2) {
-          for (let i = 0; i < npcSimEngine.records.length; i++) {
-            const rec = npcSimEngine.records[i];
-            if (!rec.visible || rec.defeated || rec.zone !== 'active') continue;
-            const d = Math.hypot(rec.x - pos.x, rec.z - pos.z);
-            if (d < myRad + 0.42) {
-              const lastHit = lastNpcStrikeMap.current[rec.def.id] ?? -99;
-              if (now - lastHit > 0.65) {
-                lastNpcStrikeMap.current[rec.def.id] = now;
-                const impact = npcSimEngine.applyPhysicalImpactToNpc(
-                  rec.def.id,
-                  Math.abs(speed),
-                  pos.x,
-                  pos.z,
-                  phys.mass,
-                );
-                if (impact.reacted) {
-                  npcSimEngine.provoke(rec);
-                  soundEngine.playMeleeHit(impact.kind === 'knockdown');
-                  liveWorld.cameraShake = Math.min(0.28, liveWorld.cameraShake + 0.09);
-                  speed *= 0.86;
-                  if (impact.kind === 'knockdown') {
-                    crimeSystem.reportCrime('assault', pos.x, pos.z, npcSimEngine.getWitnessCandidates());
-                  }
-                }
-              }
-            }
-          }
-        }
+      // Only real compound-shape contacts trigger reactions. The solver owns separation.
+      const bounced = lostSpeed > 5 && actualHoriz < incoming * .45;
+      if (actualHoriz + 1.6 < Math.abs(speed) && !brakingNow) {
+        speed = Math.sign(speed) * actualHoriz;
+        velXRef.current = vel.x;
+        velZRef.current = vel.z;
       }
 
       // A violent impact throws a two-wheeler rider clear. Place the rider on
       // a collision-checked side and hand control back through the normal fall.
       if (phys.isTwoWheeler && !brakingNow && incoming > 7 &&
-          (bounced || (lostSpeed > 5 && actualHoriz < incoming * 0.45))) {
+          bounced) {
         const safe = findSafeVehicleExitPos(pos.x, pos.z, yawRef.current, spec.category, vehicleMeta.id);
         if(!safe){
           body.setLinvel({x:0,y:0,z:0},true);
@@ -630,13 +553,11 @@ function ActiveVehicleRig({
         return;
       }
 
-      if (immersionAt(nextX, nextZ) > 0) {
+      if (immersionAt(pos.x, pos.z) > 0) {
         const backX = pos.x + Math.sin(yawRef.current) * 0.9;
         const backZ = pos.z + Math.cos(yawRef.current) * 0.9;
         body.setTranslation({ x: backX, y: pos.y, z: backZ }, true);
         speed *= -0.15;
-      } else if (bounced) {
-        body.setTranslation({ x: nextX, y: pos.y, z: nextZ }, true);
       }
 
       speedRef.current = speed;
@@ -653,7 +574,7 @@ function ActiveVehicleRig({
       const turnRate =
         phys.steeringRate *
         steerTractionMul *
-        (1 - Math.min(0.48, Math.abs(speed) / phys.turnSpeedFalloff));
+        (1 - Math.min(0.74, Math.abs(speed) / phys.turnSpeedFalloff));
 
       const hydroplane =
         weatherSystem.wetness > 0.55 && Math.abs(speed) > 10.5
@@ -681,10 +602,10 @@ function ActiveVehicleRig({
 
       soundEngine.updateEngine(
         engineOnRef.current,
-        Math.abs(speed),
+        actualHoriz,
         throttle,
         spec.category,
-        phys.maxForwardSpeed, brakingNow, !onStreet(pos.x,pos.z,1),
+        phys.maxForwardSpeed, brakingNow, !onStreet(pos.x,pos.z,1), vehicleMeta.id === 'veh_mohalla_auto_1',
       );
 
       const { dy } = inputManager.consumeMouseDelta();
@@ -828,7 +749,7 @@ function ActiveVehicleRig({
     liveWorld.bikePos.z = pos.z;
     liveWorld.bikeYaw = yawRef.current;
     liveWorld.bikeSpeed = speedRef.current;
-    liveWorld.bikeSpeedKmh = Math.round(Math.abs(speedRef.current) * 3.6);
+    liveWorld.bikeSpeedKmh = roadKmh(vel);
     liveWorld.bikeGear = computeGearLabel(spec.category, speedRef.current);
     liveWorld.bikeSteer = steerRef.current;
     liveWorld.bikeLean = leanRef.current;
@@ -866,6 +787,30 @@ function ActiveVehicleRig({
       ccd
       enabledRotations={[false, false, false]}
       mass={phys.mass}
+      onCollisionEnter={({other}) => {
+        const data = other.rigidBody?.userData;
+        const impactSpeed = previousGroundSpeed.current;
+        if (!data || impactSpeed < 2.2 || !liveWorld.inVehicle) return;
+        const p = bodyRef.current?.translation();
+        if (!p) return;
+        if (typeof data === 'string') {
+          if (!trafficEngine.pool.some(agent => agent.active && agent.id === data)) return;
+          trafficEngine.knockOffRider(data, impactSpeed);
+          if (impactSpeed > 6) crimeSystem.reportCrime('vehicle_ram',p.x,p.z,npcSimEngine.getWitnessCandidates());
+          return;
+        }
+        const rec = npcSimEngine.records.find(n => n === data);
+        if (!rec || rec.defeated || !rec.visible) return;
+        const now = performance.now()/1000;
+        if (now - (lastNpcStrikeMap.current[rec.def.id] ?? -99) < .65) return;
+        lastNpcStrikeMap.current[rec.def.id] = now;
+        const impact = npcSimEngine.applyPhysicalImpactToNpc(rec.def.id, impactSpeed,p.x,p.z,phys.mass);
+        if (!impact.reacted) return;
+        npcSimEngine.provoke(rec);
+        soundEngine.playMeleeHit(impact.kind === 'knockdown');
+        liveWorld.cameraShake = Math.min(.28, liveWorld.cameraShake+.09);
+        if (impact.kind === 'knockdown') crimeSystem.reportCrime('assault',p.x,p.z,npcSimEngine.getWitnessCandidates());
+      }}
       linearDamping={0.25}
       friction={0.14}
       frictionCombineRule={CoefficientCombineRule.Min}

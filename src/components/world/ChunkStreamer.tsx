@@ -11,7 +11,7 @@ import { ROAD_LINES } from '../../world/roadNetwork';
 import { batchScenery } from '../../engine/batchScenery';
 import { useLayoutEffect } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { CuboidCollider, RigidBody } from '@react-three/rapier';
+import { CylinderCollider, CuboidCollider, RigidBody } from '@react-three/rapier';
 import * as THREE from 'three';
 import { chunkManager, type LoadedChunkEntry } from '../../world/chunkManager';
 import { DISTRICT_MAP, WORLD_CONFIG } from '../../world/worldConfig';
@@ -813,9 +813,14 @@ const SolidBlock=memo(function SolidBlock({data}:{data:LoadedChunkEntry['data']}
             <CuboidCollider key={i} args={b.halfExtents} position={b.offset}/>)}
         </RigidBody>
       })}
+      {data.roads.map(r=>r.isBridge && <RigidBody key={r.x} type="fixed" colliders={false} collisionGroups={GROUPS_WORLD}>
+        {[-1,1].map(side=><CuboidCollider key={side} args={[.225,.65,28]}
+          position={[r.x+side*(r.width*.5+.25),.72,-556]}/>)}
+      </RigidBody>)}
       {/* Building colliders mounted independently of frustum culling so collisions never drop behind camera */}
-      {data.colliders.length > 0 && (
+      {(data.colliders.length > 0 || data.trees.length > 0) && (
         <RigidBody type="fixed" colliders={false} collisionGroups={GROUPS_WORLD} friction={1.0}>
+          {data.trees.map(({x,z,scale},i)=><CylinderCollider key={"trunk"+i} args={[2*scale,.35*scale]} position={[x,2*scale,z]}/>)}
           {data.colliders.map((c) => (
             <CuboidCollider
               key={c.id}
@@ -1633,7 +1638,7 @@ export function ChunkStreamer({ shadowsEnabled }: { shadowsEnabled: boolean }) {
       >
         <PlanarWater />
       </WaterSectionBoundary>
-      {!activeInteriorId && target.map(({data,lod})=>lod==='detail'&&(data.colliders.length>0||data.props.length>0)&&<SolidBlock key={'solid_'+data.key} data={data}/>)}
+      {!activeInteriorId && target.map(({data,lod})=>lod==='detail'&&(data.colliders.length>0||data.props.length>0||data.trees.length>0||data.roads.some(r=>r.isBridge))&&<SolidBlock key={'solid_'+data.key} data={data}/>)}
       {entries.map((entry) => (
         <StreamedChunkNode
           key={entry.data.key}

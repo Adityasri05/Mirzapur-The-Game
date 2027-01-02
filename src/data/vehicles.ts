@@ -25,10 +25,10 @@ export const VEHICLE_SPECS: Record<VehicleCategory, VehicleSpec> = {
     engineTone: 'thump',
     physics: {
       mass: 185,
-      maxForwardSpeed: 19.5, // ~70 km/h
+      maxForwardSpeed: 31,
       maxReverseSpeed: -4.5,
-      acceleration: 11.8,
-      braking: 19.5,
+      acceleration: 12.4,
+      braking: 14,
       handbrakeDecel: 9.0,
       coastDrag: 2.1,
       steeringRate: 2.1,
@@ -58,10 +58,10 @@ export const VEHICLE_SPECS: Record<VehicleCategory, VehicleSpec> = {
     engineTone: 'buzz',
     physics: {
       mass: 110,
-      maxForwardSpeed: 13.8, // ~50 km/h
+      maxForwardSpeed: 22,
       maxReverseSpeed: -3.2,
-      acceleration: 9.2,
-      braking: 17.0,
+      acceleration: 9.6,
+      braking: 12,
       handbrakeDecel: 10.0,
       coastDrag: 2.6,
       steeringRate: 2.45,
@@ -91,10 +91,10 @@ export const VEHICLE_SPECS: Record<VehicleCategory, VehicleSpec> = {
     engineTone: 'buzz',
     physics: {
       mass: 360,
-      maxForwardSpeed: 13.0, // ~47 km/h
+      maxForwardSpeed: 17,
       maxReverseSpeed: -4.0,
-      acceleration: 7.4,
-      braking: 14.5,
+      acceleration: 7.8,
+      braking: 10,
       handbrakeDecel: 8.5,
       coastDrag: 2.3,
       steeringRate: 2.3,
@@ -124,10 +124,10 @@ export const VEHICLE_SPECS: Record<VehicleCategory, VehicleSpec> = {
     engineTone: 'smooth',
     physics: {
       mass: 1240,
-      maxForwardSpeed: 23.0, // ~83 km/h
+      maxForwardSpeed: 40,
       maxReverseSpeed: -6.5,
-      acceleration: 9.8,
-      braking: 20.0,
+      acceleration: 10.3,
+      braking: 14.5,
       handbrakeDecel: 10.5,
       coastDrag: 1.65,
       steeringRate: 1.72,
@@ -157,10 +157,10 @@ export const VEHICLE_SPECS: Record<VehicleCategory, VehicleSpec> = {
     engineTone: 'rumble',
     physics: {
       mass: 2050,
-      maxForwardSpeed: 22.0, // ~79 km/h
+      maxForwardSpeed: 36,
       maxReverseSpeed: -6.0,
-      acceleration: 8.6,
-      braking: 17.5,
+      acceleration: 9,
+      braking: 13,
       handbrakeDecel: 9.2,
       coastDrag: 1.8,
       steeringRate: 1.5,
@@ -190,10 +190,10 @@ export const VEHICLE_SPECS: Record<VehicleCategory, VehicleSpec> = {
     engineTone: 'diesel',
     physics: {
       mass: 1620,
-      maxForwardSpeed: 19.0, // ~68 km/h
+      maxForwardSpeed: 30,
       maxReverseSpeed: -5.8,
-      acceleration: 9.4,
-      braking: 16.5,
+      acceleration: 9.7,
+      braking: 12.5,
       handbrakeDecel: 9.0,
       coastDrag: 2.0,
       steeringRate: 1.78,
@@ -223,10 +223,10 @@ export const VEHICLE_SPECS: Record<VehicleCategory, VehicleSpec> = {
     engineTone: 'diesel',
     physics: {
       mass: 1920,
-      maxForwardSpeed: 18.0, // ~65 km/h
+      maxForwardSpeed: 29,
       maxReverseSpeed: -5.2,
-      acceleration: 7.6,
-      braking: 15.0,
+      acceleration: 8,
+      braking: 11,
       handbrakeDecel: 8.2,
       coastDrag: 1.9,
       steeringRate: 1.42,
@@ -256,10 +256,10 @@ export const VEHICLE_SPECS: Record<VehicleCategory, VehicleSpec> = {
     engineTone: 'heavy',
     physics: {
       mass: 6800,
-      maxForwardSpeed: 14.5, // ~52 km/h
+      maxForwardSpeed: 24,
       maxReverseSpeed: -3.8,
-      acceleration: 4.4,
-      braking: 10.5,
+      acceleration: 4.9,
+      braking: 8.7,
       handbrakeDecel: 6.0,
       coastDrag: 1.35,
       steeringRate: 1.05,
@@ -405,11 +405,11 @@ export const INITIAL_FLEET_VEHICLES: FleetVehicleSpawnDef[] = [
   },
   {
     id: 'veh_mohalla_auto_1',
-    label: 'Mohalla Auto',
+    label: 'Mohalla E-Rickshaw',
     category: 'auto',
     districtId: 'residential_mohalla',
-    color: '#2e5c3e',
-    accentColor: '#d9a441',
+    color: '#167d89',
+    accentColor: '#e5f3e8',
     variant: 'taxi',
     position: { x: -192, y: 0, z: 122 },
     yaw: Math.PI * 0.5,

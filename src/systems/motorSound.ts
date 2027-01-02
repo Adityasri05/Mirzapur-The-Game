@@ -24,7 +24,16 @@ export function horn(ctx:BaseAudioContext,out:AudioNode,category:VehicleCategory
  envelope.gain.setValueAtTime(peak*.84,end-.04);
  envelope.gain.linearRampToValueAtTime(0,end);
  for(const frequency of spec.horn){
-   const osc=ctx.createOscillator();osc.type=frequency<300?'sawtooth':'square';
+   // Uneven harmonics of a vibrating disc and a brief detuned attack.
+   const osc=ctx.createOscillator();
+   const partials=frequency<300?[0,1,.85,.69,.48,.26,.32,.14,.12]:[0,1,.62,.32,.48,.15,.11,.06];
+   osc.setPeriodicWave(ctx.createPeriodicWave(new Float32Array(partials.length),Float32Array.from(partials)));
+   const buzz=ctx.createOscillator(),depth=ctx.createGain();
+   buzz.frequency.value=frequency/14;
+   depth.gain.setValueAtTime(frequency*.027,t);
+   depth.gain.exponentialRampToValueAtTime(frequency*.004,t+.045);
+   buzz.connect(depth).connect(osc.frequency);
+   buzz.start(t);buzz.stop(end+.01);
    osc.frequency.setValueAtTime(frequency*.94,t);
    osc.frequency.linearRampToValueAtTime(frequency,t+.018);
    osc.frequency.setValueAtTime(frequency,end-.04);

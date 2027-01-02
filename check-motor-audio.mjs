@@ -8,7 +8,7 @@ export async function checkMotorAudio(send,profile){
     fs.readFileSync('src/systems/'+name+'.ts','utf8').replace(/^import .*$/gm,'').replace(/^export /gm,''))).join('\n');
   const expression='(async()=>{'+source+`
   const output=[];
-  for(const category of [...Object.keys(motors),'mute']){
+  for(const category of [...Object.keys(motors),'electric','mute']){
     const ctx=new OfflineAudioContext(1,16000,16000);
     const engine=new SoundEngine();
     engine.ctx=ctx;engine.ensureContext=()=>ctx;engine.masterGain=ctx.createGain();
@@ -16,8 +16,8 @@ export async function checkMotorAudio(send,profile){
     engine.vehicleBus.connect(engine.masterGain).connect(ctx.destination);
     engine.createNoiseBuffer();
     if(category==='mute')engine.setSettings(true,1);
-    const kind=category==='mute'?'sedan':category;
-    engine.updateEngine(true,7,true,kind,22);
+    const kind=category==='mute'?'sedan':category==='electric'?'auto':category;
+    engine.updateEngine(true,7,true,kind,22,false,false,category==='electric');
     engine.playHorn(kind);
     const buf=await ctx.startRendering();
     const data=buf.getChannelData(0);

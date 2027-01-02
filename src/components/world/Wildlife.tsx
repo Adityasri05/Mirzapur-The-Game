@@ -1,5 +1,7 @@
+import {useRapier} from '@react-three/rapier';
+import {GROUPS_NPC} from '../../engine/physicsGroups';
 import {transit} from '../../world/transit';
-import {useMemo,useRef} from 'react';
+import {useLayoutEffect,useMemo,useRef} from 'react';
 import {useFrame} from '@react-three/fiber';
 import * as THREE from 'three';
 import {liveWorld} from '../../systems/liveWorld';
@@ -13,6 +15,14 @@ const fur:Record<Species,string>={cow:'#e4c89c',buffalo:'#454039',lion:'#ca914a'
 const dark='#241e1d', ivory='#f6dbad';
 export function Wildlife(){
   const animals=useMemo(createAnimals,[]);
+  const {world,rapier}=useRapier();
+  const bodies=useMemo(()=>new Map<typeof animals[number],ReturnType<typeof world.createRigidBody>>(),[world]);
+  useLayoutEffect(()=>()=> {
+    for(const body of bodies.values()) if(body.isValid())world.removeRigidBody(body);
+    bodies.clear();
+  },[bodies,world]);
+  const rotation=useMemo(()=>new THREE.Quaternion(),[]);
+  const up=useMemo(()=>new THREE.Vector3(0,1,0),[]);
   const nearby=useMemo(()=>[] as typeof animals,[]);
   const ref=useRef<THREE.InstancedMesh>(null), timer=useRef(0),nextSound=useRef(0);
   const part=useMemo(()=>new THREE.Object3D(),[]),color=useMemo(()=>new THREE.Color(),[]);
@@ -21,6 +31,12 @@ export function Wildlife(){
   const bounds=useMemo(()=>new THREE.Sphere(),[]);
   useFrame(({camera,scene},delta)=>{
     const mesh=ref.current!,st=useGameStore.getState();
+    for(const [a,body] of bodies){
+      if(st.activeInteriorId || (a.x-liveWorld.playerPos.x)**2+(a.z-liveWorld.playerPos.z)**2>32**2){
+        world.removeRigidBody(body);
+        bodies.delete(a);
+      }
+    }
     if(!mesh||st.phase!=='playing'||st.activeInteriorId)return;
     const dt=Math.min(.05,delta),p=liveWorld.playerPos;
     const t=timer.current+=dt;
@@ -69,6 +85,21 @@ export function Wildlife(){
       const scale=cattle?(a.calf?.69:k==='cow'?1.14:1.25):k==='cat'?.39:k==='dog'?.68:k==='hyena'?.9:k==='zebra'?1.22:1;
       const sin=Math.sin(a.angle),cos=Math.cos(a.angle),beat=a.moving?Math.sin(a.phase):0;
       const height=bird?10+Math.sin(a.hx)*4+Math.sin(t):Math.max(0,a.cooldown-1.85)*.7;
+      // Hysteresis keeps bodies stable across the camera edge and prevents spawning
+      // a kinematic sweep from the origin. Flying birds never block the street.
+      if(!bird && (d<26 || bodies.has(a))){
+        let body=bodies.get(a);
+        rotation.setFromAxisAngle(up,a.angle);
+        if(!body){
+          body=world.createRigidBody(rapier.RigidBodyDesc.kinematicPositionBased()
+            .setTranslation(a.x,height,a.z).setRotation(rotation));
+          world.createCollider(rapier.ColliderDesc.cuboid(.29*scale,.45*scale,.79*scale)
+            .setTranslation(0,.66*scale,0).setCollisionGroups(GROUPS_NPC),body);
+          bodies.set(a,body);
+        }
+        body.setNextKinematicTranslation({x:a.x,y:height,z:a.z});
+        body.setNextKinematicRotation(rotation);
+      }
       // Cull only the visual parts, after AI, attacks, avoidance and audio.
       // River reflections use a second camera, so retain both views there.
       bounds.center.set(a.x,height+scale*.95,a.z);

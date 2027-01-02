@@ -259,19 +259,17 @@ export function NpcSystem({ shadowsEnabled }: { shadowsEnabled: boolean }) {
 
       const rb = rbRefs.current[rec.def.id];
       if (rb?.isValid()) {
+        // The visible rig is parented to this body, even during falls and distant LOD.
+        // Disable only the capsule so visual motion keeps following the simulation.
+        const capsule = rb.numColliders() ? rb.collider(0) : undefined;
+        if (capsule && capsule.isEnabled() !== colliderActive) capsule.setEnabled(colliderActive);
         if (isShown) {
-          rb.setNextKinematicTranslation({ x: rec.x, y: rec.y, z: rec.z });
-          if (typeof rb.numColliders === 'function' && rb.numColliders() > 0) {
-            const collider = rb.collider(0);
-            if (collider?.isValid() && collider.isEnabled() !== colliderActive) collider.setEnabled(colliderActive);
+          if (rb.userData !== rec) {
+            rb.setTranslation({x:rec.x,y:rec.y,z:rec.z},true);
+            rb.userData = rec;
           }
+          rb.setNextKinematicTranslation({x:rec.x,y:rec.y,z:rec.z});
           if (colliderActive) activeColliders++;
-        } else {
-          rb.setNextKinematicTranslation({ x: 0, y: -80, z: 0 });
-          if (typeof rb.numColliders === 'function' && rb.numColliders() > 0) {
-            const collider = rb.collider(0);
-            if (collider?.isValid() && collider.isEnabled()) collider.setEnabled(false);
-          }
         }
       }
 

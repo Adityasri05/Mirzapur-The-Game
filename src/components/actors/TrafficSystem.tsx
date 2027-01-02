@@ -183,8 +183,12 @@ export function TrafficSystem({ timeOfDay }: { timeOfDay: TimeOfDay }) {
       const farLod=active&&dist>(old.farLod?38:41);
 
       if (rb?.isValid()) {
-        if(rb.isEnabled()!==active)rb.setEnabled(active);
+        if(rb.isEnabled()!==active){
+          if(active) rb.setTranslation({x:a.x,y:0,z:a.z},true);
+          rb.setEnabled(active);
+        }
         if (active) {
+          rb.userData = a.id;
           rb.setNextKinematicTranslation({ x: a.x, y: 0, z: a.z });
           _kinQuat.setFromAxisAngle(_upAxis, a.yaw);
           rb.setNextKinematicRotation(_kinQuat);

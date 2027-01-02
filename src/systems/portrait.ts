@@ -64,20 +64,20 @@ export function portrait(female:boolean,profile:number,compact=false,beard='none
       point(x+rx*sin(t)*cos(p),y+ry*sin(p),z+rz*cos(t)*cos(p),color);
     });
   }
-  const white=new THREE.Color('#aa998f'),iris=new THREE.Color('#503326');
+  const white=new THREE.Color('#8d7d74'),iris=new THREE.Color('#412b21');
   for(const s of [-1,1]){
     // Concha and helix.
     oval(s*71,-13,-3,12,30,14,skin);
     oval(s*76,-11,6,6,18,5,lips);
     oval(s*73,-16,10,4,11,4,skin);
     oval(s*10,-37,depth(10,-37),4,1.8,1.8,dark);
-    const eye=(u:number)=>s*(31+15*u);
+    const eye=(u:number)=>s*(31+13.7*u);
     const edge=(u:number)=>Math.max(0,1-u*u);
     const eyeDepth=(u:number)=>depth(eye(u),0)+3+4*edge(u);
     surface(24,8,(a,v)=>{
-      const u=a*2-1,m=edge(u),y=m*(v*8-3.5),r=Math.hypot(u*15,y-.05);
-      const c=r<3.3?dark:r<6.1?iris:white;
-      point(eye(u),y+u*1.3,eyeDepth(u)-y*y*.045,c,v>.85?.52:1,-y);
+      const u=a*2-1,m=edge(u),y=m*(v*8-3.5),r=Math.hypot(u*13.7,y-.4);
+      const c=r<3.5?dark:r<5.8?iris:r<6.5?dark:white;
+      point(eye(u),y+u*1.3,eyeDepth(u)-y*y*.045,c,(.6+.4*m)*(v>.72?.46:.9),-y);
     },s<0);
     for(const top of [-1,1]){
       surface(20,5,(a,v)=>{
@@ -87,8 +87,8 @@ export function portrait(female:boolean,profile:number,compact=false,beard='none
       },top*s<0);
     }
     surface(18,3,(a,v)=>{
-      const x=s*(13+41*a),y=14+5*sin(a*PI)-a*2+(v-.5)*(female?4:7)*(1-a*a);
-      point(x,y,depth(x,y)+1.45,hair,.8+.5*v);
+      const x=s*(13+41*a),y=12+4*sin(a*PI)-a*2+(v-.5)*(female?4:7)*(1-a*a);
+      point(x,y,depth(x,y)+.85,hair,.8+.5*v);
     },s<0);
   }
   for(const s of [-1,1]){

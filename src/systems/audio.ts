@@ -232,7 +232,7 @@ class SoundEngine {
     speedAbs: number,
     accelerating: boolean,
     category:VehicleCategory='motorcycle',
-    maxSpeed = 19, braking=false, loose=false,
+    maxSpeed = 19, braking=false, loose=false, electric=false,
   ) {
     if (!active || this.muted) {
       this.running=false;
@@ -273,6 +273,21 @@ class SoundEngine {
     const now = ctx.currentTime;
     const normSpeed = Math.min(1, speedAbs / Math.max(8, maxSpeed));
     const spec=motors[category];
+    if(electric) {
+      if(this.exhaustCategory) {
+        this.exhaust?.stop();
+        this.exhaust?.disconnect();
+        this.exhaustCategory=undefined;
+      }
+      this.running=true;
+      this.engineOsc.type='sine';
+      this.engineOsc.frequency.setTargetAtTime(110+560*normSpeed,now,.07);
+      this.engineFilter?.frequency.setTargetAtTime(1000,now,.05);
+      this.engineGain?.gain.setTargetAtTime(Math.min(1,normSpeed*18)*(accelerating?.15:.065),now,.055);
+      this.roadGain?.gain.setTargetAtTime(.03*Math.sqrt(normSpeed)*(braking?3:loose?1.9:1),now,.06);
+      this.roadFilter?.frequency.setTargetAtTime(300+700*normSpeed,now,.05);
+      return;
+    }
     if(this.exhaustCategory!==category){
       this.exhaust?.stop();
       this.exhaust?.disconnect();
